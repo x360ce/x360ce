@@ -4,6 +4,7 @@ using JocysCom.ClassLibrary.Controls.Themes;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
 using x360ce.Engine;
@@ -11,102 +12,60 @@ using x360ce.Engine;
 namespace x360ce.App.Controls
 {
 	/// <summary>
-	/// The controller picture with its navigation glyphs.
+	/// The controller picture with its marks.
 	/// </summary>
 	/// <remarks>
-	/// Everything is drawn onto one surface rather than composed from child controls. The
-	/// positions come from <see cref="ImageInfos"/>, which the rest of the pad already uses, so
-	/// the picture and the mapping list cannot drift apart.
+	/// Everything is drawn onto one surface rather than composed from child controls. The body, the marks, their letters
+	/// and icons and the axis dots are vector art (<see cref="ControllerArt"/>), each mark named by the <see cref="MapCode"/>
+	/// the mapping list (<see cref="ImageInfos"/>) also names it by, so the picture and the list cannot drift apart.
 	/// </remarks>
 	public class XboxImageUserControl : UserControl
 	{
 
-		/// <summary>The artwork was laid out on this canvas; everything scales from it.</summary>
-		public const int CanvasWidth = 256;
-		public const int CanvasHeight = 289;
-		const int TopImageHeight = 105;
-		const int ImageGap = 8;
+		/// <summary>The picture's width in pixels at 100 %; it grows with the screen's scale.</summary>
+		public const int DisplayWidth = 256;
 
-		/// <summary>Size of a mapping glyph and of an axis indicator, in canvas units.</summary>
-		public const int GlyphSize = 18;
-		const int IndicatorSize = 10;
-
-		// Opacities the interface has always used: a shown glyph, and a recording glyph on the
-		// dark half of its blink, which stays faintly visible so the target does not vanish.
-		const float ShownOpacity = 0.8f;
+		// Opacities: a shown mark, opaque as the art is, and a recording mark on the dark half of its blink, which stays
+		// faintly visible so the target does not vanish.
+		const float ShownOpacity = 1f;
 		const float RecordIdleOpacity = 0.2f;
+
+		/// <summary>How far round its marks a group still shows them to the pointer, in millimetres of the art.</summary>
+		public const float HoverMargin = 151f;
+
+		/// <summary>
+		/// The side of the square round a mark's middle that a click still lands on, in millimetres: a D-pad mark is only
+		/// 71 mm across, 8 pixels at 100 %.
+		/// </summary>
+		public const float HitSize = 151f;
+
+		/// <summary>How far a thumbstick's dot travels from its rest each way, in millimetres: its edge reaches the inner rim of the stick's cap.</summary>
+		public const float ThumbTravel = 106f;
+
+		/// <summary>How far a trigger's dot rises from its rest when the trigger is fully pressed, in millimetres: to the top of the trigger's slot.</summary>
+		public const float TriggerTravel = 164f;
 
 		public XboxImageUserControl()
 		{
 			SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint
 				| ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-			Size = new Size(CanvasWidth, CanvasHeight);
+			Size = new Size(DisplayWidth, (int)Math.Round(DisplayWidth * ControllerArt.CanvasHeight / ControllerArt.CanvasWidth));
 			BackColor = SystemColors.Control;
-			if (ControlsHelper.IsDesignMode(this))
-				return;
-			LoadPictures(FormsTheme.IsDark);
+			_Designing = ControlsHelper.IsDesignMode(this);
 		}
 
-		/// <summary>The controller pictures, shared by every controller page: see <see cref="EngineHelper.GetResourcePicture"/>.</summary>
-		Bitmap _Top, _Front;
-
-		/// <summary>True when the pictures held are the dark theme's.</summary>
-		bool _PicturesDark;
-
-		/// <summary>Takes the controller pictures of the light or the dark theme in place of those held.</summary>
-		/// <remarks>The dark pictures are the light ones in other colours: the same size and outline, every part in the same place.</remarks>
-		void LoadPictures(bool dark)
-		{
-			DisposePainted();
-			_PicturesDark = dark;
-			var theme = dark ? "Dark" : "";
-			_Top = EngineHelper.GetResourcePicture("Images.xboxControllerTop" + theme + ".png");
-			_Front = EngineHelper.GetResourcePicture("Images.xboxControllerFront" + theme + ".png");
-		}
-
-		/// <summary>Disposes this page's painted copies; the pictures they were made from are shared and stay.</summary>
-		void DisposePainted()
-		{
-			foreach (var painted in _Painted.Values)
-				painted.Dispose();
-			_Painted.Clear();
-		}
-
-		/// <summary>The pictures as painted, by picture and size: see <see cref="Painted"/>.</summary>
-		readonly Dictionary<string, Bitmap> _Painted = new Dictionary<string, Bitmap>();
-
-		/// <summary>A picture at the size it fills, premultiplied, made once when first painted.</summary>
-		/// <remarks>
-		/// GDI+ draws a premultiplied picture at its own size without converting or resampling it, the fastest way it
-		/// draws, which counts because a moving stick paints this control again and again.
-		/// </remarks>
-		Bitmap Painted(Bitmap picture, string name, Size size)
-		{
-			var key = name + "|" + size.Width + "x" + size.Height;
-			Bitmap painted;
-			if (_Painted.TryGetValue(key, out painted))
-				return painted;
-			painted = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-			using (var g = Graphics.FromImage(painted))
-			{
-				g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-				g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-				g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-				g.DrawImage(picture, new Rectangle(Point.Empty, size));
-			}
-			_Painted.Add(key, painted);
-			return painted;
-		}
+		/// <summary>True in a forms designer, which has no art to draw.</summary>
+		readonly bool _Designing;
 
 		PadControlImager _Imager;
 		ImageInfos _Infos;
 		MapTo _MappedTo;
 		bool _Enabled = true;
 
-		readonly Dictionary<MapCode, GlyphState> _States = new Dictionary<MapCode, GlyphState>();
+		readonly Dictionary<MapCode, MarkState> _States = new Dictionary<MapCode, MarkState>();
 		readonly Dictionary<string, RectangleF> _Groups = new Dictionary<string, RectangleF>();
 
-		struct GlyphState
+		struct MarkState
 		{
 			public NavImageType Type;
 			public bool Show;
@@ -127,17 +86,16 @@ namespace x360ce.App.Controls
 			_MappedTo = mappedTo;
 			_States.Clear();
 			foreach (var info in imageInfos)
-				_States[info.Code] = new GlyphState { Type = NavImageType.Normal, Show = false };
-			_GlyphPoints = BuildGlyphPoints(imageInfos);
+				_States[info.Code] = new MarkState { Type = NavImageType.Normal, Show = false };
 			BuildGroups();
 			Invalidate();
 		}
 
 		/// <summary>
-		/// Work out the area each hover group covers from the glyphs that belong to it.
+		/// Work out the area each hover group covers, in millimetres, from the marks that belong to it.
 		/// </summary>
 		/// <remarks>
-		/// Derived rather than written down, so moving a glyph moves the area that reveals it.
+		/// Derived rather than written down, so a mark moved in the art moves the area that reveals it.
 		/// </remarks>
 		void BuildGroups()
 		{
@@ -151,98 +109,45 @@ namespace x360ce.App.Controls
 			AddGroup(nameof(SettingsConverter.ShoulderButtonCodes), SettingsConverter.ShoulderButtonCodes);
 		}
 
+		/// <summary>
+		/// A group's area: each of its marks with <see cref="HoverMargin"/> round it, and for a trigger the whole travel of
+		/// its dot, so the pointer anywhere on a trigger shows the trigger marks.
+		/// </summary>
 		void AddGroup(string name, List<MapCode> codes)
 		{
-			var points = _Infos.Where(x => codes.Contains(x.Code)).Select(GlyphPoint).ToArray();
-			if (points.Length == 0)
-				return;
-			var left = points.Min(p => p.X) - GlyphSize;
-			var top = points.Min(p => p.Y) - GlyphSize;
-			var right = points.Max(p => p.X) + GlyphSize;
-			var bottom = points.Max(p => p.Y) + GlyphSize;
-			_Groups[name] = RectangleF.FromLTRB(left, top, right, bottom);
-		}
-
-		/// <summary>Raw position of a mapping on the canvas. X and Y in the table are the middles of the buttons, kept to a fraction of a unit.</summary>
-		static PointF CanvasPoint(ImageInfo info)
-		{
-			var y = info.Image == 1 ? info.Y : TopImageHeight + ImageGap + info.Y;
-			return new PointF((float)info.X, (float)y);
-		}
-
-		/// <summary>Where a glyph is drawn, which is not always where the mapping sits.</summary>
-		/// <remarks>
-		/// The table positions were laid out for the small marks the older interface drew, and on
-		/// the D-pad and thumbsticks they are closer together than a glyph is wide, so drawing
-		/// there overlaps them. A direction that lands too near its group centre is pushed out
-		/// along the same line until the glyphs clear each other. Groups already spaced wider than
-		/// a glyph, such as the face buttons, are left exactly where they are.
-		/// </remarks>
-		PointF GlyphPoint(ImageInfo info)
-		{
-			PointF resolved;
-			return _GlyphPoints.TryGetValue(info.Code, out resolved) ? resolved : CanvasPoint(info);
-		}
-
-		/// <summary>Centre to centre distance that keeps neighbouring glyphs apart.</summary>
-		public const int MinimumGlyphSpacing = GlyphSize + 1;
-
-		Dictionary<MapCode, PointF> _GlyphPoints = new Dictionary<MapCode, PointF>();
-
-		/// <summary>
-		/// Where every glyph is drawn, given the mapping table.
-		/// </summary>
-		/// <remarks>
-		/// Pure, so the spacing can be checked without building a controller picture.
-		/// </remarks>
-		public static Dictionary<MapCode, PointF> BuildGlyphPoints(ImageInfos infos)
-		{
-			var points = new Dictionary<MapCode, PointF>();
-			if (infos == null)
-				return points;
-			foreach (var info in infos)
-				points[info.Code] = CanvasPoint(info);
-			foreach (var codes in new[] {
-				SettingsConverter.LeftThumbCodes, SettingsConverter.RightThumbCodes,
-				SettingsConverter.DPadCodes, SettingsConverter.MainButtonCodes })
-				SpreadGroup(infos, codes, points);
-			return points;
-		}
-
-		static void SpreadGroup(ImageInfos infos, List<MapCode> codes, Dictionary<MapCode, PointF> points)
-		{
-			var members = infos.Where(x => codes.Contains(x.Code)).ToArray();
-			// The centre is the mapping with no direction in its name, such as DPad itself.
-			var centreInfo = members.FirstOrDefault(x => NavImages.GetDirection(x.Code).Length == 0);
-			if (centreInfo == null)
-				return;
-			var centre = CanvasPoint(centreInfo);
-			foreach (var info in members)
+			RectangleF? area = null;
+			foreach (var info in _Infos.Where(x => codes.Contains(x.Code)))
 			{
-				var point = CanvasPoint(info);
-				var dx = point.X - centre.X;
-				var dy = point.Y - centre.Y;
-				var distance = Math.Sqrt(dx * dx + dy * dy);
-				if (distance < 0.5 || distance >= MinimumGlyphSpacing)
+				var bounds = ControllerArt.MarkBounds(ControllerArt.GetNameCode(info.Code));
+				if (bounds.IsEmpty)
 					continue;
-				var factor = (float)(MinimumGlyphSpacing / distance);
-				points[info.Code] = new PointF(centre.X + dx * factor, centre.Y + dy * factor);
+				bounds.Inflate(HoverMargin, HoverMargin);
+				area = area.HasValue ? RectangleF.Union(area.Value, bounds) : bounds;
+				PointF rest;
+				float radius;
+				if ((info.Code == MapCode.LeftTrigger || info.Code == MapCode.RightTrigger) && ControllerArt.TryGetAxisDot(info.Code, out rest, out radius))
+				{
+					var top = TriggerDotPoint(rest, 1f);
+					area = RectangleF.Union(area.Value, RectangleF.FromLTRB(rest.X - radius, top.Y - radius, rest.X + radius, rest.Y + radius));
+				}
 			}
+			if (area.HasValue)
+				_Groups[name] = area.Value;
 		}
 
 		#endregion
 
 		#region State the pad sets
 
-		/// <summary>Show or hide a mapping glyph, in the given state.</summary>
+		/// <summary>Show or hide a mapping's mark, in the given state.</summary>
 		public void SetImage(MapCode code, NavImageType type, bool show)
 		{
-			code = NavImages.GetNameCode(code);
-			var target = _States.ContainsKey(code) ? _States[code] : new GlyphState();
+			code = ControllerArt.GetNameCode(code);
+			var target = _States.ContainsKey(code) ? _States[code] : new MarkState();
 			// Nothing to repaint when neither the colour nor the visibility moved.
 			if (target.Type == type && target.Show == show)
 				return;
-			_States[code] = new GlyphState { Type = type, Show = show };
+			_States[code] = new MarkState { Type = type, Show = show };
 			Invalidate();
 		}
 
@@ -318,7 +223,7 @@ namespace x360ce.App.Controls
 
 		#region Painting
 
-		/// <summary>The artwork's width at the screen's scale, and no height of its own.</summary>
+		/// <summary>The picture's width at the screen's scale, and no height of its own.</summary>
 		/// <remarks>
 		/// On the General page the picture has a column of its own between the two columns of boxes and names, which take
 		/// the width their words need in every language, and it is drawn to fit the height the rows make, in the middle of
@@ -326,102 +231,120 @@ namespace x360ce.App.Controls
 		/// </remarks>
 		public override Size GetPreferredSize(Size proposedSize)
 		{
-			return new Size((int)Math.Round(CanvasWidth * ControlsHelper.DpiScale), 0);
+			return new Size((int)Math.Round(DisplayWidth * ControlsHelper.DpiScale), 0);
 		}
 
-		/// <summary>How far right the artwork is drawn, so it stands in the middle of the room it is given.</summary>
-		int OffsetX
-		{
-			get { return Math.Max(0, (Width - (int)Math.Round(CanvasWidth * CanvasScale)) / 2); }
-		}
-
-		/// <summary>Canvas units to control pixels, keeping the artwork's proportions.</summary>
-		float CanvasScale
+		/// <summary>
+		/// Where the body is drawn: the largest rectangle of the art's shape that fits the control, centred across, at the
+		/// top, in whole pixels.
+		/// </summary>
+		internal Rectangle BodyBounds
 		{
 			get
 			{
-				var byWidth = Width / (float)CanvasWidth;
-				var byHeight = Height / (float)CanvasHeight;
-				return Math.Max(0.01f, Math.Min(byWidth, byHeight));
+				var scale = Math.Max(0.0001f, Math.Min(Width / ControllerArt.CanvasWidth, Height / ControllerArt.CanvasHeight));
+				var width = Math.Max(1, (int)Math.Round(ControllerArt.CanvasWidth * scale));
+				var height = Math.Max(1, (int)Math.Round(ControllerArt.CanvasHeight * scale));
+				return new Rectangle((Width - width) / 2, 0, width, height);
 			}
 		}
 
-		/// <summary>Where the top view is drawn, in whole pixels.</summary>
-		Rectangle TopBounds
-		{
-			get
-			{
-				var scale = CanvasScale;
-				return new Rectangle(OffsetX, 0, (int)Math.Round(CanvasWidth * scale), (int)Math.Round(TopImageHeight * scale));
-			}
-		}
-
-		/// <summary>Where the front view is drawn, in whole pixels.</summary>
-		Rectangle FrontBounds
-		{
-			get
-			{
-				var scale = CanvasScale;
-				return new Rectangle(OffsetX, (int)Math.Round((TopImageHeight + ImageGap) * scale),
-					(int)Math.Round(CanvasWidth * scale), (int)Math.Round(FrontImageHeight * scale));
-			}
-		}
-
-		const int FrontImageHeight = CanvasHeight - TopImageHeight - ImageGap;
-
-		/// <summary>The square a glyph of the given size is drawn in, its middle on the canvas point given.</summary>
+		/// <summary>Makes the art's millimetres the control's pixels.</summary>
 		/// <remarks>
-		/// The point is carried to the screen through the bounds its picture is drawn in, which are rounded to whole pixels, so
-		/// a mark lands on the pixels its button is drawn on; the square is then rounded once, which keeps its middle within half
-		/// a pixel of the point at any scale.
+		/// Taken from the body's rectangle, which is rounded to whole pixels, so a mark lands on the pixels the body under it
+		/// is drawn on.
 		/// </remarks>
-		Rectangle ToScreen(PointF centre, int sizeInCanvasUnits)
+		static void ToControl(Graphics g, Rectangle body)
 		{
-			var size = Math.Max(1, (int)Math.Round(sizeInCanvasUnits * CanvasScale));
-			var front = centre.Y >= TopImageHeight + ImageGap;
-			var bounds = front ? FrontBounds : TopBounds;
-			var x = bounds.X + centre.X * bounds.Width / CanvasWidth;
-			var y = bounds.Y + (front ? centre.Y - TopImageHeight - ImageGap : centre.Y) * bounds.Height / (front ? FrontImageHeight : TopImageHeight);
-			return new Rectangle((int)Math.Round(x - size / 2f), (int)Math.Round(y - size / 2f), size, size);
+			g.TranslateTransform(body.X, body.Y);
+			g.ScaleTransform(body.Width / ControllerArt.CanvasWidth, body.Height / ControllerArt.CanvasHeight);
+		}
+
+		/// <summary>A pixel of the control in the art's millimetres: the pixel's middle, where it is drawn with <see cref="PixelOffsetMode.Half"/>.</summary>
+		PointF ToCanvas(Point location)
+		{
+			var body = BodyBounds;
+			return new PointF((location.X + 0.5f - body.X) * ControllerArt.CanvasWidth / body.Width,
+				(location.Y + 0.5f - body.Y) * ControllerArt.CanvasHeight / body.Height);
+		}
+
+		/// <summary>The body as painted, with every letter and icon on it, kept at the size and in the theme it was made for.</summary>
+		Bitmap _Body;
+
+		/// <summary>True when <see cref="_Body"/> is the dark theme's.</summary>
+		bool _BodyDark;
+
+		/// <summary>The body kept, for tests: one, of the size last painted.</summary>
+		internal Bitmap CachedBody { get { return _Body; } }
+
+		/// <summary>
+		/// The body at the size it fills, in the theme given: the one kept, or a new one in its place when the size or the
+		/// theme changed. The letters and icons are drawn on it in the theme's colour.
+		/// </summary>
+		/// <remarks>
+		/// Each letter or icon lies on its mark, in the colour of the bare cap under it, so it shows where its mark is lit.
+		/// Drawn here, it costs nothing to paint, and the picture switched off is the whole picture faded, letters and all;
+		/// a lit mark draws its letter again over itself (<see cref="DrawMark"/>).
+		/// </remarks>
+		Bitmap PaintedBody(Size size, bool dark)
+		{
+			if (_Body != null && _Body.Size == size && _BodyDark == dark)
+				return _Body;
+			DisposeBody();
+			var body = ControllerArt.RenderBody(dark, size);
+			using (var g = Graphics.FromImage(body))
+			using (var brush = new SolidBrush(SymbolColor(dark)))
+			{
+				g.SmoothingMode = SmoothingMode.AntiAlias;
+				g.PixelOffsetMode = PixelOffsetMode.Half;
+				ToControl(g, new Rectangle(Point.Empty, size));
+				foreach (var code in ControllerArt.SymbolCodes)
+					g.FillPath(brush, ControllerArt.GetSymbol(code));
+			}
+			_Body = body;
+			_BodyDark = dark;
+			return body;
+		}
+
+		static Color SymbolColor(bool dark)
+		{
+			return dark ? ControllerArt.SymbolColorDark : ControllerArt.SymbolColorLight;
+		}
+
+		void DisposeBody()
+		{
+			if (_Body != null)
+				_Body.Dispose();
+			_Body = null;
 		}
 
 		protected override void OnPaint(PaintEventArgs e)
 		{
 			base.OnPaint(e);
-			if (_Top == null || _Front == null)
+			if (_Designing)
 				return;
-			// The theme repaints every window when it changes, so the pictures follow it here.
-			if (_PicturesDark != FormsTheme.IsDark)
-				LoadPictures(FormsTheme.IsDark);
 			try
 			{
-				var topBounds = TopBounds;
-				var frontBounds = FrontBounds;
-				// Pixel for pixel: each picture is already the size it fills.
-				e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-				e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-				var top = Painted(_Top, "top", topBounds.Size);
-				var front = Painted(_Front, "front", frontBounds.Size);
+				var bounds = BodyBounds;
+				// The theme repaints every window when it changes, so the body follows it here.
+				var body = PaintedBody(bounds.Size, FormsTheme.IsDark);
+				// Pixel for pixel: the body is already the size it fills.
+				e.Graphics.InterpolationMode = InterpolationMode.NearestNeighbor;
+				e.Graphics.PixelOffsetMode = PixelOffsetMode.Half;
 				var shown = _Enabled && Enabled;
 				if (shown)
-				{
-					e.Graphics.DrawImage(top, topBounds);
-					e.Graphics.DrawImage(front, frontBounds);
-				}
+					e.Graphics.DrawImage(body, bounds);
 				else
-				{
-					ControlsHelper.DrawImageWithOpacity(e.Graphics, top, topBounds, EngineHelper.DisabledOpacity);
-					ControlsHelper.DrawImageWithOpacity(e.Graphics, front, frontBounds, EngineHelper.DisabledOpacity);
-				}
-				e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-				e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-
+					ControlsHelper.DrawImageWithOpacity(e.Graphics, body, bounds, EngineHelper.DisabledOpacity);
+				var saved = e.Graphics.Save();
+				e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+				ToControl(e.Graphics, bounds);
 				if (_Infos != null)
 					foreach (var info in _Infos)
-						DrawGlyph(e.Graphics, info);
-
+						DrawMark(e.Graphics, info, shown);
 				if (shown)
 					DrawIndicators(e.Graphics);
+				e.Graphics.Restore(saved);
 
 				DrawHelpText(e.Graphics);
 			}
@@ -441,92 +364,94 @@ namespace x360ce.App.Controls
 		/// <summary>Whether a paint that ran out of memory has been written to the log: once for every controller picture.</summary>
 		static bool _PaintFaultWritten;
 
-		void DrawGlyph(Graphics g, ImageInfo info)
+		/// <summary>Fills a mapping's mark in its state's colour, in millimetres, then its letter or icon over it.</summary>
+		/// <param name="shown">The picture is switched on; switched off, the letter is faded as the body is.</param>
+		void DrawMark(Graphics g, ImageInfo info, bool shown)
 		{
-			// An axis shares its glyph with a direction; only the direction draws it.
-			if (NavImages.GetNameCode(info.Code) != info.Code)
+			// An axis shares its mark with a direction; only the direction draws it.
+			if (ControllerArt.GetNameCode(info.Code) != info.Code)
 				return;
-			GlyphState state;
+			MarkState state;
 			if (!_States.TryGetValue(info.Code, out state))
 				return;
 			var opacity = state.Show
 				? ShownOpacity
 				: state.Type == NavImageType.Record ? RecordIdleOpacity : 0f;
-			if (opacity <= 0f)
+			var mark = ControllerArt.GetMark(info.Code);
+			if (opacity <= 0f || mark == null)
 				return;
-			var bounds = ToScreen(GlyphPoint(info), GlyphSize);
-			var glyph = NavImages.Get(info.Code, PadControlImager.LightColor(state.Type), bounds.Width);
-			ControlsHelper.DrawImageWithOpacity(g, glyph, bounds, opacity);
+			using (var brush = new SolidBrush(Color.FromArgb((int)Math.Round(opacity * 255), PadControlImager.LightColor(state.Type))))
+				g.FillPath(brush, mark);
+			var symbol = ControllerArt.GetSymbol(info.Code);
+			if (symbol == null)
+				return;
+			var alpha = shown ? 255 : (int)Math.Round(EngineHelper.DisabledOpacity * 255);
+			using (var brush = new SolidBrush(Color.FromArgb(alpha, SymbolColor(_BodyDark))))
+				g.FillPath(brush, symbol);
 		}
 
 		void DrawIndicators(Graphics g)
 		{
 			if (_Infos == null)
 				return;
-			DrawThumb(g, MapCode.LeftThumbButton, _LeftThumb);
-			DrawThumb(g, MapCode.RightThumbButton, _RightThumb);
-			DrawTrigger(g, MapCode.LeftTrigger, _LeftTrigger);
-			DrawTrigger(g, MapCode.RightTrigger, _RightTrigger);
+			using (var brush = new SolidBrush(ControllerArt.AxisColor))
+			{
+				DrawThumb(g, brush, MapCode.LeftThumbButton, _LeftThumb);
+				DrawThumb(g, brush, MapCode.RightThumbButton, _RightThumb);
+				DrawTrigger(g, brush, MapCode.LeftTrigger, _LeftTrigger);
+				DrawTrigger(g, brush, MapCode.RightTrigger, _RightTrigger);
+			}
 		}
-
-		/// <summary>Travel of a thumbstick indicator from its centre, in canvas units.</summary>
-		public const int ThumbTravel = 14;
 
 		/// <summary>
-		/// Where a thumbstick mark sits, each axis from -1 to 1.
+		/// Where a thumbstick's dot is drawn, in millimetres, each axis of the stick from -1 to 1.
 		/// </summary>
+		/// <param name="rest">Where the dot rests, the stick centred.</param>
 		/// <remarks>Pure, so the travel can be checked without drawing anything.</remarks>
-		public static Point ThumbMarkPoint(Point centre, PointF position)
+		public static PointF ThumbDotPoint(PointF rest, PointF position)
 		{
-			// Screen coordinates run down the way, so up on the stick is negative here.
-			return new Point(
-				centre.X + (int)Math.Round(Clamp(position.X) * ThumbTravel),
-				centre.Y - (int)Math.Round(Clamp(position.Y) * ThumbTravel));
+			// The art's coordinates run down the way, so up on the stick is negative here.
+			return new PointF(rest.X + Clamp(position.X) * ThumbTravel, rest.Y - Clamp(position.Y) * ThumbTravel);
 		}
 
-		void DrawThumb(Graphics g, MapCode code, PointF position)
+		void DrawThumb(Graphics g, Brush brush, MapCode code, PointF position)
 		{
-			var info = _Infos.FirstOrDefault(x => x.Code == code);
-			if (info == null)
-				return;
-			var bounds = ToScreen(ThumbMarkPoint(Point.Round(CanvasPoint(info)), position), IndicatorSize);
-			ControlsHelper.DrawImageWithOpacity(g,
-				NavImages.Get("NavAxisActive", bounds.Width), bounds, ShownOpacity);
+			PointF rest;
+			float radius;
+			if (ControllerArt.TryGetAxisDot(code, out rest, out radius))
+				DrawDot(g, brush, ThumbDotPoint(rest, position), radius);
 		}
-
-		/// <summary>Where a trigger bar rests, below its arrow, in canvas units.</summary>
-		public const int TriggerRestOffset = 24;
-
-		/// <summary>How far a trigger bar rises when the trigger is fully pressed.</summary>
-		public const int TriggerTravel = 26;
 
 		/// <summary>
-		/// Where a trigger bar sits for a given amount of travel, from 0 released to 1 pressed.
+		/// Where a trigger's dot is drawn, in millimetres, for a given amount of travel, from 0 released to 1 pressed.
 		/// </summary>
+		/// <param name="rest">Where the dot rests, the trigger released.</param>
 		/// <remarks>Pure, so the travel can be checked without drawing anything.</remarks>
-		public static Point TriggerBarPoint(Point buttonCentre, float level)
+		public static PointF TriggerDotPoint(PointF rest, float level)
 		{
 			level = level < 0f ? 0f : level > 1f ? 1f : level;
-			// Rest is below the arrow; pressing lifts the bar towards the top of the shoulder.
-			return new Point(buttonCentre.X,
-				buttonCentre.Y + TriggerRestOffset - (int)Math.Round(level * TriggerTravel));
+			// Pressing lifts the dot up the trigger's slot.
+			return new PointF(rest.X, rest.Y - level * TriggerTravel);
 		}
 
 		/// <summary>
-		/// Draw a trigger bar at the height its trigger is pressed to.
+		/// Draw a trigger's dot at the height its trigger is pressed to.
 		/// </summary>
 		/// <remarks>
-		/// The bar is always on screen and slides, which is what makes it read as travel. Hiding
+		/// The dot is always on screen and slides, which is what makes it read as travel. Hiding
 		/// it while the trigger is released turns the same thing into a blink.
 		/// </remarks>
-		void DrawTrigger(Graphics g, MapCode code, float level)
+		void DrawTrigger(Graphics g, Brush brush, MapCode code, float level)
 		{
-			var info = _Infos.FirstOrDefault(x => x.Code == code);
-			if (info == null)
-				return;
-			var bounds = ToScreen(TriggerBarPoint(Point.Round(CanvasPoint(info)), level), IndicatorSize);
-			ControlsHelper.DrawImageWithOpacity(g,
-				NavImages.Get("NavTriggerActive", bounds.Width), bounds, ShownOpacity);
+			PointF rest;
+			float radius;
+			if (ControllerArt.TryGetAxisDot(code, out rest, out radius))
+				DrawDot(g, brush, TriggerDotPoint(rest, level), radius);
+		}
+
+		static void DrawDot(Graphics g, Brush brush, PointF middle, float radius)
+		{
+			g.FillEllipse(brush, middle.X - radius, middle.Y - radius, radius * 2, radius * 2);
 		}
 
 		void DrawHelpText(Graphics g)
@@ -550,8 +475,7 @@ namespace x360ce.App.Controls
 			base.OnMouseMove(e);
 			if (_Imager == null || ControlsHelper.IsDesignMode(this))
 				return;
-			var scale = CanvasScale;
-			var point = new PointF((e.X - OffsetX) / scale, e.Y / scale);
+			var point = ToCanvas(e.Location);
 			var before = HoverSignature();
 			_Imager.ShowLeftThumbButtons = InGroup(nameof(SettingsConverter.LeftThumbCodes), point);
 			_Imager.ShowRightThumbButtons = InGroup(nameof(SettingsConverter.RightThumbCodes), point);
@@ -562,7 +486,7 @@ namespace x360ce.App.Controls
 			_Imager.ShowShoulderButtons = InGroup(nameof(SettingsConverter.ShoulderButtonCodes), point);
 			// The mark a click records is the one the pointer is on, and it lights its box.
 			var pointed = _Infos == null ? null : HitTest(e.Location);
-			_Imager.PointedMark = pointed == null ? (MapCode?)null : NavImages.GetNameCode(pointed.Code);
+			_Imager.PointedMark = pointed == null ? (MapCode?)null : ControllerArt.GetNameCode(pointed.Code);
 			if (HoverSignature() != before)
 				_Imager.UpdateLights();
 		}
@@ -624,19 +548,32 @@ namespace x360ce.App.Controls
 				StartRecording(map);
 		}
 
-		/// <summary>Mapping under the pointer, or null. Nearest wins where glyphs overlap.</summary>
+		/// <summary>Mapping under the pointer, or null.</summary>
+		/// <remarks>
+		/// A mapping is under the pointer when the pointer is on its mark, or within the <see cref="HitSize"/> square round
+		/// the mark's middle, so a small mark is easy to click. Where two are, the nearest middle wins, and a tie keeps the
+		/// first: an axis and its direction share a mark, and the axis comes first in the list.
+		/// </remarks>
 		public ImageInfo HitTest(Point location)
 		{
+			if (_Infos == null)
+				return null;
+			var point = ToCanvas(location);
 			ImageInfo best = null;
 			var bestDistance = double.MaxValue;
 			foreach (var info in _Infos)
 			{
-				var bounds = ToScreen(GlyphPoint(info), GlyphSize);
-				if (!bounds.Contains(location))
+				var code = ControllerArt.GetNameCode(info.Code);
+				var mark = ControllerArt.GetMark(code);
+				if (mark == null)
 					continue;
-				var dx = location.X - (bounds.X + bounds.Width / 2.0);
-				var dy = location.Y - (bounds.Y + bounds.Height / 2.0);
-				var distance = dx * dx + dy * dy;
+				var middle = ControllerArt.MarkCentre(code);
+				var dx = point.X - middle.X;
+				var dy = point.Y - middle.Y;
+				var near = Math.Abs(dx) <= HitSize / 2 && Math.Abs(dy) <= HitSize / 2;
+				if (!near && !(ControllerArt.MarkBounds(code).Contains(point) && mark.IsVisible(point)))
+					continue;
+				var distance = (double)dx * dx + (double)dy * dy;
 				if (distance >= bestDistance)
 					continue;
 				bestDistance = distance;
@@ -650,7 +587,7 @@ namespace x360ce.App.Controls
 		protected override void Dispose(bool disposing)
 		{
 			if (disposing)
-				DisposePainted();
+				DisposeBody();
 			base.Dispose(disposing);
 		}
 

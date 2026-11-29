@@ -2,7 +2,6 @@
 #:include WheelTelemetry.Games.Page.cs
 #:include WheelTelemetry.Games.Help.cs
 using System.ComponentModel;
-using System.IO;
 using System.Linq;
 
 namespace x360ce.Plugins.Samples
@@ -10,12 +9,13 @@ namespace x360ce.Plugins.Samples
 	/// <summary>A tab on the Games tab, for each game x360ce's telemetry data names, that helps the game send telemetry to x360ce's Wheel Telemetry plugin.</summary>
 	/// <remarks>
 	/// The plugin is four files, which the #:include lines above build as one: this one, the game plugin;
-	/// WheelTelemetry.Games.Data.cs, which reads a game's rows of x360ce's data and installs its files;
+	/// WheelTelemetry.Games.Data.cs, which reads a game's rows of x360ce's data, downloads its mods and installs its files;
 	/// WheelTelemetry.Games.Page.cs, the page, made from those rows; and WheelTelemetry.Games.Help.cs, its help. The games,
 	/// their steps, mods and files are x360ce's TelemetryGames data, not the plugin's: a game is added there, not in code.
 	/// The plugin carries only the files a game's rows name, in Resources, such as GTA V's script. It opens no port: each
-	/// game sends to the Wheel Telemetry plugin's. For a game with mods, it parks them in its own folder while the game is not
-	/// played with them, and Play story mode on the page puts them back.
+	/// game sends to the Wheel Telemetry plugin's. For a game with mods, Download on the page fetches them from their official
+	/// sources into the plugin's own folder, Install copies them into the game's folder and Remove takes them out again:
+	/// nothing moves until the person presses a button.
 	/// </remarks>
 	[Description(WheelTelemetryGamesHelp.Text)]
 	public class WheelTelemetryGames : IPluginGame, IPluginGameStart
@@ -32,27 +32,12 @@ namespace x360ce.Plugins.Samples
 
 		public string GamePath { get; set; }
 
-		/// <summary>Where the game's mods are parked while the game is not played with them: see <see cref="GameParking"/>.</summary>
+		/// <summary>The plugin's own folder, which holds x360ce's copy of each game's mods: see <see cref="ModStore"/>.</summary>
 		public string DataFolder { get; set; }
 
-		/// <summary>
-		/// As x360ce starts, parks the mods of a Steam copy of a game the person pressed Install for: once it has closed, when it runs
-		/// now. So the game started from Steam as usual, for GTA Online, starts without them.
-		/// </summary>
+		/// <summary>Does nothing: the game's files move only when the person presses Download, Install or Remove on its page.</summary>
 		public void Start()
 		{
-			var game = GameData.Find(TelemetryData, GamePath);
-			var parked = StoryMode.ParkingFolder(TelemetryData, game, GamePath, DataFolder);
-			if (parked == null)
-				return;
-			var folder = Path.GetDirectoryName(GamePath);
-			if (!GameParking.WasInstalled(GameParking.InstalledPaths(TelemetryData, game), folder, parked))
-				return;
-			var paths = GameParking.Paths(TelemetryData, game);
-			if (!GameParking.IsRunning(GamePath))
-				StoryMode.Park(GamePath, paths, parked);
-			else if (GameParking.Count(folder, paths) > 0)
-				StoryMode.ParkAfterExit(GamePath, paths, parked);
 		}
 	}
 }

@@ -286,7 +286,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("A full row of chips ends at its strip's padding, and the chips keep the same room from the frame at the left and the right, and the button chips below them too, at any width, in both themes")]
+		[Description("A full row of chips ends less than a chip from its strip's padding, and the strip keeps the same room from the frame at the left and the right, and the button chips below them too, at any width, in both themes")]
 		public void Chips_keep_the_same_room_from_the_frame_on_every_side()
 		{
 			Ui.OnUiThread(() =>
@@ -319,11 +319,16 @@ namespace x360ce.Tests
 									var group = chips.Parent.Parent;
 									var name = string.Format("{0} {1} px {2}", theme, width, group.Name);
 									var at = group.RectangleToClient(chips.Parent.RectangleToScreen(chips.Bounds));
-									// A first row followed by another is full.
+									// A first row followed by another is full: another chip would not fit beside it.
 									var first = chips.BoundsOf(chips.Chips[0]);
 									var row = chips.Chips.Select(x => chips.BoundsOf(x)).Where(x => x.Top == first.Top).ToList();
 									if (row.Count < chips.Chips.Count)
-										Assert.AreEqual(chips.ClientSize.Width - chips.Padding.Right, row.Max(x => x.Right), name + ": a full row of chips stops short of its strip's padding.");
+									{
+										var edge = chips.ClientSize.Width - chips.Padding.Right;
+										var step = row.Count > 1 ? row[1].Left - row[0].Left : first.Width;
+										Assert.IsTrue(row.Max(x => x.Right) <= edge, name + ": a full row of chips runs past its strip's padding.");
+										Assert.IsTrue(row.Max(x => x.Right) + step > edge, name + ": a full row of chips leaves room for another.");
+									}
 									// The chips stand inside their strip's padding, a control's margin.
 									var left = at.Left + chips.Padding.Left - line * 2;
 									var right = group.ClientSize.Width - line * 2 - (at.Right - chips.Padding.Right);
@@ -338,6 +343,48 @@ namespace x360ce.Tests
 				{
 					FormsTheme.SetTheme(ThemeType.Light);
 				}
+			});
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("A wider panel fits more chips a row instead of making them wider, so a keyboard's keys take fewer rows; every chip of a group is as wide, and none narrower than it is high")]
+		public void A_wider_panel_fits_more_chips_a_row_at_the_same_size()
+		{
+			Ui.OnUiThread(() =>
+			{
+				int[] widths = null;
+				int[] rows = null;
+				foreach (var width in new[] { 300, 600, 1200 })
+					using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
+					using (var panel = new InputUserControl { Dock = DockStyle.Fill })
+					{
+						form.Controls.Add(panel);
+						form.ClientSize = new Size(width, 900);
+						form.Show();
+						// A keyboard: 128 keys, and a stick's axes, sliders and POV beside them.
+						panel.UpdateFrom(Device(128, 0x3F, 0x3, 1));
+						Application.DoEvents();
+						var groups = new[] { panel.ButtonChips, panel.AxisChips, panel.SliderChips, panel.PovChips };
+						var now = groups.Select(x => x.Chips.Select(c => x.BoundsOf(c)).ToList()).ToList();
+						var nowWidths = now.Select(x => x[0].Width).ToArray();
+						var nowRows = now.Select(x => x.Select(c => c.Top).Distinct().Count()).ToArray();
+						for (var i = 0; i < groups.Length; i++)
+						{
+							var name = width + " px " + groups[i].Name;
+							Assert.IsTrue(now[i].All(x => x.Width == nowWidths[i]), name + ": its chips are not all as wide.");
+							// A button's chip carries no reading, so its bounds are its face.
+							if (!groups[i].ShowsValues)
+								Assert.IsTrue(nowWidths[i] >= now[i][0].Height, name + ": its chips are narrower than they are high.");
+							if (widths == null)
+								continue;
+							Assert.AreEqual(widths[i], nowWidths[i], name + ": its chips grew with the panel.");
+							Assert.IsTrue(nowRows[i] <= rows[i], name + ": a wider panel shows more rows.");
+						}
+						if (rows != null)
+							Assert.IsTrue(nowRows[0] < rows[0], width + " px: the keyboard's keys take " + nowRows[0] + " rows, as many as in a narrower panel.");
+						widths = nowWidths;
+						rows = nowRows;
+					}
 			});
 		}
 

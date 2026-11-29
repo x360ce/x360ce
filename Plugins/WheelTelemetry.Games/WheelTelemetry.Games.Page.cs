@@ -10,17 +10,18 @@ using System.Windows.Forms;
 namespace x360ce.Plugins.Samples
 {
 	/// <summary>
-	/// A game's page on the Games tab, made from its catalogue entry alone: across the top, Open game folder, Install and
-	/// Remove for a game the plugin installs files into, Play story mode for a game with mods, and the port; on the left the
-	/// game and the telemetry it sends, each mod it needs with whether it is there and its official page, the installed
-	/// files, where the mods are, and what x360ce must have on to read the game; on the right its warnings, then the
-	/// numbered steps.
+	/// A game's page on the Games tab, made from its catalogue entry alone: across the top, Open game folder, Download for a
+	/// game with mods, Install and Remove for a game the plugin installs files into, and the port; on the left the game and
+	/// the telemetry it sends, each mod it needs with whether it is installed or downloaded and its official page, the
+	/// installed files, and what x360ce must have on to read the game; on the right its warnings, then the numbered steps.
 	/// </summary>
 	/// <remarks>
 	/// One layout for every game: nothing here is about one game. x360ce makes it with the plugin's instance for the game
 	/// selected. The port starts as the one the installed files send to, or the Wheel Telemetry plugin's; a change is shown in
-	/// the steps and written into files already installed. The page reads the game's folder once a second, so a mod unzipped
-	/// there shows at once, and draws only what changed.
+	/// the steps and written into files already installed. The game's files move only when the person presses a button:
+	/// Download fetches each mod into x360ce's copy for the game's folder, on a thread of its own; Install copies that copy
+	/// and the game's files into the game's folder; Remove takes them out again. The page reads the game's folder and
+	/// x360ce's copy once a second, so a change made outside x360ce shows at once, and draws only what changed.
 	///
 	/// Tables of a caption, its value, and the action for it. Drawn in the system colours, so x360ce's theme applies, and
 	/// laid out by the table and automatic sizes, with the room between controls taken from the font, so it follows the font
@@ -35,14 +36,8 @@ namespace x360ce.Plugins.Samples
 			_folder = Path.GetDirectoryName(_gamePath) ?? "";
 			_data = plugin.TelemetryData;
 			_game = GameData.Find(_data, _gamePath);
-			if (_game != null)
-			{
-				_parkPaths = GameParking.Paths(_data, _game);
-				_modPaths = GameData.Mods(_data, _game).Select(x => x.DetectFile).ToArray();
-				_unavailable = StoryMode.Unavailable(_data, _game, _gamePath, plugin.DataFolder);
-				_parked = StoryMode.ParkingFolder(_data, _game, _gamePath, plugin.DataFolder);
-			}
-			_port = _game == null ? GameData.DefaultPort : GameInstaller.ReadPort(_data, _game, _folder, _parked);
+			_store = ModStore.Folder(plugin.DataFolder, _folder);
+			_port = _game == null ? GameData.DefaultPort : GameInstaller.ReadPort(_data, _game, _folder);
 			Name = "WheelTelemetryGamesPage";
 			// The page's name on the plugin's tab: the game's.
 			AccessibleName = _game == null ? "Game" : _game.GameName;
@@ -73,22 +68,17 @@ namespace x360ce.Plugins.Samples
 		readonly ITelemetryGame _game;
 		ITelemetryGameStep[] _stepRows = new ITelemetryGameStep[0];
 		ITelemetryGameFile[] _files = new ITelemetryGameFile[0];
+		ITelemetryGameMod[] _modRows = new ITelemetryGameMod[0];
 		readonly Timer _timer;
 		int _port;
 
-		/// <summary>The files parked while the game is not played with its mods: the mods' files and the installed files.</summary>
-		readonly string[] _parkPaths = new string[0];
+		/// <summary>x360ce's copy of the game's mods, see <see cref="ModStore.Folder"/>; null when x360ce gave the plugin no folder.</summary>
+		readonly string _store;
 
-		/// <summary>The mods' own files, of those parked.</summary>
-		readonly string[] _modPaths = new string[0];
+		/// <summary>True while Download runs.</summary>
+		bool _downloading;
 
-		/// <summary>Where the game's files are parked, or null for a game that has no mods or is not a Steam copy.</summary>
-		readonly string _parked;
-
-		/// <summary>Why Play story mode cannot be used, or null when it can.</summary>
-		readonly string _unavailable;
-
-		/// <summary>What Install or Remove last said went wrong, shown in place of the files' state until the next press.</summary>
+		/// <summary>What Download, Install or Remove last said went wrong, shown in place of the files' state until the next press.</summary>
 		string _problem;
 
 		/// <summary>True while the page sets its own controls, which must not write the files again.</summary>
@@ -106,14 +96,9 @@ namespace x360ce.Plugins.Samples
 		internal Label FormatValueLabel;
 		internal NumericUpDown PortUpDown;
 		internal Label FilesValueLabel;
+		internal Button DownloadButton;
 		internal Button InstallButton;
 		internal Button RemoveButton;
-		internal Button PlayStoryModeButton;
-		internal Label StoryModeValueLabel;
-		ToolTip _toolTip;
-
-		/// <summary>True while the reason Play story mode is greyed shows under the mouse.</summary>
-		bool _reasonShown;
 		internal Label WheelTelemetryNoteLabel;
 		readonly List<Label> _steps = new List<Label>();
 		readonly List<Label> _mods = new List<Label>();
@@ -158,34 +143,31 @@ namespace x360ce.Plugins.Samples
 				WrapContents = true,
 			};
 			OpenFolderButton = NewButton(nameof(OpenFolderButton), () => PluginText.T("WheelTelemetry.Games.OpenGameFolder", "Open game folder"),
-				"Open game folder", "Opens the game’s folder, where the downloads of the mods it needs are unzipped.");
+				"Open game folder", "Opens the game’s folder, which Install copies the files into.");
 			OpenFolderButton.Click += (s, e) => Process.Start(new ProcessStartInfo(_folder) { UseShellExecute = true });
 			ActionsFlowLayoutPanel.Controls.Add(OpenFolderButton);
 			_files = GameData.Files(_data, _game);
+			_modRows = GameData.Mods(_data, _game);
+			var mods = _modRows;
 			var paths = string.Join(" and ", _files.Select(x => x.TargetPath));
+			if (mods.Length > 0)
+			{
+				DownloadButton = NewButton(nameof(DownloadButton), () => PluginText.T("WheelTelemetry.Games.Download", "Download"),
+					"Download", "Downloads the latest release of each mod the game needs from its official source, and keeps the files the game needs in x360ce’s own folder, not in the game’s.");
+				DownloadButton.Click += (s, e) => Download();
+				ActionsFlowLayoutPanel.Controls.Add(DownloadButton);
+			}
 			if (_files.Length > 0)
 			{
 				InstallButton = NewButton(nameof(InstallButton), () => PluginText.T("WheelTelemetry.Games.Install", "Install"),
-					"Install", "Writes " + paths + " into the game’s folder, and nothing else. In a Steam copy of a game with mods, x360ce then parks them with the mods.");
-				InstallButton.Click += (s, e) => Change(() => GameInstaller.Install(_data, _game, _gamePath, _port) ?? ParkNow());
+					"Install", (mods.Length > 0 ? "Copies x360ce’s copy of each mod and writes " : "Writes ") + paths + " into the game’s folder, and nothing else.");
+				InstallButton.Click += (s, e) => Change(() => GameInstaller.Install(_data, _game, _gamePath, _port, _store));
 				RemoveButton = NewButton(nameof(RemoveButton), () => PluginText.T("WheelTelemetry.Games.Remove", "Remove"),
-					"Remove", "Deletes " + paths + " from the game’s folder, and nothing else.");
-				RemoveButton.Click += (s, e) => Change(() => GameInstaller.Remove(_data, _game, _gamePath, _parked));
+					"Remove", "Deletes " + paths + (mods.Length > 0 ? " and the mods’ files" : "") + " from the game’s folder, and nothing else."
+					+ (mods.Length > 0 ? " x360ce keeps its copy of the mods, and moves into it a mod file it has no copy of." : ""));
+				RemoveButton.Click += (s, e) => Change(() => GameInstaller.Remove(_data, _game, _gamePath, _store));
 				ActionsFlowLayoutPanel.Controls.Add(InstallButton);
 				ActionsFlowLayoutPanel.Controls.Add(RemoveButton);
-			}
-			var mods = GameData.Mods(_data, _game);
-			if (mods.Length > 0)
-			{
-				// Greyed, with the reason under the mouse, where x360ce cannot start the game itself.
-				PlayStoryModeButton = NewButton(nameof(PlayStoryModeButton), () => PluginText.T("WheelTelemetry.Games.PlayStoryMode", "Play story mode"),
-					"Play story mode", PlayDescription(PlayPurpose));
-				PlayStoryModeButton.Click += (s, e) => Play();
-				ActionsFlowLayoutPanel.Controls.Add(PlayStoryModeButton);
-				_toolTip = new ToolTip();
-				// A greyed button gets no mouse messages; the row it is on does, so the reason shows from there.
-				ActionsFlowLayoutPanel.MouseMove += (s, e) => ShowReason(e.Location);
-				ActionsFlowLayoutPanel.MouseLeave += (s, e) => ShowReason(null);
 			}
 			var portLabel = new Label { Name = "PortLabel", AutoSize = true, Anchor = AnchorStyles.Left };
 			_texts.Add(() => portLabel.Text = PluginText.T("WheelTelemetry.Games.Port", "Port"));
@@ -225,7 +207,7 @@ namespace x360ce.Plugins.Samples
 			{
 				var key = "Mod" + (i + 1);
 				var name = mods[i].Name;
-				var state = NewValue(key + "ValueLabel", name, "Whether " + name + " is in the game’s folder: " + mods[i].DetectFile + ".");
+				var state = NewValue(key + "ValueLabel", name, "Whether " + name + " is in the game’s folder, " + mods[i].DetectFile + ", or downloaded into x360ce’s copy, and its release.");
 				state.Tag = mods[i];
 				_mods.Add(state);
 				AddRow(GameTableLayoutPanel, key, () => name, state,
@@ -233,13 +215,8 @@ namespace x360ce.Plugins.Samples
 			}
 			if (_files.Length > 0)
 			{
-				FilesValueLabel = NewValue(nameof(FilesValueLabel), "Installed files", "Whether " + paths + ", which Install writes, are in the game’s folder.");
+				FilesValueLabel = NewValue(nameof(FilesValueLabel), "Installed files", "Whether " + paths + ", which Install writes, are in the game’s folder, or what Download, Install or Remove last said went wrong.");
 				AddRow(GameTableLayoutPanel, "Files", () => PluginText.T("WheelTelemetry.Games.Files", "Files"), FilesValueLabel, null);
-			}
-			if (PlayStoryModeButton != null)
-			{
-				StoryModeValueLabel = NewValue(nameof(StoryModeValueLabel), "Story mode", "Where the mods are, and what Play story mode does now.");
-				AddRow(GameTableLayoutPanel, "StoryMode", () => PluginText.T("WheelTelemetry.Games.StoryMode", "Story mode"), StoryModeValueLabel, null);
 			}
 			WheelTelemetryNoteLabel = NewValue(nameof(WheelTelemetryNoteLabel), "Wheel Telemetry", "What x360ce must have on to read the game’s telemetry.");
 			_texts.Add(() => WheelTelemetryNoteLabel.Text = PluginText.T("WheelTelemetry.Games.WheelTelemetryNote", "x360ce reads it on the wheel’s controller tab: Game Telemetry, Enable live game telemetry ticked and Listen port the same as Port here; Wheel, Centering spring ticked."));
@@ -376,7 +353,7 @@ namespace x360ce.Plugins.Samples
 				AutoSize = true,
 				Anchor = AnchorStyles.Left,
 				AccessibleName = accessibleName,
-				AccessibleDescription = "Opens " + address + " in the browser. x360ce does not include or download it.",
+				AccessibleDescription = "Opens " + address + " in the browser.",
 			};
 			_texts.Add(() => link.Text = text());
 			link.Links[0].LinkData = address;
@@ -445,22 +422,23 @@ namespace x360ce.Plugins.Samples
 				for (var i = 0; i < _steps.Count; i++)
 					SetText(_steps[i], _stepRows[i].Text.Replace(GameData.PortText, port));
 				foreach (var mod in _mods)
-					SetText(mod, found ? GameData.ModState((ITelemetryGameMod)mod.Tag, _folder, _parked) : PluginText.T("WheelTelemetry.Games.NoGameFolder", "No game folder."));
+					SetText(mod, !found ? PluginText.T("WheelTelemetry.Games.NoGameFolder", "No game folder.")
+						: _downloading ? PluginText.T("WheelTelemetry.Games.Downloading", "Downloading…")
+						: GameData.ModState((ITelemetryGameMod)mod.Tag, _folder, _store));
 				SetNumber(PortUpDown, _port);
+				if (DownloadButton != null)
+					DownloadButton.Enabled = found && _store != null && !_downloading;
 				if (FilesValueLabel != null)
 				{
 					var installed = found ? GameInstaller.Installed(_data, _game, _folder) : 0;
-					var parked = found && _parked != null ? GameParking.Count(_parked, GameParking.InstalledPaths(_data, _game)) : 0;
 					SetText(FilesValueLabel, _problem ?? (!found ? PluginText.T("WheelTelemetry.Games.NoGameFolder", "No game folder.")
-						: installed == 0 && parked == _files.Length ? PluginText.T("WheelTelemetry.Games.FilesParked", "Installed, and parked out of the game’s folder.")
 						: installed == 0 ? PluginText.T("WheelTelemetry.Games.NotInstalled", "Not installed.")
 						: installed == _files.Length ? string.Format(PluginText.T("WheelTelemetry.Games.Installed", "Installed: {0}. They send to port {1}."), string.Join(", ", _files.Select(x => x.TargetPath)), port)
 						: PluginText.T("WheelTelemetry.Games.PartlyInstalled", "Partly installed. Press Install again.")));
-					InstallButton.Enabled = found;
-					RemoveButton.Enabled = found && installed + parked > 0;
+					// Greyed while Download writes x360ce's copy, which Install copies and Remove compares with.
+					InstallButton.Enabled = found && !_downloading && GameInstaller.Missing(_modRows, _folder, _store) == null;
+					RemoveButton.Enabled = found && !_downloading && installed + GameInstaller.ModFiles(_modRows, _folder) > 0;
 				}
-				if (PlayStoryModeButton != null)
-					ShowStoryMode();
 			}
 			finally
 			{
@@ -505,83 +483,45 @@ namespace x360ce.Plugins.Samples
 		}
 
 		/// <summary>
-		/// Play story mode's purpose, {0} its launch arguments: in English as the header shows it under the mouse, and in the
-		/// language chosen as the button's tip.
+		/// Downloads every mod into x360ce's copy on a thread of its own, the button greyed and each mod's line saying so until
+		/// it is done; what went wrong is shown where Install's problems are.
 		/// </summary>
-		const string PlayPurpose = "Puts the mods back into the game’s folder, starts the game through Steam with {0}, and parks the mods again once the game has closed.";
-
-		/// <summary>Play story mode's purpose, worded as given, with the game's launch arguments.</summary>
-		[System.ComponentModel.Localizable(false)]
-		string PlayDescription(string purpose)
+		/// <remarks>
+		/// The download outlives the page, which another game selected disposes: what it wrote shows on the next page, which
+		/// reads x360ce's copy.
+		/// </remarks>
+		void Download()
 		{
-			return string.Format(purpose, _game.LaunchArguments ?? "");
-		}
-
-		/// <summary>Play story mode, greyed with the reason under the mouse when it cannot be used now, and where the mods are.</summary>
-		void ShowStoryMode()
-		{
-			var running = _unavailable == null && GameParking.IsRunning(_gamePath);
-			var reason = _unavailable ?? (running ? PluginText.T("WheelTelemetry.Games.GameRuns", "The game runs. Close it first.") : null);
-			// Also while x360ce waits for the game to start: pressed again, such as after Steam's question was cancelled, it asks Steam again.
-			PlayStoryModeButton.Enabled = reason == null;
-			var tip = reason ?? PlayDescription(PluginText.T("WheelTelemetry.Games.PlayPurpose", PlayPurpose));
-			if (_toolTip.GetToolTip(PlayStoryModeButton) != tip)
-				_toolTip.SetToolTip(PlayStoryModeButton, tip);
-			var state = StoryMode.State(_gamePath);
-			string text;
-			if (_unavailable != null)
-				text = _unavailable;
-			else if (state != null)
-				text = state;
-			else if (GameParking.Count(_parked, _modPaths) > 0)
-				text = string.Format(PluginText.T("WheelTelemetry.Games.Parked", "The mods are parked in {0}. Play story mode puts them back, and parks them again once the game has closed."), _parked);
-			else if (GameParking.Count(_folder, _modPaths) > 0)
-				text = PluginText.T("WheelTelemetry.Games.InGameFolder", "The mods are in the game’s folder. x360ce parks them after Install, and each time it starts.");
-			else
-				text = PluginText.T("WheelTelemetry.Games.NoModsFound", "No mods found in the game’s folder.");
-			SetText(StoryModeValueLabel, text);
-		}
-
-		/// <summary>Shows why Play story mode is greyed while the mouse is over it, and hides it once the mouse has left.</summary>
-		/// <param name="mouse">Where the mouse is on the row of actions, or null when it has left the row.</param>
-		void ShowReason(Point? mouse)
-		{
-			var over = mouse.HasValue && !PlayStoryModeButton.Enabled && PlayStoryModeButton.Bounds.Contains(mouse.Value);
-			if (over == _reasonShown)
+			if (_downloading)
 				return;
-			_reasonShown = over;
-			if (over)
-				_toolTip.Show(_toolTip.GetToolTip(PlayStoryModeButton), ActionsFlowLayoutPanel, mouse.Value.X, PlayStoryModeButton.Bottom);
-			else
-				_toolTip.Hide(ActionsFlowLayoutPanel);
-		}
-
-		/// <summary>Parks the game's files at once, after Install, unless the game runs or is played with them now.</summary>
-		/// <returns>Null when parked or nothing to do, or the files Windows did not let x360ce move.</returns>
-		string ParkNow()
-		{
-			if (_parked == null || StoryMode.IsWaiting(_gamePath) || GameParking.IsRunning(_gamePath))
-				return null;
-			StoryMode.Park(_gamePath, _parkPaths, _parked);
-			return StoryMode.State(_gamePath);
-		}
-
-		/// <summary>Plays story mode: the mods back, the installed files written with the port on the page, and the game started through Steam.</summary>
-		void Play()
-		{
 			_problem = null;
-			var url = SteamGame.RunUrl(SteamGame.AppId(_gamePath), _game.LaunchArguments);
-			StoryMode.Play(_gamePath, _parkPaths, _parked, () =>
-			{
-				if (_files.Length > 0 && GameInstaller.Installed(_data, _game, _folder) > 0 && GameInstaller.ReadPort(_data, _game, _folder, null) != _port)
-				{
-					var problem = GameInstaller.Install(_data, _game, _gamePath, _port);
-					if (problem != null)
-						throw new InvalidOperationException(problem);
-				}
-				Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-			});
+			_downloading = true;
+			var store = _store;
+			// x360ce's rows are read on the interface thread: the download gets copies.
+			var mods = _modRows.Select(GameData.Copy).ToArray();
 			ShowState();
+			var thread = new System.Threading.Thread(() =>
+			{
+				var problems = mods.Select(x => ModDownloader.Download(x, store)).Where(x => x != null).ToArray();
+				try
+				{
+					BeginInvoke((Action)(() =>
+					{
+						_downloading = false;
+						_problem = problems.Length == 0 ? null : string.Join(" ", problems);
+						ShowState();
+					}));
+				}
+				catch (InvalidOperationException)
+				{
+					// The page was closed meanwhile.
+				}
+			})
+			{
+				IsBackground = true,
+				Name = "WheelTelemetry.Games download",
+			};
+			thread.Start();
 		}
 
 		/// <summary>Takes the port: the steps show it, and files already installed are written again with it.</summary>
@@ -591,7 +531,7 @@ namespace x360ce.Plugins.Samples
 				return;
 			_port = port;
 			if (_files.Length > 0 && GameInstaller.IsGame(_game, _gamePath) && GameInstaller.Installed(_data, _game, _folder) > 0)
-				Change(() => GameInstaller.Install(_data, _game, _gamePath, _port));
+				Change(() => GameInstaller.WritePort(_data, _game, _gamePath, _port));
 			else
 				ShowState();
 		}
@@ -602,8 +542,6 @@ namespace x360ce.Plugins.Samples
 		{
 			if (disposing && _timer != null)
 				_timer.Dispose();
-			if (disposing && _toolTip != null)
-				_toolTip.Dispose();
 			base.Dispose(disposing);
 		}
 	}

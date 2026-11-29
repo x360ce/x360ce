@@ -55,9 +55,6 @@ namespace x360ce.App.Controls
 		/// <summary>The General tab's green of a control that moves, as its mapping box and its mark on the picture are lit.</summary>
 		static readonly Color LitColor = PadControlImager.ActiveColor;
 
-		/// <summary>At most eight chips a row, as x360ce 5 shows them.</summary>
-		const int ChipsPerRow = 8;
-
 		/// <summary>
 		/// The room between chips, the window's one gap between items, the rounding of a chip's corners, and the room round its
 		/// caption across and above and below, in device-independent pixels.
@@ -67,8 +64,9 @@ namespace x360ce.App.Controls
 		const int PadX = 4;
 		const int PadY = 4;
 
-		int _Columns = ChipsPerRow;
+		int _Columns = 1;
 		Font _ValueFont;
+		int _ChipWidth;
 		int _ChipHeight;
 		int _ValueHeight;
 
@@ -82,16 +80,20 @@ namespace x360ce.App.Controls
 		const string WidestReading = "-32768";
 
 		/// <summary>
-		/// As many chips a row as fit the width, each as wide as the widest caption needs, and the widest reading where readings
-		/// are shown, in the fonts they are drawn in; eight at most.
+		/// A chip's width: the widest caption needs, and the widest reading where readings are shown, in the fonts they are drawn
+		/// in; never narrower than the chip is high.
 		/// </summary>
-		int Columns()
+		/// <remarks>
+		/// Chips keep this width at any width of the strip, and a wider strip fits more of them a row, so a keyboard's hundred
+		/// keys fit on the screen when the window is widened. x360ce 5 stretches eight a row instead.
+		/// </remarks>
+		int ChipWidth()
 		{
 			var flags = TextFormatFlags.NoPadding;
 			var widest = ShowsValues ? TextRenderer.MeasureText(WidestReading, ValueFont, Size.Empty, flags).Width : 0;
 			foreach (var chip in _Chips)
 				widest = Math.Max(widest, TextRenderer.MeasureText(chip.Caption, Font, Size.Empty, flags).Width + _PadX * 2);
-			return Math.Max(1, Math.Min(ChipsPerRow, (ClientSize.Width - Padding.Horizontal + _Gap) / (widest + _Gap)));
+			return Math.Max(widest, _ChipHeight);
 		}
 
 		Font ValueFont
@@ -128,8 +130,8 @@ namespace x360ce.App.Controls
 		}
 
 		/// <summary>
-		/// Sets the chips a row and the height they need at the current width, with the strip's padding round them, so the
-		/// section above grows with them.
+		/// Sets the chips a row, as many as fit the current width, and the height they need, with the strip's padding round them,
+		/// so the section above grows with them.
 		/// </summary>
 		void Relayout()
 		{
@@ -137,8 +139,9 @@ namespace x360ce.App.Controls
 			_Gap = (int)Math.Round(Gap * scale);
 			_Radius = (int)Math.Round(Radius * scale);
 			_PadX = (int)Math.Round(PadX * scale);
-			_Columns = Columns();
 			_ChipHeight = Font.Height + (int)Math.Round(PadY * scale) * 2;
+			_ChipWidth = ChipWidth();
+			_Columns = Math.Max(1, (ClientSize.Width - Padding.Horizontal + _Gap) / (_ChipWidth + _Gap));
 			_ValueHeight = ShowsValues ? ValueFont.Height + 2 : 0;
 			var rows = (_Chips.Count + _Columns - 1) / _Columns;
 			var needed = rows == 0 ? 0 : rows * (_ChipHeight + _ValueHeight) + (rows - 1) * _Gap + Padding.Vertical;
@@ -154,19 +157,13 @@ namespace x360ce.App.Controls
 				Invalidate();
 		}
 
-		/// <summary>
-		/// A chip's place, inside the strip's padding. The chips of a row share what the gaps leave of the width, a pixel that does
-		/// not divide evenly going to each of some of them, so a full row ends at the padding's right edge and the padding sets the
-		/// room beside it.
-		/// </summary>
+		/// <summary>A chip's place, inside the strip's padding: rows from the left, the room a row does not fill left at its right.</summary>
 		Rectangle CellBounds(int index)
 		{
 			var row = index / _Columns;
 			var column = index % _Columns;
-			var room = Math.Max(_Columns, ClientSize.Width - Padding.Horizontal - _Gap * (_Columns - 1));
-			var left = Padding.Left + column * room / _Columns + column * _Gap;
-			var right = Padding.Left + (column + 1) * room / _Columns + column * _Gap;
-			return new Rectangle(left, Padding.Top + row * (_ChipHeight + _ValueHeight + _Gap), right - left, _ChipHeight + _ValueHeight);
+			var left = Padding.Left + column * (_ChipWidth + _Gap);
+			return new Rectangle(left, Padding.Top + row * (_ChipHeight + _ValueHeight + _Gap), _ChipWidth, _ChipHeight + _ValueHeight);
 		}
 
 		/// <summary>Where the chip is drawn, in client coordinates; empty when it is not shown here.</summary>
@@ -232,7 +229,7 @@ namespace x360ce.App.Controls
 			if (Math.Abs(e.X - _PressedAt.X) < drag.Width / 2 && Math.Abs(e.Y - _PressedAt.Y) < drag.Height / 2)
 				return;
 			// Past the drag threshold: the chip travels to a mapping box. The chip is painted red
-			// while it is in the air, the boxes it may land in yellow, and DoDragDrop returns when it lands.
+			// while it is in the air, the boxes that take it yellow, and DoDragDrop returns when it lands.
 			_Dragging = _Pressed;
 			_Pressed = null;
 			Invalidate();
@@ -253,15 +250,106 @@ namespace x360ce.App.Controls
 			}
 		}
 
+		/// <summary>The chip in the air, or null.</summary>
+		public InputChip Dragging { get { return _Dragging; } }
+
 		/// <summary>
-		/// Keeps the hand while a chip is in the air, wherever it is. The boxes it may land in are lit green, so the "no drop"
-		/// cursor Windows would show over every other place, its own panel first, says nothing more.
+		/// Whether the place at a point of the screen takes a chip's payload: true where it lands, false on a box that will not
+		/// take it, and null where there is no box at all.
+		/// </summary>
+		public Func<Point, string, bool?> TakesAt;
+
+		/// <summary>
+		/// Shows the chip held in a closed hand while it is in the air, and the "no drop" cursor only over a box that will not
+		/// take it. The boxes it may land in are lit yellow, so "no drop" over the rest of the window, its own panel first, would
+		/// say nothing more.
 		/// </summary>
 		protected override void OnGiveFeedback(GiveFeedbackEventArgs e)
 		{
 			base.OnGiveFeedback(e);
 			e.UseDefaultCursors = false;
-			Cursor.Current = Cursors.Hand;
+			var takes = _Dragging == null || TakesAt == null ? null : TakesAt(MousePosition, _Dragging.Payload);
+			Cursor.Current = takes == false ? Cursors.No : Grabbing;
+		}
+
+		/// <summary>The closed hand a chip is carried in, at the screen's pointer size; made once.</summary>
+		/// <remarks>Windows has no such cursor. Its point is the middle of the picture, where the hand holds the chip.</remarks>
+		static Cursor Grabbing
+		{
+			get
+			{
+				if (_Grabbing == null)
+					using (var picture = DrawGrabbing(SystemInformation.CursorSize.Width))
+						_Grabbing = new Cursor(picture.GetHicon());
+				return _Grabbing;
+			}
+		}
+		static Cursor _Grabbing;
+
+		/// <summary>
+		/// A closed hand seen from its back, drawn the way Windows draws its hand pointer (Cursors\link.svg): white, outlined
+		/// in black, on a square of 32 units scaled to the size given.
+		/// </summary>
+		/// <param name="size">The cursor's width and height, in pixels.</param>
+		public static Bitmap DrawGrabbing(int size)
+		{
+			var picture = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+			var parts = new List<GraphicsPath>();
+			try
+			{
+				// The thumb along the left side, then the back of the hand narrowing to the wrist, then the four fingers curled
+				// over it: each part covers the outline of those under it.
+				var thumb = Finger(0, 0, 3.5f, 7.5f);
+				using (var turn = new Matrix())
+				{
+					turn.Translate(7f, 12.5f);
+					turn.Rotate(-25);
+					thumb.Transform(turn);
+				}
+				parts.Add(thumb);
+				var palm = new GraphicsPath();
+				palm.AddLine(10.5f, 13.5f, 22.5f, 13.5f);
+				palm.AddLine(22.5f, 13.5f, 22.5f, 18.5f);
+				palm.AddBezier(22.5f, 18.5f, 22.5f, 20.5f, 20.5f, 21.5f, 20.5f, 22.5f);
+				palm.AddLine(20.5f, 22.5f, 20.5f, 24.5f);
+				palm.AddLine(20.5f, 24.5f, 12.5f, 24.5f);
+				palm.AddLine(12.5f, 24.5f, 12.5f, 22.5f);
+				palm.AddBezier(12.5f, 22.5f, 12.5f, 21.5f, 10.5f, 20.5f, 10.5f, 18.5f);
+				palm.CloseFigure();
+				parts.Add(palm);
+				for (var i = 0; i < 4; i++)
+					parts.Add(Finger(10.5f + i * 3, 9.5f, 3, 7));
+				using (var g = Graphics.FromImage(picture))
+				using (var pen = new Pen(Color.Black, 1f) { LineJoin = LineJoin.Round })
+				{
+					g.SmoothingMode = SmoothingMode.AntiAlias;
+					// Lines on half units fill whole pixels at 32.
+					g.PixelOffsetMode = PixelOffsetMode.Half;
+					g.ScaleTransform(size / 32f, size / 32f);
+					foreach (var part in parts)
+					{
+						g.FillPath(Brushes.White, part);
+						g.DrawPath(pen, part);
+					}
+				}
+			}
+			finally
+			{
+				foreach (var part in parts)
+					part.Dispose();
+			}
+			return picture;
+		}
+
+		/// <summary>A finger: an upright bar with round ends, as wide as given.</summary>
+		static GraphicsPath Finger(float left, float top, float width, float height)
+		{
+			var path = new GraphicsPath();
+			path.AddArc(left, top, width, width, 180, 180);
+			path.AddLine(left + width, top + width / 2, left + width, top + height - width / 2);
+			path.AddArc(left, top + height - width, width, width, 0, 180);
+			path.CloseFigure();
+			return path;
 		}
 
 		protected override void OnMouseUp(MouseEventArgs e)

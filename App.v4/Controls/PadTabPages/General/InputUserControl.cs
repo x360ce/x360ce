@@ -73,6 +73,7 @@ namespace x360ce.App.Controls
 				group.ChipClicked += Group_ChipClicked;
 				group.DragStarted += Group_DragStarted;
 				group.DragEnded += Group_DragEnded;
+				group.TakesAt = (point, payload) => TakesAt == null ? null : TakesAt(point, payload);
 			}
 			EventHandler languageChanged = (s, e) => UpdateSourceLabel();
 			JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.Changed += languageChanged;
@@ -95,21 +96,30 @@ namespace x360ce.App.Controls
 		/// <summary>Raised when a chip is clicked or dropped; its payload is the text that maps it.</summary>
 		public event EventHandler<EventArgs<InputChip>> ChipClicked;
 
-		/// <summary>Raised with true when a chip starts travelling and false when it lands, so the places it may land can show themselves.</summary>
-		public event EventHandler<EventArgs<bool>> DraggingChanged;
+		/// <summary>
+		/// Raised with a chip's payload when it starts travelling and with null when it lands, so the places that take it can
+		/// show themselves.
+		/// </summary>
+		public event EventHandler<EventArgs<string>> DraggingChanged;
+
+		/// <summary>
+		/// Whether the place at a point of the screen takes a chip's payload: true where it lands, false on a box that will not
+		/// take it, and null where there is no box at all. The pointer shows "no drop" only where it is false.
+		/// </summary>
+		public Func<Point, string, bool?> TakesAt;
 
 		void Group_DragStarted(object sender, EventArgs e)
 		{
 			var handler = DraggingChanged;
 			if (handler != null)
-				handler(this, new EventArgs<bool>(true));
+				handler(this, new EventArgs<string>(((InputChipGroup)sender).Dragging.Payload));
 		}
 
 		void Group_DragEnded(object sender, EventArgs e)
 		{
 			var handler = DraggingChanged;
 			if (handler != null)
-				handler(this, new EventArgs<bool>(false));
+				handler(this, new EventArgs<string>(null));
 		}
 
 		static GroupBox AddGroup(TableLayoutPanel table, string name, string caption, string chipsName, out InputChipGroup chips, bool showsValues)

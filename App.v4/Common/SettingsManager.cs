@@ -149,7 +149,7 @@ namespace x360ce.App
 		/// <summary>Games x360ce helps send telemetry to its Wheel Telemetry plugin: each game's warnings and steps, the mods it needs and the files a plugin installs.</summary>
 		public static XSettingsData<Engine.Data.TelemetryGame> TelemetryGames = new XSettingsData<Engine.Data.TelemetryGame>("TelemetryGames.xml", "Games x360ce helps send telemetry to its Wheel Telemetry plugin.");
 		public static XSettingsData<Engine.Data.TelemetryGameStep> TelemetryGameSteps = new XSettingsData<Engine.Data.TelemetryGameStep>("TelemetryGameSteps.xml", "The warnings and the steps on each game's page. {Port} is the port on the page.");
-		public static XSettingsData<Engine.Data.TelemetryGameMod> TelemetryGameMods = new XSettingsData<Engine.Data.TelemetryGameMod>("TelemetryGameMods.xml", "The mods each game needs, from their official pages: x360ce neither includes nor downloads them.");
+		public static XSettingsData<Engine.Data.TelemetryGameMod> TelemetryGameMods = new XSettingsData<Engine.Data.TelemetryGameMod>("TelemetryGameMods.xml", "The mods each game needs, which x360ce downloads from their official sources and copies into the game's folder.");
 		public static XSettingsData<Engine.Data.TelemetryGameFile> TelemetryGameFiles = new XSettingsData<Engine.Data.TelemetryGameFile>("TelemetryGameFiles.xml", "The files the Wheel Telemetry Games plugin installs into a game's folder. {Port} in a file is the port on the page.");
 
 		// User settings.

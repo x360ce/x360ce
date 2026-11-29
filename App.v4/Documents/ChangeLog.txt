@@ -1,4 +1,14 @@
-﻿## [4.31.68.0] - 2026-11-27
+﻿## [4.32.13.0] - 2026-11-29
+
+- Fixed: The D-Pad box takes only a whole POV when an input is dropped on it.
+- Fixed: The GTA V page links Script Hook V .NET Enhanced to its GitHub releases, and Script Hook V over https.
+- Removed: Play story mode; x360ce no longer moves the mods by itself.
+- Changed: A sharper controller picture at every display scale.
+- Changed: The General tab’s input buttons keep their size and wrap in a wider window.
+- Changed: A dragged input is held in a closed hand; no drop shows only where it cannot land.
+- Changed: The GTA V page downloads Script Hook V and Script Hook V .NET with Download, puts them in the game’s folder with Install, and takes them out with Remove.
+
+## [4.31.68.0] - 2026-11-27
 
 - Fixed: Overall Strength is spelt right on the Force Feedback page.
 - Fixed: A controller's SDL page shows its row from x360ce's database.

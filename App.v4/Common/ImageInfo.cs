@@ -9,15 +9,12 @@ namespace x360ce.App
 {
 	public class ImageInfo
 	{
-		public ImageInfo(int image, MapCode code, double x, double y, Control label, Control control, GamepadButtonFlags button = GamepadButtonFlags.None)
+		public ImageInfo(MapCode code, Control label, Control control, GamepadButtonFlags button = GamepadButtonFlags.None)
 		{
-			Image = image;
 			Label = label;
 			Control = control;
 			Button = button;
 			Code = code;
-			X = x;
-			Y = y;
 		}
 
 		/// <summary>What this control maps, in words: "D-Pad Up", "Left Thumb Axis X".</summary>
@@ -93,7 +90,6 @@ namespace x360ce.App
 		public bool? CurrentImageShow { get; set; }
 		public string CurrentImageName { get; set; }
 
-		public int Image { get; set; }
 		public Control Label { get; set; }
 
 		/// <summary>The small number under <see cref="Label"/>, which shows <see cref="GetValue"/>.</summary>
@@ -102,7 +98,5 @@ namespace x360ce.App
 		public Control Control { get; set; }
 		public GamepadButtonFlags Button { get; set; }
 		public MapCode Code { get; set; }
-		public double X { get; set; }
-		public double Y { get; set; }
 	}
 }

@@ -80,5 +80,25 @@ namespace x360ce.Engine.Data
 		}
 		private string _Url;
 
+		/// <summary>Download File</summary>
+		[Required(AllowEmptyStrings = true)]
+		[DataMember]
+		[StringLength(256)]
+		public string DownloadFile {
+			get => _DownloadFile;
+			set => SetProperty(ref _DownloadFile, value);
+		}
+		private string _DownloadFile;
+
+		/// <summary>Install Files</summary>
+		[Required(AllowEmptyStrings = true)]
+		[DataMember]
+		[StringLength(1024)]
+		public string InstallFiles {
+			get => _InstallFiles;
+			set => SetProperty(ref _InstallFiles, value);
+		}
+		private string _InstallFiles;
+
 	}
 }
