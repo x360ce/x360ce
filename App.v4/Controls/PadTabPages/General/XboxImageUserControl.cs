@@ -7,6 +7,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Windows.Forms;
+using x360ce.App.UiTree;
 using x360ce.Engine;
 
 namespace x360ce.App.Controls
@@ -34,10 +35,11 @@ namespace x360ce.App.Controls
 		public const float HoverMargin = 151f;
 
 		/// <summary>
-		/// The side of the square round a mark's middle that a click still lands on, in millimetres: a D-pad mark is only
-		/// 71 mm across, 8 pixels at 100 %.
+		/// How far from a mark's middle a click still lands on it, in millimetres: 18 pixels at 100 %, where a D-pad mark is
+		/// only 71 mm across, 8 pixels. It takes in the whole of the largest mark, and where two marks' circles meet, the
+		/// nearer middle wins.
 		/// </summary>
-		public const float HitSize = 151f;
+		public const float HitRadius = 150f;
 
 		/// <summary>How far a thumbstick's dot travels from its rest each way, in millimetres: its edge reaches the inner rim of the stick's cap.</summary>
 		public const float ThumbTravel = 106f;
@@ -485,10 +487,53 @@ namespace x360ce.App.Controls
 			_Imager.ShowTriggerButtons = InGroup(nameof(SettingsConverter.TriggerButtonCodes), point);
 			_Imager.ShowShoulderButtons = InGroup(nameof(SettingsConverter.ShoulderButtonCodes), point);
 			// The mark a click records is the one the pointer is on, and it lights its box.
-			var pointed = _Infos == null ? null : HitTest(e.Location);
-			_Imager.PointedMark = pointed == null ? (MapCode?)null : ControllerArt.GetNameCode(pointed.Code);
+			_Pointed = _Infos == null ? null : HitTest(e.Location);
+			_Imager.PointedMark = _Pointed == null ? (MapCode?)null : ControllerArt.GetNameCode(_Pointed.Code);
 			if (HoverSignature() != before)
 				_Imager.UpdateLights();
+			ShowPointedHelp();
+		}
+
+		/// <summary>The mapping a click records, the pointer being on its mark, or null.</summary>
+		ImageInfo _Pointed;
+
+		/// <summary>The mapping the info bar speaks of, or null while it shows the picture's own help.</summary>
+		ImageInfo _HelpShown;
+
+		/// <summary>Whether the mapping the info bar speaks of was being recorded when it was written.</summary>
+		bool _HelpRecording;
+
+		/// <summary>
+		/// Says in the info bar what a click does where the pointer is: record the mapping under it, or stop recording it,
+		/// with what the mapping's box is for. Off the marks the picture's own help comes back. The pointer is a hand
+		/// wherever a click records.
+		/// </summary>
+		/// <remarks>
+		/// Called on each move of the pointer and each update of the lights, so it follows a recording that ends by itself;
+		/// it writes only when what it says changes.
+		/// </remarks>
+		internal void ShowPointedHelp()
+		{
+			var info = _Pointed;
+			var recorder = _Imager == null ? null : _Imager.Recorder;
+			var recording = info != null && recorder != null && recorder.Recording
+				&& recorder.CurrentMap != null && recorder.CurrentMap.Code == info.Code;
+			if (info == _HelpShown && recording == _HelpRecording)
+				return;
+			_HelpShown = info;
+			_HelpRecording = recording;
+			Cursor = info == null ? Cursors.Default : Cursors.Hand;
+			if (info == null)
+			{
+				UiHelp.ShowOwn(this);
+				return;
+			}
+			var box = info.Control;
+			UiHelp.ShowPart(this,
+				recording
+					? UiLanguage.T("XboxImageUserControl.ClickToStop", "Click to stop recording")
+					: UiLanguage.T("XboxImageUserControl.ClickToRecord", "Click to record"),
+				box == null ? null : UiLanguage.HelpOf(box, "AccessibleDescription", box.AccessibleDescription));
 		}
 
 		string HoverSignature()
@@ -510,6 +555,11 @@ namespace x360ce.App.Controls
 		protected override void OnMouseLeave(EventArgs e)
 		{
 			base.OnMouseLeave(e);
+			// The info bar has gone back to what it said before the pointer came, as it does for every control.
+			_Pointed = null;
+			_HelpShown = null;
+			_HelpRecording = false;
+			Cursor = Cursors.Default;
 			if (_Imager == null)
 				return;
 			_Imager.ShowLeftThumbButtons = false;
@@ -546,13 +596,14 @@ namespace x360ce.App.Controls
 			}
 			if (record && StartRecording != null)
 				StartRecording(map);
+			ShowPointedHelp();
 		}
 
 		/// <summary>Mapping under the pointer, or null.</summary>
 		/// <remarks>
-		/// A mapping is under the pointer when the pointer is on its mark, or within the <see cref="HitSize"/> square round
-		/// the mark's middle, so a small mark is easy to click. Where two are, the nearest middle wins, and a tie keeps the
-		/// first: an axis and its direction share a mark, and the axis comes first in the list.
+		/// A mapping is under the pointer within <see cref="HitRadius"/> of its mark's middle, so a small mark is easy to
+		/// click. Where two are, the nearest middle wins, and a tie keeps the first: an axis and its direction share a mark,
+		/// and the axis comes first in the list.
 		/// </remarks>
 		public ImageInfo HitTest(Point location)
 		{
@@ -560,21 +611,18 @@ namespace x360ce.App.Controls
 				return null;
 			var point = ToCanvas(location);
 			ImageInfo best = null;
-			var bestDistance = double.MaxValue;
+			var bestDistance = (double)HitRadius * HitRadius;
 			foreach (var info in _Infos)
 			{
 				var code = ControllerArt.GetNameCode(info.Code);
-				var mark = ControllerArt.GetMark(code);
-				if (mark == null)
+				if (ControllerArt.GetMark(code) == null)
 					continue;
 				var middle = ControllerArt.MarkCentre(code);
 				var dx = point.X - middle.X;
 				var dy = point.Y - middle.Y;
-				var near = Math.Abs(dx) <= HitSize / 2 && Math.Abs(dy) <= HitSize / 2;
-				if (!near && !(ControllerArt.MarkBounds(code).Contains(point) && mark.IsVisible(point)))
-					continue;
 				var distance = (double)dx * dx + (double)dy * dy;
-				if (distance >= bestDistance)
+				// Within the radius, and nearer than any before: a tie keeps the first.
+				if (best == null ? distance > bestDistance : distance >= bestDistance)
 					continue;
 				bestDistance = distance;
 				best = info;

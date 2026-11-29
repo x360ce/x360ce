@@ -138,6 +138,70 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("pad-images")]
+		[Description("At 100 % and 150 %, a click on any pixel of a mark lands on a mapping drawn on that mark")]
+		public void A_click_anywhere_on_a_mark_lands_on_its_mapping()
+		{
+			foreach (var scale in PadGeometryTest.CheckedScales)
+				OnPicture(scale, (picture, imager) =>
+				{
+					var body = picture.BodyBounds;
+					var missed = new List<string>();
+					foreach (var code in ControllerArt.MarkCodes)
+					{
+						var mark = ControllerArt.GetMark(code);
+						var bounds = ControllerArt.MarkBounds(code);
+						var from = Point.Truncate(PadGeometryTest.ToPixels(body, bounds.Location));
+						var to = Point.Ceiling(PadGeometryTest.ToPixels(body, new PointF(bounds.Right, bounds.Bottom)));
+						for (var y = from.Y; y <= to.Y; y++)
+							for (var x = from.X; x <= to.X; x++)
+							{
+								// The pixel's middle, in millimetres, as the picture reads the pointer.
+								var at = new PointF((x + 0.5f - body.X) * ControllerArt.CanvasWidth / body.Width,
+									(y + 0.5f - body.Y) * ControllerArt.CanvasHeight / body.Height);
+								if (!mark.IsVisible(at))
+									continue;
+								var info = picture.HitTest(new Point(x, y));
+								if (info == null || ControllerArt.GetNameCode(info.Code) != code)
+									missed.Add(code + " at " + x + "," + y + (info == null ? " lands on nothing" : " lands on " + info.Code));
+							}
+					}
+					Assert.AreEqual(0, missed.Count, scale.ToString("P0") + ": " + string.Join("; ", missed.Take(10)));
+				});
+		}
+
+		[TestMethod, TestCategory("pad-images")]
+		[Description("At 100 % and 150 %, a click lands on a bumper, which has no mark near it, from just inside the hit radius on every side, and on nothing just outside it")]
+		public void A_click_lands_within_the_hit_radius()
+		{
+			// A pixel's middle is within a pixel of the point asked for: 8.4 mm at 100 %.
+			const float room = 20f;
+			foreach (var scale in PadGeometryTest.CheckedScales)
+				OnPicture(scale, (picture, imager) =>
+				{
+					foreach (var code in new[] { MapCode.LeftShoulder, MapCode.RightShoulder })
+					{
+						var middle = ControllerArt.MarkCentre(code);
+						foreach (var side in new[] { new PointF(1, 0), new PointF(-1, 0), new PointF(0, 1), new PointF(0, -1) })
+						{
+							var inside = Pixel(picture, middle, side, XboxImageUserControl.HitRadius - room);
+							var info = picture.HitTest(inside);
+							Assert.AreEqual(code, info == null ? (MapCode?)null : info.Code,
+								scale.ToString("P0") + ": a click just inside the hit radius of the " + code + " mark, at " + inside + ", misses it.");
+							var outside = Pixel(picture, middle, side, XboxImageUserControl.HitRadius + room);
+							Assert.IsNull(picture.HitTest(outside),
+								scale.ToString("P0") + ": a click just outside the hit radius of the " + code + " mark, at " + outside + ", lands on a mapping.");
+						}
+					}
+				});
+		}
+
+		/// <summary>The pixel a distance from a point of the art, in millimetres, to one side.</summary>
+		static Point Pixel(XboxImageUserControl picture, PointF middle, PointF side, float distance)
+		{
+			return Point.Truncate(PadGeometryTest.ToPixels(picture.BodyBounds, new PointF(middle.X + side.X * distance, middle.Y + side.Y * distance)));
+		}
+
+		[TestMethod, TestCategory("pad-images")]
 		[Description("The pointer on the middle of each mark shows that mark's group and points at that mark")]
 		public void The_pointer_on_a_mark_shows_its_group()
 		{

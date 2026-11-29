@@ -2539,6 +2539,8 @@
 		{ "Key": "XboxDriversIssue.PleaseInstallDriversAndSoftware", "Source": "Please install {0} ({1}) drivers and software.{2}", "Text": "请安装 {0}({1})驱动程序和软件。{2}" },
 		{ "Key": "XboxImageUserControl.AccessibleDescription", "Source": "Lights up each part of the controller as it is used, so a mapping can be checked by eye. Click a part, then press or move the control on your device to map it.", "Text": "在使用控制器的各个部分时使其亮起，以便目视检查映射。单击某个部分，然后按下或移动设备上的控件即可映射。" },
 		{ "Key": "XboxImageUserControl.AccessibleName", "Source": "Controller picture", "Text": "控制器图片" },
+		{ "Key": "XboxImageUserControl.ClickToRecord", "Source": "Click to record", "Text": "单击以录制" },
+		{ "Key": "XboxImageUserControl.ClickToStop", "Source": "Click to stop recording", "Text": "单击以停止录制" },
 		{ "Key": "XboxImageUserControl.MappingDone", "Source": "Mapping Done", "Text": "映射完成" }
 	]
 }

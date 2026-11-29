@@ -9,6 +9,7 @@ using System.Linq;
 using System.Windows.Forms;
 using x360ce.App;
 using x360ce.App.Controls;
+using x360ce.App.UiTree;
 using x360ce.Engine;
 using x360ce.Engine.Data;
 
@@ -117,6 +118,61 @@ namespace x360ce.Tests
 					AssertMark(where + "The pointer on the A mark", picture, MapCode.ButtonB, PadControlImager.LightColor(NavImageType.Normal));
 					Application.DoEvents();
 					AssertUnlit(where + "The pointer gone from the picture", pad, picture, bare, MapCode.ButtonA);
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
+		[Description("The pointer on a mark of the controller picture is a hand, and the info bar says \"Click to record\" with what the mark's box is for, then \"Click to stop recording\" while it is recorded; off the marks the picture's own help comes back, and the pointer gone puts the info bar back")]
+		public void The_pointer_on_a_mark_says_click_to_record()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var form = new BaseFormWithHeader { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
+				using (var pad = new PadControl(MapTo.Controller1) { Dock = DockStyle.Fill })
+				{
+					form.ClientSize = pad.Size;
+					form.Controls.Add(pad);
+					pad.BringToFront();
+					var picture = (XboxImageUserControl)pad.Controls.Find("XboxImage", true).Single();
+					var a = Box(pad, MapCode.ButtonA);
+					// Their English, as the program's texts give it them.
+					picture.AccessibleName = "Controller picture";
+					picture.AccessibleDescription = "Lights up each part of the controller as it is used.";
+					a.AccessibleDescription = "Which control on your device works the A button.";
+					UiHelp.Attach(form);
+					form.Show();
+					Application.DoEvents();
+					var resting = form.HelpSubjectLabel.Text;
+
+					Ui.Hover(picture, Point.Round(MarkMiddle(picture, MapCode.ButtonA)));
+					Assert.AreEqual("Click to record", form.HelpSubjectLabel.Text, "The pointer on the A mark does not say a click records.");
+					Assert.AreEqual(a.AccessibleDescription, form.HelpBodyLabel.Text, "The pointer on the A mark does not say what its box is for.");
+					Assert.AreEqual(Cursors.Hand, picture.Cursor, "The pointer on the A mark is not a hand.");
+					pad._Imager.Recorder.StartRecording(new SettingsMapItem { Code = MapCode.ButtonA, Control = a, MapTo = MapTo.Controller1 });
+					try
+					{
+						pad._Imager.UpdateLights();
+						Assert.AreEqual("Click to stop recording", form.HelpSubjectLabel.Text, "The pointer on the A mark while A is recorded does not say a click stops.");
+					}
+					finally
+					{
+						pad._Imager.Recorder.Recording = false;
+					}
+					pad._Imager.UpdateLights();
+					Assert.AreEqual("Click to record", form.HelpSubjectLabel.Text, "The recording over, the pointer on the A mark does not say a click records.");
+
+					// The art's top left corner is far from every mark.
+					Ui.Hover(picture, new Point(picture.BodyBounds.X + 1, picture.BodyBounds.Y + 1));
+					Assert.AreEqual(picture.AccessibleName, form.HelpSubjectLabel.Text, "Off the marks, the info bar does not give the picture's own name back.");
+					Assert.AreEqual(picture.AccessibleDescription, form.HelpBodyLabel.Text, "Off the marks, the info bar does not give the picture's own help back.");
+					Assert.AreEqual(Cursors.Default, picture.Cursor, "Off the marks, the pointer is still a hand.");
+
+					Ui.Hover(picture, Point.Round(MarkMiddle(picture, MapCode.ButtonA)));
+					// The pointer is not on the picture: Windows tells it so once its messages are read.
+					Application.DoEvents();
+					Assert.AreEqual(resting, form.HelpSubjectLabel.Text, "The pointer gone from the picture, the info bar still speaks of it.");
+					Assert.AreEqual(Cursors.Default, picture.Cursor, "The pointer gone from the picture, it is still a hand there.");
 				}
 			});
 		}

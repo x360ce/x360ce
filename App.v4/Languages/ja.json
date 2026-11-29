@@ -2541,6 +2541,8 @@
 		{ "Key": "XboxDriversIssue.PleaseInstallDriversAndSoftware", "Source": "Please install {0} ({1}) drivers and software.{2}", "Text": "{0} ({1}) のドライバーとソフトウェアをインストールしてください。{2}" },
 		{ "Key": "XboxImageUserControl.AccessibleDescription", "Source": "Lights up each part of the controller as it is used, so a mapping can be checked by eye. Click a part, then press or move the control on your device to map it.", "Text": "使用中のコントローラーの各部分を点灯させ、割り当てを目で確認できるようにします。部分をクリックしてから、デバイスの操作部を押すか動かすと、割り当てられます。" },
 		{ "Key": "XboxImageUserControl.AccessibleName", "Source": "Controller picture", "Text": "コントローラーの画像" },
+		{ "Key": "XboxImageUserControl.ClickToRecord", "Source": "Click to record", "Text": "クリックして記録" },
+		{ "Key": "XboxImageUserControl.ClickToStop", "Source": "Click to stop recording", "Text": "クリックして記録を停止" },
 		{ "Key": "XboxImageUserControl.MappingDone", "Source": "Mapping Done", "Text": "割り当て完了" }
 	]
 }

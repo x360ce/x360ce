@@ -2555,6 +2555,8 @@
 		{ "Key": "XboxDriversIssue.PleaseInstallDriversAndSoftware", "Source": "Please install {0} ({1}) drivers and software.{2}", "Text": "Instale os drivers e o software de {0} ({1}).{2}" },
 		{ "Key": "XboxImageUserControl.AccessibleDescription", "Source": "Lights up each part of the controller as it is used, so a mapping can be checked by eye. Click a part, then press or move the control on your device to map it.", "Text": "Acende cada parte do controle à medida que é usada, para que um mapeamento possa ser conferido visualmente. Clique em uma parte e, em seguida, pressione ou mova o controle do seu dispositivo para mapeá-lo." },
 		{ "Key": "XboxImageUserControl.AccessibleName", "Source": "Controller picture", "Text": "Imagem do controle" },
+		{ "Key": "XboxImageUserControl.ClickToRecord", "Source": "Click to record", "Text": "Clique para gravar" },
+		{ "Key": "XboxImageUserControl.ClickToStop", "Source": "Click to stop recording", "Text": "Clique para parar a gravação" },
 		{ "Key": "XboxImageUserControl.MappingDone", "Source": "Mapping Done", "Text": "Mapeamento concluído" }
 	]
 }

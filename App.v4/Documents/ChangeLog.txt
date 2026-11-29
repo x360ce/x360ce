@@ -1,4 +1,4 @@
-﻿## [4.32.13.0] - 2026-11-29
+﻿## [4.32.14.0] - 2026-11-29
 
 - Fixed: The D-Pad box takes only a whole POV when an input is dropped on it.
 - Fixed: The GTA V page links Script Hook V .NET Enhanced to its GitHub releases, and Script Hook V over https.
@@ -7,6 +7,7 @@
 - Changed: The General tab’s input buttons keep their size and wrap in a wider window.
 - Changed: A dragged input is held in a closed hand; no drop shows only where it cannot land.
 - Changed: The GTA V page downloads Script Hook V and Script Hook V .NET with Download, puts them in the game’s folder with Install, and takes them out with Remove.
+- Added: On the controller picture the pointer turns into a hand over a part and the info bar says “Click to record”; a click reaches a part from farther away.
 
 ## [4.31.68.0] - 2026-11-27
 

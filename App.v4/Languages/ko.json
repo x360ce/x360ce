@@ -2539,6 +2539,8 @@
 		{ "Key": "XboxDriversIssue.PleaseInstallDriversAndSoftware", "Source": "Please install {0} ({1}) drivers and software.{2}", "Text": "{0}({1}) 드라이버와 소프트웨어를 설치하세요.{2}" },
 		{ "Key": "XboxImageUserControl.AccessibleDescription", "Source": "Lights up each part of the controller as it is used, so a mapping can be checked by eye. Click a part, then press or move the control on your device to map it.", "Text": "컨트롤러를 사용할 때 각 부분을 강조 표시하여 매핑을 눈으로 확인할 수 있게 합니다. 부분을 클릭한 다음 장치의 컨트롤을 누르거나 움직이면 매핑됩니다." },
 		{ "Key": "XboxImageUserControl.AccessibleName", "Source": "Controller picture", "Text": "컨트롤러 그림" },
+		{ "Key": "XboxImageUserControl.ClickToRecord", "Source": "Click to record", "Text": "클릭하여 기록" },
+		{ "Key": "XboxImageUserControl.ClickToStop", "Source": "Click to stop recording", "Text": "클릭하여 기록 중지" },
 		{ "Key": "XboxImageUserControl.MappingDone", "Source": "Mapping Done", "Text": "매핑 완료" }
 	]
 }

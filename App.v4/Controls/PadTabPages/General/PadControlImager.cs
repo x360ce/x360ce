@@ -206,6 +206,8 @@ namespace x360ce.App.Controls
 				var show = light.HasValue && (light.Value != NavImageType.Record || Recorder.DrawRecordingImage);
 				ImageControl.SetImage(pair.Key, light ?? NavImageType.Normal, show);
 			}
+			// A recording that ends by itself changes what a click on the mark under the pointer does.
+			ImageControl.ShowPointedHelp();
 		}
 
 		/// <summary>Whether a mapping's mark is shown because the pointer is in its group on the picture.</summary>

@@ -2541,6 +2541,8 @@
 		{ "Key": "XboxDriversIssue.PleaseInstallDriversAndSoftware", "Source": "Please install {0} ({1}) drivers and software.{2}", "Text": "Lütfen {0} ({1}) sürücülerini ve yazılımını yükleyin.{2}" },
 		{ "Key": "XboxImageUserControl.AccessibleDescription", "Source": "Lights up each part of the controller as it is used, so a mapping can be checked by eye. Click a part, then press or move the control on your device to map it.", "Text": "Kullanıldıkça denetleyicinin her parçasını yakar, böylece bir eşleme gözle denetlenebilir. Bir parçaya tıklayın, ardından eşlemek için cihazınızdaki denetime basın veya onu hareket ettirin." },
 		{ "Key": "XboxImageUserControl.AccessibleName", "Source": "Controller picture", "Text": "Denetleyici resmi" },
+		{ "Key": "XboxImageUserControl.ClickToRecord", "Source": "Click to record", "Text": "Kaydetmek için tıklayın" },
+		{ "Key": "XboxImageUserControl.ClickToStop", "Source": "Click to stop recording", "Text": "Kaydı durdurmak için tıklayın" },
 		{ "Key": "XboxImageUserControl.MappingDone", "Source": "Mapping Done", "Text": "Eşleme Tamamlandı" }
 	]
 }
