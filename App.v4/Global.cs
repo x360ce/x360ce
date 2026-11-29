@@ -99,12 +99,14 @@ namespace x360ce.App
 			}
 		}
 
-		public static string LastActivePath;
-
-		/// <summary>Chooses the listed game to customise: the one in front, otherwise the first that runs, otherwise x360ce itself.</summary>
+		/// <summary>
+		/// Chooses the game the engine emulates (<see cref="SettingsManager.ActiveGame"/>), as <see cref="ChooseActiveGame"/>
+		/// says. The window shows the game chosen only at the start: afterwards only a pick in the Game list changes what it shows.
+		/// </summary>
 		/// <param name="activeProcess">The process whose window is in front, as the hook found it; null to look it up.</param>
 		public static void SelectOpenGame(Process activeProcess = null)
 		{
+			var shown = SettingsManager.CurrentGame;
 			// Get list of all configured user games.
 			var userGames = SettingsManager.UserGames.ItemsToArraySynchronized().ToList();
 			var currentApp = userGames.FirstOrDefault(x => x.IsCurrentApp());
@@ -129,27 +131,35 @@ namespace x360ce.App
 			var runningGames = userGames
 				.Where(x => allPaths.Any(a => string.Equals(x.FullPath, a, StringComparison.OrdinalIgnoreCase)))
 				.ToArray();
-			// If game was selected and still running then...
-			if (!string.IsNullOrEmpty(LastActivePath) && runningGames.Any(x => x.FullPath == LastActivePath))
-			{
-				// Do nothing, because user could be trying to adjust mapping on the running game.
-				return;
-			}
 			// The process in front matters only when a listed game runs.
 			var activePath = runningGames.Length == 0 ? null : ActivePath(activeProcess);
-			// Try to get game by active window (except current app).
-			var game = runningGames
+			var inFront = runningGames
 				.FirstOrDefault(x => string.Equals(x.FullPath, activePath, StringComparison.OrdinalIgnoreCase));
-			// If not found then...
-			if (game == null)
-				// Try to get first currently running game (except current app).
-				game = runningGames.FirstOrDefault(x => !x.IsCurrentApp());
-			// If not found then...
-			if (game == null)
-				// Select current app.
-				game = currentApp;
-			LastActivePath = game?.FullPath;
-			SettingsManager.UpdateCurrentGame(game);
+			var game = ChooseActiveGame(runningGames, inFront, SettingsManager.ActiveGame, shown, currentApp);
+			if (shown == null)
+				SettingsManager.UpdateCurrentGame(game);
+			else
+				SettingsManager.UpdateActiveGame(game);
+		}
+
+		/// <summary>
+		/// The game to emulate: the listed game in front; with x360ce or another program in front, the one emulated already
+		/// while it runs or while the window shows it, as the person may be setting it up; otherwise the first listed game that
+		/// runs, otherwise the game the window shows, otherwise x360ce itself.
+		/// </summary>
+		/// <param name="running">The listed games that run, besides x360ce.</param>
+		/// <param name="inFront">The one of them whose window is in front; null for x360ce or another program.</param>
+		/// <param name="active">The game emulated now.</param>
+		/// <param name="shown">The game the window shows; null before the first choice.</param>
+		/// <param name="currentApp">x360ce's own entry in the list.</param>
+		internal static Engine.Data.UserGame ChooseActiveGame(Engine.Data.UserGame[] running, Engine.Data.UserGame inFront,
+			Engine.Data.UserGame active, Engine.Data.UserGame shown, Engine.Data.UserGame currentApp)
+		{
+			if (inFront != null)
+				return inFront;
+			if (active != null && (active == shown || running.Contains(active)))
+				return active;
+			return running.FirstOrDefault() ?? shown ?? currentApp;
 		}
 
 		/// <summary>The full path of the process in front: the one the hook found, or the one in front now, which is let go of after.</summary>
@@ -285,6 +295,9 @@ namespace x360ce.App
 					// box off, as a change of the window in front sends the wheel ranges again too; the box decides only
 					// whether it switches the game.
 					WindowHook.IsEnabled = true;
+					// Switched off, the game the window shows is the one emulated.
+					if (!o.AutoDetectForegroundWindow && SettingsManager.CurrentGame != null)
+						SettingsManager.UpdateActiveGame(SettingsManager.CurrentGame);
 					break;
 				default:
 					break;

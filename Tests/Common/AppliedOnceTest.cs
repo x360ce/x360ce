@@ -160,25 +160,35 @@ namespace x360ce.Tests
 			{
 				var game = DeviceOnTwoTabsTest.NewGame();
 				var wheel = DeviceOnTwoTabsTest.NewDevice("Wheel");
+				var oldActive = SettingsManager.ActiveGame;
 				SettingsManager.CurrentGame = game;
-				using (var form = new Form { ShowInTaskbar = false })
+				// The list of places names what the virtual controllers carry: the devices of the game emulated.
+				SettingsManager.UpdateActiveGame(game);
+				try
 				{
-					var control = new XInputDevicesUserControl { Dock = DockStyle.Fill };
-					form.Controls.Add(control);
-					form.Show();
-					// The answer of reading the machine arrives as a message this thread does not pump, so this stays the list.
-					control._entries.Add(new XInputReorderPlan.Entry { HardwareId = "c1", Name = "c1", IsVirtual = true, IsOurs = true, Place = 0, Pad = 1 });
-					control.Bind();
-					var grid = control.DevicesDataGridView;
-					var mapped = control.MappedColumn.Index;
-					Assert.AreEqual("Nothing mapped", grid.Rows[0].Cells[mapped].Value);
-					var removed = 0;
-					grid.RowsRemoved += (s, e) => removed++;
+					using (var form = new Form { ShowInTaskbar = false })
+					{
+						var control = new XInputDevicesUserControl { Dock = DockStyle.Fill };
+						form.Controls.Add(control);
+						form.Show();
+						// The answer of reading the machine arrives as a message this thread does not pump, so this stays the list.
+						control._entries.Add(new XInputReorderPlan.Entry { HardwareId = "c1", Name = "c1", IsVirtual = true, IsOurs = true, Place = 0, Pad = 1 });
+						control.Bind();
+						var grid = control.DevicesDataGridView;
+						var mapped = control.MappedColumn.Index;
+						Assert.AreEqual("Nothing mapped", grid.Rows[0].Cells[mapped].Value);
+						var removed = 0;
+						grid.RowsRemoved += (s, e) => removed++;
 
-					DeviceOnTwoTabsTest.Map(game, wheel, MapTo.Controller1);
+						DeviceOnTwoTabsTest.Map(game, wheel, MapTo.Controller1);
 
-					StringAssert.Contains((string)grid.Rows[0].Cells[mapped].Value, "Wheel", "The list does not show the device mapped.");
-					Assert.AreEqual(0, removed, "The list rebuilt its rows for a device mapped.");
+						StringAssert.Contains((string)grid.Rows[0].Cells[mapped].Value, "Wheel", "The list does not show the device mapped.");
+						Assert.AreEqual(0, removed, "The list rebuilt its rows for a device mapped.");
+					}
+				}
+				finally
+				{
+					SettingsManager.UpdateActiveGame(oldActive);
 				}
 			});
 		}

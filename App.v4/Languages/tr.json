@@ -855,6 +855,7 @@
 		{ "Key": "MainControl.AboutTabPage.AccessibleName", "Source": "About", "Text": "Hakkında" },
 		{ "Key": "MainControl.AboutTabPage.Text", "Source": "About", "Text": "Hakkında" },
 		{ "Key": "MainControl.AccessibleDescription", "Source": "The game being set up, and the tabs for the four controllers and everything else.", "Text": "Ayarlanmakta olan oyun ile dört denetleyicinin ve diğer her şeyin sekmeleri." },
+		{ "Key": "MainControl.ActiveGame", "Source": "{0} (Active)", "Text": "{0} (Etkin)" },
 		{ "Key": "MainControl.AddGameButton.AccessibleDescription", "Source": "Sets this program up for another game.", "Text": "Bu programı başka bir oyun için ayarlar." },
 		{ "Key": "MainControl.AddGameButton.AccessibleName", "Source": "Add Game...", "Text": "Oyun Ekle..." },
 		{ "Key": "MainControl.AddGameButton.Text", "Source": "Add Game...", "Text": "Oyun Ekle..." },

@@ -853,6 +853,7 @@
 		{ "Key": "MainControl.AboutTabPage.AccessibleName", "Source": "About", "Text": "정보" },
 		{ "Key": "MainControl.AboutTabPage.Text", "Source": "About", "Text": "정보" },
 		{ "Key": "MainControl.AccessibleDescription", "Source": "The game being set up, and the tabs for the four controllers and everything else.", "Text": "설정 중인 게임과 네 컨트롤러 및 기타 항목의 탭입니다." },
+		{ "Key": "MainControl.ActiveGame", "Source": "{0} (Active)", "Text": "{0} (활성)" },
 		{ "Key": "MainControl.AddGameButton.AccessibleDescription", "Source": "Sets this program up for another game.", "Text": "다른 게임에 사용할 수 있도록 이 프로그램을 설정합니다." },
 		{ "Key": "MainControl.AddGameButton.AccessibleName", "Source": "Add Game...", "Text": "게임 추가..." },
 		{ "Key": "MainControl.AddGameButton.Text", "Source": "Add Game...", "Text": "게임 추가..." },

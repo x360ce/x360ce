@@ -281,12 +281,12 @@ namespace x360ce.App.Controls
 
 		/// <summary>
 		/// The body at the size it fills, in the theme given: the one kept, or a new one in its place when the size or the
-		/// theme changed. The letters and icons are drawn on it in the theme's colour.
+		/// theme changed. The letters and icons are drawn on it in their colours on a bare cap.
 		/// </summary>
 		/// <remarks>
-		/// Each letter or icon lies on its mark, in the colour of the bare cap under it, so it shows where its mark is lit.
-		/// Drawn here, it costs nothing to paint, and the picture switched off is the whole picture faded, letters and all;
-		/// a lit mark draws its letter again over itself (<see cref="DrawMark"/>).
+		/// Each letter or icon lies on its mark, in its own colour (<see cref="ControllerArt.RestSymbolColor"/>), so it shows
+		/// on its dark cap. Drawn here, it costs nothing to paint, and the picture switched off is the whole picture faded,
+		/// letters and all; a lit mark draws its letter again over itself in the theme's colour (<see cref="DrawMark"/>).
 		/// </remarks>
 		Bitmap PaintedBody(Size size, bool dark)
 		{
@@ -295,13 +295,13 @@ namespace x360ce.App.Controls
 			DisposeBody();
 			var body = ControllerArt.RenderBody(dark, size);
 			using (var g = Graphics.FromImage(body))
-			using (var brush = new SolidBrush(SymbolColor(dark)))
 			{
 				g.SmoothingMode = SmoothingMode.AntiAlias;
 				g.PixelOffsetMode = PixelOffsetMode.Half;
 				ToControl(g, new Rectangle(Point.Empty, size));
 				foreach (var code in ControllerArt.SymbolCodes)
-					g.FillPath(brush, ControllerArt.GetSymbol(code));
+					using (var brush = new SolidBrush(ControllerArt.RestSymbolColor(code)))
+						g.FillPath(brush, ControllerArt.GetSymbol(code));
 			}
 			_Body = body;
 			_BodyDark = dark;
@@ -366,7 +366,10 @@ namespace x360ce.App.Controls
 		/// <summary>Whether a paint that ran out of memory has been written to the log: once for every controller picture.</summary>
 		static bool _PaintFaultWritten;
 
-		/// <summary>Fills a mapping's mark in its state's colour, in millimetres, then its letter or icon over it.</summary>
+		/// <summary>
+		/// Fills a mapping's mark in its state's colour, in millimetres, then its letter or icon over it in the theme's colour,
+		/// as strongly as the mark is filled: a faint mark leaves the letter nearly its colour on a bare cap.
+		/// </summary>
 		/// <param name="shown">The picture is switched on; switched off, the letter is faded as the body is.</param>
 		void DrawMark(Graphics g, ImageInfo info, bool shown)
 		{
@@ -387,7 +390,7 @@ namespace x360ce.App.Controls
 			var symbol = ControllerArt.GetSymbol(info.Code);
 			if (symbol == null)
 				return;
-			var alpha = shown ? 255 : (int)Math.Round(EngineHelper.DisabledOpacity * 255);
+			var alpha = (int)Math.Round(opacity * (shown ? 255 : EngineHelper.DisabledOpacity * 255));
 			using (var brush = new SolidBrush(Color.FromArgb(alpha, SymbolColor(_BodyDark))))
 				g.FillPath(brush, symbol);
 		}

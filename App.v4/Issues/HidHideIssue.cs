@@ -104,7 +104,7 @@ namespace x360ce.App.Issues
 		/// <remarks>An unticked device is not used by the game, so it is never named for hiding.</remarks>
 		internal static UserDevice[] GetVirtualMappedDevices()
 		{
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			if (game == null)
 				return new UserDevice[0];
 			var instanceGuids = SettingsManager.GetSettings(game.FileName)

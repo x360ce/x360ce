@@ -487,7 +487,7 @@ namespace x360ce.App
 		{
 			if (SettingsManager.Options.HidHideConfigureAutomatically)
 			{
-				SettingsManager.AutoHideShowMappedDevices(SettingsManager.CurrentGame);
+				SettingsManager.AutoHideShowMappedDevices(SettingsManager.ActiveGame);
 				SynchronizeToHidHide();
 				return;
 			}
@@ -639,7 +639,7 @@ namespace x360ce.App
 			var waiting = new List<int>();
 			var notKnown = false;
 			var helper = Global.DHelper;
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			var fileName = game?.FileName;
 			var client = Nefarius.ViGEm.Client.ViGEmClient.Current;
 			if (helper != null && fileName != null)

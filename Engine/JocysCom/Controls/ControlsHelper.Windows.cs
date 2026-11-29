@@ -174,6 +174,53 @@ namespace JocysCom.ClassLibrary.Controls
 			RedrawWindow(control.Handle, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 		}
 
+		/// <summary>
+		/// Makes a change to what the windows show unseen, then lays out each panel of the open windows once and draws each
+		/// shown window again once, whole, rather than control by control as each changes, which is seen as the window
+		/// flickering and its controls moving, and costs a layout of every panel round a control at each change.
+		/// </summary>
+		/// <remarks>
+		/// What is on each window is held, not the window itself: Windows stops drawing a window by taking away its
+		/// visibility. The panels are let go innermost first, so each takes the sizes of the panels inside it as they end.
+		/// </remarks>
+		public static void ChangeUnseen(Action change)
+		{
+			var forms = Application.OpenForms.Cast<Form>().ToArray();
+			var shown = forms.Where(x => x.IsHandleCreated && x.Visible).ToArray();
+			var held = shown.SelectMany(x => x.Controls.Cast<Control>()).Where(x => x.IsHandleCreated && x.Visible).ToArray();
+			var panels = new List<Control>();
+			foreach (var form in forms)
+				AddPanels(form, panels);
+			foreach (var control in held)
+				SuspendDrawing(control);
+			foreach (var panel in panels)
+				panel.SuspendLayout();
+			try
+			{
+				change();
+			}
+			finally
+			{
+				for (var i = panels.Count - 1; i >= 0; i--)
+					if (!panels[i].IsDisposed)
+						panels[i].ResumeLayout();
+				foreach (var control in held)
+					ResumeDrawing(control);
+				foreach (var form in shown)
+					form.Invalidate(false);
+			}
+		}
+
+		/// <summary>Adds a control and every control inside it that lays others out, each before those inside it.</summary>
+		static void AddPanels(Control control, List<Control> panels)
+		{
+			if (control.Controls.Count == 0 && !(control is ToolStrip))
+				return;
+			panels.Add(control);
+			foreach (Control child in control.Controls)
+				AddPanels(child, panels);
+		}
+
 		private const int RDW_INVALIDATE = 0x0001;
 		private const int RDW_ERASE = 0x0004;
 		private const int RDW_ALLCHILDREN = 0x0080;

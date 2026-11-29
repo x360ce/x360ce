@@ -137,7 +137,7 @@ namespace x360ce.App.DInput
 			});
 			// A tab set to have a virtual controller that has none yet, because its place is taken, is
 			// listed too. Without a row it could not be ordered, and nothing could be moved past it.
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			for (var pad = 1; pad <= 4; pad++)
 				if (DInputHelper.WantsVirtual(game, (uint)pad) && !entries.Any(x => x.IsOurs && x.Pad == pad))
 					entries.Add(new Entry
@@ -159,7 +159,7 @@ namespace x360ce.App.DInput
 		/// </remarks>
 		public static string ProductNames(int pad)
 		{
-			var names = SettingsManager.GetSettings(SettingsManager.CurrentGame?.FileName, (Engine.MapTo)pad)
+			var names = SettingsManager.GetSettings(SettingsManager.ActiveGame?.FileName, (Engine.MapTo)pad)
 				.Select(setting =>
 				{
 					var device = SettingsManager.GetDevice(setting.InstanceGuid);

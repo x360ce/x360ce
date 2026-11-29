@@ -241,7 +241,7 @@ namespace x360ce.App.Controls
 		/// </summary>
 		static bool GameIsActive()
 		{
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			if (game == null || !SettingsManager.Options.XInputEnabled)
 				return false;
 			var name = Path.GetFileName(game.FileName ?? "");

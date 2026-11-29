@@ -10,7 +10,7 @@ description: >-
 license: LGPL-3.0
 metadata:
   # The program writes its own version here when it installs this skill.
-  version: "4.32.14.0"
+  version: "4.32.19.0"
 ---
 
 # X360CE
@@ -20,6 +20,8 @@ sticks, older gamepads) to virtual Xbox 360 controllers. Games that only underst
 then see them. Version 4 makes the virtual controllers with the ViGEmBus driver; nothing is copied into games.
 It offers four virtual controllers, one per tab (Controller 1 to Controller 4). Mappings are kept per game: the
 Game box at the top picks which game's settings the tabs show, and `x360ce.exe` itself is the default entry.
+The game x360ce emulates now, the listed game in front, is marked `(Active)` in that box; it can differ from the
+game shown, which changes only when it is picked.
 
 ## Only through the door
 
@@ -207,8 +209,9 @@ again before calling it a fault.
 Work through these, reading each from the program rather than assuming it:
 
 1. `devices_list`. Is the device connected (`Online`) and on a controller (`Controllers` not empty) for the game
-   that is selected in the Game box? Its `XInputPlaces` says where games read it; `(waiting)` means its
-   controller has no place yet.
+   that is selected in the Game box? Pick the game that does not respond there first (`ui_set` on
+   `MainControl/RootLayoutPanel/GamesToolStrip/GameToCustomizeComboBox`). Its `XInputPlaces` says where games
+   read it; `(waiting)` means its controller has no place yet.
 2. Works in x360ce but not in the game: an Xbox controller mapped through its `DirectInput` row, which Windows feeds
    only to the program in front. Map its `RawInput` row instead (`device_map` answers with its InstanceGuid), then
    take the `DirectInput` one off with controller 0; or point at **Use Raw Input** on the Issues tab, which does both

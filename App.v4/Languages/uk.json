@@ -855,6 +855,7 @@
 		{ "Key": "MainControl.AboutTabPage.AccessibleName", "Source": "About", "Text": "Про програму" },
 		{ "Key": "MainControl.AboutTabPage.Text", "Source": "About", "Text": "Про програму" },
 		{ "Key": "MainControl.AccessibleDescription", "Source": "The game being set up, and the tabs for the four controllers and everything else.", "Text": "Гра, яка настроюється, і вкладки для чотирьох контролерів та всього іншого." },
+		{ "Key": "MainControl.ActiveGame", "Source": "{0} (Active)", "Text": "{0} (Активна)" },
 		{ "Key": "MainControl.AddGameButton.AccessibleDescription", "Source": "Sets this program up for another game.", "Text": "Настроює цю програму для ще однієї гри." },
 		{ "Key": "MainControl.AddGameButton.AccessibleName", "Source": "Add Game...", "Text": "Додати гру..." },
 		{ "Key": "MainControl.AddGameButton.Text", "Source": "Add Game...", "Text": "Додати гру..." },

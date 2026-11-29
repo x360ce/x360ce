@@ -119,6 +119,24 @@ namespace x360ce.App.Controls
 			return Symbols.TryGetValue(code, out path) ? path : null;
 		}
 
+		/// <summary>
+		/// The colour of a letter or icon on its bare cap, in both themes, so each shows on its dark cap: A, B, X and Y in
+		/// their own colours and every icon in light grey, as x360ce 5's buttons draw them (scripts/art/buttons, the dark
+		/// theme's symbol grey). On a lit mark it is drawn in the theme's <see cref="SymbolColorLight"/> or
+		/// <see cref="SymbolColorDark"/> instead.
+		/// </summary>
+		public static Color RestSymbolColor(MapCode code)
+		{
+			switch (code)
+			{
+				case MapCode.ButtonA: return Color.FromArgb(0x42, 0xC7, 0x65);
+				case MapCode.ButtonB: return Color.FromArgb(0xFF, 0x6B, 0x66);
+				case MapCode.ButtonX: return Color.FromArgb(0x66, 0x99, 0xFF);
+				case MapCode.ButtonY: return Color.FromArgb(0xFF, 0xCC, 0x66);
+				default: return Color.FromArgb(0xCA, 0xCA, 0xCA);
+			}
+		}
+
 		/// <summary>The rectangle a mapping's mark fills, in millimetres, or empty when the art draws none for it.</summary>
 		public static RectangleF MarkBounds(MapCode code)
 		{

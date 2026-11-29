@@ -3499,7 +3499,7 @@ namespace x360ce.App.Controls
 		/// </remarks>
 		bool SpringFromThisTab(UserDevice ud)
 		{
-			var route = ForceRoute(DInput.DeviceRouting.Current, ud);
+			var route = ForceRoute(DInput.DeviceRouting.ForGame(SettingsManager.CurrentGame), ud);
 			return route != null && route.SettingsPad == (int)MappedTo - 1;
 		}
 
@@ -3573,7 +3573,7 @@ namespace x360ce.App.Controls
 			var softLockNote = ud != null && SettingsManager.Options.WheelSoftLockEnabled && selectedRange > 0 && !TakesRange(ud)
 				? string.Format(UiLanguage.T("PadControl.SoftLockHolds", "Soft lock holds this wheel at {0}° and scales steering to match."), selectedRange)
 				: null;
-			var note = ud == null ? null : SpringNote(ForceSpringEnableCheckBox.Checked, (int)MappedTo - 1, ForceRoute(DInput.DeviceRouting.Current, ud))
+			var note = ud == null ? null : SpringNote(ForceSpringEnableCheckBox.Checked, (int)MappedTo - 1, ForceRoute(DInput.DeviceRouting.ForGame(SettingsManager.CurrentGame), ud))
 				?? softLockNote
 				?? RangeNote(selectedRange, TakesRange(ud));
 			// A note already shown is written again when its reason changes, as when another tab comes to drive the wheel.
@@ -4565,7 +4565,8 @@ namespace x360ce.App.Controls
 		/// <remarks>Asked on every state update, so it costs a reference compare unless something changed.</remarks>
 		void UpdateForceSource()
 		{
-			var routing = DInput.DeviceRouting.Current;
+			// The game this page shows, which the engine may not be emulating now.
+			var routing = DInput.DeviceRouting.ForGame(SettingsManager.CurrentGame);
 			var setting = GetSelectedSetting();
 			var ud = GetSelectedDevice();
 			if (routing == forceSourceRouting && setting == forceSourceSetting && ud == forceSourceDevice)

@@ -1,4 +1,4 @@
-﻿// @under-test: Engine/JocysCom/Controls/UiTree/UiLanguage.cs, Engine/JocysCom/Controls/UiTree/UiLanguage.Forms.cs, App.v4/Common/AppLanguages.cs, App.v4/Languages
+﻿// @under-test: Engine/JocysCom/Controls/UiTree/UiLanguage.cs, Engine/JocysCom/Controls/UiTree/UiLanguage.Forms.cs, App.v4/Common/AppLanguages.cs, App.v4/Languages, Engine/JocysCom/Controls/ControlsHelper.Windows.cs
 // @area: languages   @layer: unit
 using JocysCom.ClassLibrary.Controls.UiTree;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -270,6 +270,42 @@ namespace x360ce.Tests
 				.Concat(UiLanguage.FindUntranslated(issues.Assembly, shows, t)).ToList();
 			Assert.AreEqual(0, found.Count, "Not translated:" + Environment.NewLine + string.Join(Environment.NewLine, found));
 		}
+
+		[TestMethod, TestCategory("languages"), TestCategory("ui")]
+		[Description("A change made unseen, as a change of language or theme is, keeps what is on the window from being drawn until it is over and lays a panel out once however many of its labels change, each label then the size of its new words")]
+		public void A_change_made_unseen_draws_and_lays_out_once()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, -3000), ShowInTaskbar = false, Size = new System.Drawing.Size(800, 800) })
+				{
+					// Placed rather than docked, so the window's own layout does not size the panel again.
+					var table = new TableLayoutPanel { AutoSize = true, ColumnCount = 1 };
+					var labels = Enumerable.Range(1, 20).Select(x => new Label { AutoSize = true, Text = "Label " + x }).ToArray();
+					table.Controls.AddRange(labels);
+					form.Controls.Add(table);
+					form.Show();
+					Application.DoEvents();
+					var layouts = 0;
+					table.Layout += (s, e) => layouts++;
+					// A window out of sight is never painted, so what is checked is what Windows draws by: whether the panel
+					// counts as visible, which Windows takes away to stop a window drawing.
+					JocysCom.ClassLibrary.Controls.ControlsHelper.ChangeUnseen(() =>
+					{
+						foreach (var label in labels)
+							label.Text += " in longer words";
+						Assert.IsFalse(IsWindowVisible(table.Handle), "The panel could be drawn while the change ran.");
+					});
+					Assert.IsTrue(IsWindowVisible(table.Handle), "The panel is not drawn again after the change.");
+					Assert.AreEqual(1, layouts, "The panel was laid out " + layouts + " times for one change.");
+					foreach (var label in labels)
+						Assert.AreEqual(label.PreferredSize, label.Size, label.Text + " is not the size of its words.");
+				}
+			});
+		}
+
+		[System.Runtime.InteropServices.DllImport("user32.dll")]
+		static extern bool IsWindowVisible(IntPtr window);
 
 		[TestMethod, TestCategory("languages")]
 		[Description("The globe's menu lists the eleven languages, each in its own words with its flag, the one shown ticked")]

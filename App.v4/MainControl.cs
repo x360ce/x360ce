@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using x360ce.App.Controls;
 using x360ce.App.Properties;
@@ -46,6 +47,10 @@ namespace x360ce.App
 			Pad3TabPage.Text = "Controller 3";
 			Pad4TabPage.Text = "Controller 4";
 			AppLanguages.FillMenu(LanguageButton, ChooseLanguage);
+			// The list's "(Active)" is in the language shown.
+			EventHandler languageChanged = (sender, e) => ShowActiveGame();
+			JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.Changed += languageChanged;
+			Disposed += (sender, e) => JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.Changed -= languageChanged;
 			LayoutGamesToolStrip();
 			ControlsHelper.ApplyBorderStyle(GamesToolStrip);
 			// Other option.
@@ -267,17 +272,56 @@ namespace x360ce.App
 			Global.SelectOpenGame();
 		}
 
+		/// <summary>Names a game in the list, and the game emulated now "(Active)".</summary>
 		private void GameToCustomizeComboBox_Format(object sender, ListControlConvertEventArgs e)
 		{
 			var game = e.ListItem as UserGame;
-			if (game != null)
-				e.Value = SettingsManager.DisplayNameInList(game);
+			if (game == null)
+				return;
+			var name = SettingsManager.DisplayNameInList(game);
+			e.Value = game == SettingsManager.ActiveGame
+				? string.Format(JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.T("MainControl.ActiveGame", "{0} (Active)"), name)
+				: name;
 		}
 
 		internal void GameToCustomizeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			var game = (UserGame)GameToCustomizeComboBox.ComboBox.SelectedItem;
 			SettingsManager.UpdateCurrentGame(game);
+		}
+
+		/// <summary>Writes an entry of the list again, a method of the list's own: a list filled from data has its entries written by the list.</summary>
+		static readonly MethodInfo RefreshItemMethod = typeof(ComboBox).GetMethod("RefreshItem",
+			BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(int) }, null);
+
+		/// <summary>The game the list last named as the one emulated.</summary>
+		UserGame _ActiveNamed;
+
+		/// <summary>
+		/// Makes the list say which game is emulated now, in the language shown: the entries of the game it named before and of
+		/// the one now are written again. The game shown stays: an entry written again is selected again without it being a pick.
+		/// </summary>
+		internal void ShowActiveGame()
+		{
+			var combo = GameToCustomizeComboBox.ComboBox;
+			if (combo == null || RefreshItemMethod == null)
+				return;
+			var games = new[] { _ActiveNamed, SettingsManager.ActiveGame }.Where(x => x != null).Distinct().ToArray();
+			_ActiveNamed = SettingsManager.ActiveGame;
+			GameToCustomizeComboBox.SelectedIndexChanged -= GameToCustomizeComboBox_SelectedIndexChanged;
+			try
+			{
+				foreach (var game in games)
+				{
+					var index = combo.Items.IndexOf(game);
+					if (index >= 0)
+						RefreshItemMethod.Invoke(combo, new object[] { index });
+				}
+			}
+			finally
+			{
+				GameToCustomizeComboBox.SelectedIndexChanged += GameToCustomizeComboBox_SelectedIndexChanged;
+			}
 		}
 
 		/// <summary>

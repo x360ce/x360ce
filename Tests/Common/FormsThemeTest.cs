@@ -1458,6 +1458,77 @@ namespace x360ce.Tests
 			});
 		}
 
+		[TestMethod, TestCategory("interface")]
+		[Description("A picture-only drop-down button on a tool bar laid out as a table keeps its picture clear of its triangle when its text changes, as at a change of language, in both themes")]
+		public void A_picture_button_keeps_its_picture_clear_of_its_triangle_when_its_text_changes()
+		{
+			OnUiThread(() =>
+			{
+				using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false, Width = 400 })
+				using (var picture = new Bitmap(16, 16))
+				{
+					using (var g = Graphics.FromImage(picture))
+						g.Clear(Color.Lime);
+					var strip = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Dock = DockStyle.Top, LayoutStyle = ToolStripLayoutStyle.Table };
+					var label = new ToolStripLabel("Game");
+					var drop = new ToolStripDropDownButton("Language", picture)
+					{
+						DisplayStyle = ToolStripItemDisplayStyle.Image,
+						ImageScaling = ToolStripItemImageScaling.None,
+					};
+					drop.DropDownItems.Add("English");
+					strip.Items.AddRange(new ToolStripItem[] { label, drop });
+					var table = (TableLayoutSettings)strip.LayoutSettings;
+					table.ColumnCount = 2;
+					table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+					table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+					form.Controls.Add(strip);
+					var column = (int)Math.Round(24 * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+					foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+					{
+						FormsTheme.SetTheme(theme);
+						FormsTheme.Apply(form);
+						form.Show();
+						Application.DoEvents();
+						var before = Drawn(strip, drop, Color.Lime);
+						var width = drop.Width;
+						foreach (var text in new[] { "语言", "Sprache", "Language" })
+						{
+							drop.Text = text;
+							Application.DoEvents();
+							var after = Drawn(strip, drop, Color.Lime);
+							var message = string.Format("{0}, \"{1}\": the picture is at {2} on {3}, before at {4} on a button {5} wide; the triangle's column starts at {6}.",
+								theme, text, after, drop.Bounds, before, width, drop.Bounds.Right - column);
+							Assert.AreEqual(width, drop.Width, message);
+							Assert.AreEqual(before, after, message);
+							Assert.IsTrue(after.Right <= drop.Bounds.Right - column, message);
+						}
+					}
+				}
+			});
+		}
+
+		/// <summary>Where a tool bar item draws a colour, in the tool bar's pixels: the pixels of exactly that colour within the item.</summary>
+		static Rectangle Drawn(ToolStrip strip, ToolStripItem item, Color color)
+		{
+			using (var bitmap = new Bitmap(strip.Width, strip.Height))
+			{
+				strip.DrawToBitmap(bitmap, new Rectangle(Point.Empty, strip.Size));
+				int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+				var bounds = Rectangle.Intersect(item.Bounds, new Rectangle(Point.Empty, strip.Size));
+				for (var x = bounds.Left; x < bounds.Right; x++)
+					for (var y = bounds.Top; y < bounds.Bottom; y++)
+						if (bitmap.GetPixel(x, y).ToArgb() == color.ToArgb())
+						{
+							left = Math.Min(left, x);
+							top = Math.Min(top, y);
+							right = Math.Max(right, x + 1);
+							bottom = Math.Max(bottom, y + 1);
+						}
+				return right < 0 ? Rectangle.Empty : Rectangle.FromLTRB(left, top, right, bottom);
+			}
+		}
+
 		/// <summary>
 		/// Where a control draws something on its face, within a part of it, in the control's own pixels: the pixels at least half
 		/// as unlike the face as the most unlike one, the face's colour taken from the middle of the part's top edge.

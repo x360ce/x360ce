@@ -855,6 +855,7 @@
 		{ "Key": "MainControl.AboutTabPage.AccessibleName", "Source": "About", "Text": "バージョン情報" },
 		{ "Key": "MainControl.AboutTabPage.Text", "Source": "About", "Text": "バージョン情報" },
 		{ "Key": "MainControl.AccessibleDescription", "Source": "The game being set up, and the tabs for the four controllers and everything else.", "Text": "設定中のゲームと、4 つのコントローラーおよびその他すべてのタブです。" },
+		{ "Key": "MainControl.ActiveGame", "Source": "{0} (Active)", "Text": "{0} (アクティブ)" },
 		{ "Key": "MainControl.AddGameButton.AccessibleDescription", "Source": "Sets this program up for another game.", "Text": "このプログラムを別のゲーム用に設定します。" },
 		{ "Key": "MainControl.AddGameButton.AccessibleName", "Source": "Add Game...", "Text": "ゲームの追加..." },
 		{ "Key": "MainControl.AddGameButton.Text", "Source": "Add Game...", "Text": "ゲームの追加..." },

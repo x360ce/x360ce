@@ -216,6 +216,98 @@ namespace x360ce.Tests
 			});
 		}
 
+		[TestMethod, TestCategory("pad-images")]
+		[Description("On a bare cap, in both themes, each letter and icon shows in its own colour, clearly unlike the cap round it")]
+		public void Every_symbol_shows_on_its_bare_cap()
+		{
+			Ui.OnUiThread(() =>
+			{
+				try
+				{
+					foreach (var theme in new[] { JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light, JocysCom.ClassLibrary.Controls.Themes.ThemeType.Dark })
+					{
+						JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(theme);
+						using (var picture = new XboxImageUserControl { Size = PadGeometryTest.PictureSize(2f) })
+						using (var drawn = PadGeometryTest.Draw(picture))
+							foreach (var code in Lettered)
+							{
+								Point inside, cap;
+								SymbolPixels(picture, code, out inside, out cap);
+								var letter = drawn.GetPixel(inside.X, inside.Y);
+								var round = drawn.GetPixel(cap.X, cap.Y);
+								var colour = ControllerArt.RestSymbolColor(code);
+								var message = string.Format("{0}: the {1} symbol is drawn {2} on a cap drawn {3}, not {4}.", theme, code,
+									ColorTranslator.ToHtml(letter), ColorTranslator.ToHtml(round), ColorTranslator.ToHtml(colour));
+								Assert.IsTrue(Unlike(letter, colour) <= 12, message);
+								Assert.IsTrue(Unlike(letter, round) >= 120, message);
+							}
+					}
+				}
+				finally
+				{
+					JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light);
+				}
+			});
+		}
+
+		/// <summary>How unlike two colours are: the sum of the differences of their channels.</summary>
+		static int Unlike(Color a, Color b)
+		{
+			return Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B);
+		}
+
+		/// <summary>
+		/// A pixel wholly on a mapping's letter or icon, and one wholly on its mark a pixel clear of the letter, each as near the
+		/// letter's middle as there is one.
+		/// </summary>
+		static void SymbolPixels(XboxImageUserControl picture, MapCode code, out Point inside, out Point cap)
+		{
+			var body = picture.BodyBounds;
+			var mmX = ControllerArt.CanvasWidth / body.Width;
+			var mmY = ControllerArt.CanvasHeight / body.Height;
+			var mark = ControllerArt.GetMark(code);
+			var symbol = ControllerArt.GetSymbol(code);
+			var bounds = ControllerArt.MarkBounds(code);
+			var letter = symbol.GetBounds();
+			var middle = new PointF(letter.X + letter.Width / 2, letter.Y + letter.Height / 2);
+			double bestInside = double.MaxValue, bestCap = double.MaxValue;
+			inside = cap = Point.Empty;
+			using (var bitmap = new Bitmap(1, 1))
+			using (var g = Graphics.FromImage(bitmap))
+				for (var y = body.Y + (int)(bounds.Top / mmY); y <= body.Y + (int)(bounds.Bottom / mmY); y++)
+					for (var x = body.X + (int)(bounds.Left / mmX); x <= body.X + (int)(bounds.Right / mmX); x++)
+					{
+						var pixel = new RectangleF((x - body.X) * mmX, (y - body.Y) * mmY, mmX, mmY);
+						var round = RectangleF.Inflate(pixel, mmX, mmY);
+						var dx = (x + 0.5 - body.X) * mmX - middle.X;
+						var dy = (y + 0.5 - body.Y) * mmY - middle.Y;
+						var distance = dx * dx + dy * dy;
+						using (var off = new Region(pixel))
+						{
+							off.Exclude(symbol);
+							if (off.IsEmpty(g) && distance < bestInside)
+							{
+								bestInside = distance;
+								inside = new Point(x, y);
+								continue;
+							}
+						}
+						using (var off = new Region(round))
+						using (var on = new Region(round))
+						{
+							off.Exclude(mark);
+							on.Intersect(symbol);
+							if (off.IsEmpty(g) && on.IsEmpty(g) && distance < bestCap)
+							{
+								bestCap = distance;
+								cap = new Point(x, y);
+							}
+						}
+					}
+			Assert.IsTrue(bestInside < double.MaxValue, "No pixel lies wholly on the " + code + " symbol.");
+			Assert.IsTrue(bestCap < double.MaxValue, "No pixel of the " + code + " mark is clear of its symbol.");
+		}
+
 		[TestMethod, TestCategory("pad-images"), TestCategory("memory")]
 		[Description("A picture painted at two sizes keeps one body, of the second size, and lets the first go")]
 		public void The_picture_keeps_one_body()

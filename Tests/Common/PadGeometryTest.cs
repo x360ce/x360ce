@@ -232,7 +232,8 @@ namespace x360ce.Tests
 				picture.InitializeImages(infos, null, MapTo.Controller1);
 				var body = picture.BodyBounds;
 				var pixelsPerMm = body.Width / ControllerArt.CanvasWidth;
-				using (var bare = Draw(picture))
+				// The buttons are measured on the body alone: the letters and icons drawn over them are not of one colour with the caps.
+				using (var bare = BareBody(picture))
 					foreach (var code in CentredButtons)
 					{
 						var guess = ToPixels(body, ControllerArt.MarkCentre(code));
@@ -248,6 +249,22 @@ namespace x360ce.Tests
 					}
 			}
 			return result;
+		}
+
+		/// <summary>The picture's body alone, without the letters and icons over its buttons, placed and drawn pixel for pixel as the picture draws it.</summary>
+		static Bitmap BareBody(XboxImageUserControl picture)
+		{
+			var bounds = picture.BodyBounds;
+			var bitmap = new Bitmap(picture.Width, picture.Height);
+			using (var g = Graphics.FromImage(bitmap))
+			using (var body = ControllerArt.RenderBody(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.IsDark, bounds.Size))
+			{
+				g.Clear(picture.BackColor);
+				g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+				g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+				g.DrawImage(body, bounds);
+			}
+			return bitmap;
 		}
 
 		/// <summary>The size of the picture at a screen scale, which its body fills: <see cref="XboxImageUserControl.DisplayWidth"/> wide, in the art's proportions.</summary>

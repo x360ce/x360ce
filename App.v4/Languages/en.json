@@ -817,6 +817,7 @@
 		{ "Key": "MainControl.AboutTabPage.AccessibleName", "Source": "About", "Role": "Help line name", "Purpose": "Version, who made the program and what it carries, what changed in each release, and the licence." },
 		{ "Key": "MainControl.AboutTabPage.Text", "Source": "About", "Role": "TabPage", "Purpose": "Version, who made the program and what it carries, what changed in each release, and the licence." },
 		{ "Key": "MainControl.AccessibleDescription", "Source": "The game being set up, and the tabs for the four controllers and everything else.", "Role": "Help line" },
+		{ "Key": "MainControl.ActiveGame", "Source": "{0} (Active)", "Role": "Text built in code" },
 		{ "Key": "MainControl.AddGameButton.AccessibleDescription", "Source": "Sets this program up for another game.", "Role": "Help line", "Purpose": "Add Game..." },
 		{ "Key": "MainControl.AddGameButton.AccessibleName", "Source": "Add Game...", "Role": "Help line name", "Purpose": "Sets this program up for another game." },
 		{ "Key": "MainControl.AddGameButton.Text", "Source": "Add Game...", "Role": "ToolStripButton", "Purpose": "Sets this program up for another game." },

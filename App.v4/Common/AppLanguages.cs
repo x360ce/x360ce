@@ -1,4 +1,5 @@
-﻿using JocysCom.ClassLibrary.Controls.UiTree;
+﻿using JocysCom.ClassLibrary.Controls;
+using JocysCom.ClassLibrary.Controls.UiTree;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -94,12 +95,20 @@ namespace x360ce.App
 		}
 
 		/// <summary>Shows a language at once: every control recorded, and the plugins' pages through <see cref="global::x360ce.Plugins.PluginText"/>.</summary>
+		/// <remarks>
+		/// The windows shown change unseen and are drawn again once, whole, as at a change of theme. Each text changed in
+		/// sight moved the controls round it, and the page was seen breaking up and coming back for seconds.
+		/// </remarks>
 		public static void Use(Language language)
 		{
 			global::x360ce.Plugins.PluginText.Translate = UiLanguage.T;
 			Current = language;
-			UiLanguage.Use(language.Culture == UiLanguage.SourceCulture ? null : ReadEmbedded(language.Culture));
-			global::x360ce.Plugins.PluginText.OnChanged();
+			var document = language.Culture == UiLanguage.SourceCulture ? null : ReadEmbedded(language.Culture);
+			ControlsHelper.ChangeUnseen(() =>
+			{
+				UiLanguage.Use(document);
+				global::x360ce.Plugins.PluginText.OnChanged();
+			});
 		}
 
 		/// <summary>The document of a language embedded in the program, or null when there is none.</summary>

@@ -859,6 +859,7 @@
 		{ "Key": "MainControl.AboutTabPage.AccessibleName", "Source": "About", "Text": "Info" },
 		{ "Key": "MainControl.AboutTabPage.Text", "Source": "About", "Text": "Info" },
 		{ "Key": "MainControl.AccessibleDescription", "Source": "The game being set up, and the tabs for the four controllers and everything else.", "Text": "Das Spiel, das eingerichtet wird, und die Registerkarten für die vier Controller und alles andere." },
+		{ "Key": "MainControl.ActiveGame", "Source": "{0} (Active)", "Text": "{0} (Aktiv)" },
 		{ "Key": "MainControl.AddGameButton.AccessibleDescription", "Source": "Sets this program up for another game.", "Text": "Richtet dieses Programm für ein weiteres Spiel ein." },
 		{ "Key": "MainControl.AddGameButton.AccessibleName", "Source": "Add Game...", "Text": "Spiel hinzufügen..." },
 		{ "Key": "MainControl.AddGameButton.Text", "Source": "Add Game...", "Text": "Spiel hinzufügen..." },

@@ -217,6 +217,10 @@ namespace JocysCom.ClassLibrary.Controls.UiTree
 			// A property grid's rows are read from the object it shows instead.
 			if (control is DataGridView || control is UpDownBase || control is ComboBox || control is PropertyGrid)
 				return Enumerable.Empty<Control>();
+			// A tool strip's controls are those its entries host, such as a list on a bar, and are read as those entries, whose
+			// names give them a path (ItemsOf).
+			if (control is ToolStrip)
+				return Enumerable.Empty<Control>();
 			return control.Controls.Cast<Control>()
 				.OrderBy(x => x.TabIndex)
 				.ThenBy(x => x.Top)

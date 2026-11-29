@@ -32,6 +32,36 @@ namespace x360ce.App.DInput
 		public static DeviceRouting Current { get { return _current; } }
 		internal static volatile DeviceRouting _current = Build(null, new UserSetting[0], new PadSetting[0]);
 
+		/// <summary>
+		/// The routing of a game: the engine's own for the game it emulates, otherwise one worked out from the settings, for a
+		/// page that shows another game. Interface thread.
+		/// </summary>
+		/// <remarks>
+		/// The other game's is kept, and worked out again only when the settings change: each change makes the engine's routing
+		/// again too (<see cref="Refresh"/>), so a page that asks on every update builds nothing.
+		/// </remarks>
+		public static DeviceRouting ForGame(UserGame game)
+		{
+			var current = _current;
+			if (game == SettingsManager.ActiveGame)
+				return current;
+			if (game != _otherGame || current != _otherFrom)
+			{
+				_other = Build(game,
+					SettingsManager.UserSettings.ItemsToArraySynchronized(),
+					SettingsManager.PadSettings.ItemsToArraySynchronized(),
+					SettingsManager.UserDevices.ItemsToArraySynchronized());
+				_otherGame = game;
+				_otherFrom = current;
+			}
+			return _other;
+		}
+
+		/// <summary>The routing <see cref="ForGame"/> worked out last for a game not emulated, that game, and the engine's routing it was worked out beside.</summary>
+		static DeviceRouting _other;
+		static UserGame _otherGame;
+		static DeviceRouting _otherFrom;
+
 		/// <summary>Every routed row, in the order of the settings list.</summary>
 		public readonly UserSetting[] Rows;
 
@@ -433,7 +463,7 @@ namespace x360ce.App.DInput
 				_wanted = true;
 				return;
 			}
-			_current = Build(SettingsManager.CurrentGame,
+			_current = Build(SettingsManager.ActiveGame,
 				SettingsManager.UserSettings.ItemsToArraySynchronized(),
 				SettingsManager.PadSettings.ItemsToArraySynchronized(),
 				SettingsManager.UserDevices.ItemsToArraySynchronized());

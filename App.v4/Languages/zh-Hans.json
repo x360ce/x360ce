@@ -853,6 +853,7 @@
 		{ "Key": "MainControl.AboutTabPage.AccessibleName", "Source": "About", "Text": "关于" },
 		{ "Key": "MainControl.AboutTabPage.Text", "Source": "About", "Text": "关于" },
 		{ "Key": "MainControl.AccessibleDescription", "Source": "The game being set up, and the tabs for the four controllers and everything else.", "Text": "正在设置的游戏，以及四个控制器和其他所有内容的选项卡。" },
+		{ "Key": "MainControl.ActiveGame", "Source": "{0} (Active)", "Text": "{0}（活动）" },
 		{ "Key": "MainControl.AddGameButton.AccessibleDescription", "Source": "Sets this program up for another game.", "Text": "为另一个游戏设置本程序。" },
 		{ "Key": "MainControl.AddGameButton.AccessibleName", "Source": "Add Game...", "Text": "添加游戏..." },
 		{ "Key": "MainControl.AddGameButton.Text", "Source": "Add Game...", "Text": "添加游戏..." },

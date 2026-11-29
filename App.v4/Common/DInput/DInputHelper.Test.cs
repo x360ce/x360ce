@@ -28,7 +28,7 @@ namespace x360ce.App.DInput
 			{
 				for (var i = 0; i < CombinedXiStates.Length; i++)
 					CombinedXiStates[i].Gamepad = default(Gamepad);
-				var game = SettingsManager.CurrentGame;
+				var game = SettingsManager.ActiveGame;
 				if (game != null)
 					UpdateVirtualDevices(game);
 				test.NoteVirtualNeutral();
