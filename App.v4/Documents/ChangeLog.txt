@@ -1,4 +1,4 @@
-﻿## [4.32.22.0] - 2026-11-29
+﻿## [4.32.23.0] - 2026-11-29
 
 - Fixed: The D-Pad box takes only a whole POV when an input is dropped on it.
 - Fixed: The GTA V page links Script Hook V .NET Enhanced to its GitHub releases, and Script Hook V over https.
@@ -13,9 +13,10 @@
 - Changed: The Game list keeps the game you pick; the game x360ce emulates now is marked (Active).
 - Changed: The General tab’s input buttons keep their size and wrap in a wider window.
 - Changed: A dragged input is held in a closed hand; no drop shows only where it cannot land.
-- Changed: The GTA V page downloads Script Hook V and Script Hook V .NET with Download, puts them in the game’s folder with Install, and takes them out with Remove.
+- Changed: The GTA V page adds Download, Install and Remove buttons for Script Hook V and Script Hook V .NET.
 - Changed: Starts and closes faster with fewer waits between background tasks.
-- Added: On the controller picture the pointer turns into a hand over a part and the info bar says “Click to record”; a click reaches a part from farther away.
+- Changed: Mouse demo uses triangular arrows and smaller centre crosses.
+- Added: Controller picture parts show a hand pointer, “Click to record” in the info bar, and a wider click area.
 
 ## [4.31.68.0] - 2026-11-27
 
@@ -37,7 +38,7 @@
 - Fixed: The plugin list on Options > Plugins no longer shrinks to nothing after the window is minimized.
 - Fixed: An unticked box in a list can be seen in the dark theme.
 - Fixed: A click on a box in a list ticks it, so a plugin can be enabled on Options > Plugins.
-- Fixed: The wheel range is sent again when the wheel did not take it, Logitech's software reset it, or it is chosen again.
+- Fixed: Wheel range is resent when missed, reset by Logitech software, or chosen again.
 - Fixed: Closing x360ce gives the wheel its own centering back.
 - Fixed: Forza curb kicks come from the rumble strips, not from puddle depth.
 - Fixed: A hit no longer pulls the wheel's centre aside; it kicks the wheel away from the hit.
@@ -54,8 +55,8 @@
 - Changed: Adding a device switches its controller on and shows its XInput state.
 - Changed: Road and impact feel come from telemetry by default; the game's own rumble plays when no telemetry arrives.
 - Changed: While a chip is dragged over a mapping box, only that box stays lit.
-- Changed: The General tab's red, yellow and green, and the charts' red and green lines, are as bright in the dark theme as in the light.
-- Changed: The Mouse page's demo fills the space below the sticks, its mouse starts at the pad's centre, its stick is half the pad's size, and it is greyed out with the page's controls.
+- Changed: General tab highlights and chart lines are as bright in the dark theme as in the light.
+- Changed: The Mouse page's demo fills the space below the sticks, starts centred, and greys out with the page.
 - Changed: The Controller page's tool bar check boxes have a thin edge.
 - Changed: The record icon, as on Remap All, is a plain red dot.
 - Changed: Buttons, lists, boxes and tabs are a little shorter.
@@ -79,10 +80,10 @@
 - Added: Virtual Car simulator in x360ce Test Game to test wheel telemetry.
 - Added: Wheel Telemetry Games helps a game send its telemetry to the wheel.
 - Added: A mapping box and its part of the picture light together: red recording, yellow pointed at, green moving.
-- Added: A recording shows the game's telemetry, how the wheel's spring force is made of it, and each range, centring and LED report with whether the wheel took it.
-- Added: "Road and impact feel from" and "Gear change" on the Wheel Telemetry tab quiet the game's rumble while the gear changes.
+- Added: Recordings show game telemetry, wheel spring force, and range, centring and LED reports.
+- Added: "Road and impact feel from" and "Gear change" options on Wheel Telemetry quiet rumble during shifts.
 - Added: Hits from the front or behind, felt from telemetry, shake the wheel.
-- Added: Wheel telemetry reads the gear, forward-back and up-down G, distance and position, and Forza Horizon's 324-byte packets.
+- Added: Wheel telemetry reads gear, G forces, distance, position, and Forza Horizon's 324-byte packets.
 - Added: GTA V's telemetry script sends the distance driven.
 - Added: Recordings show the gear, G forces, hits, distance and each gear change.
 - Added: The window in 11 languages, picked with the globe beside the Game list (Issue #1667, ravenli059).

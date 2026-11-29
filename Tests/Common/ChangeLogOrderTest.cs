@@ -92,6 +92,29 @@ namespace x360ce.Tests
 				string.Join("\r\n", strays.Take(10).ToArray())));
 		}
 
+		const int MaxLineLength = 120;
+
+		[TestMethod, TestCategory("about"), TestCategory("critical")]
+		[Description("Changelog lines do not exceed 120 characters")]
+		public void Lines_do_not_exceed_120_characters()
+		{
+			var longLines = new List<string>();
+			foreach (var file in Files)
+			{
+				var lineNumber = 0;
+				foreach (var line in Read(file))
+				{
+					lineNumber++;
+					if (line.Length > MaxLineLength)
+						longLines.Add(string.Format("{0}:{1} ({2}): {3}", file, lineNumber, line.Length, line));
+				}
+			}
+			Assert.AreEqual(0, longLines.Count, string.Format(
+				"{0} changelog line(s) exceed {1} characters.\r\n{2}",
+				longLines.Count, MaxLineLength,
+				string.Join("\r\n", longLines.Take(10).ToArray())));
+		}
+
 		static string Keyword(string line)
 		{
 			var m = Bullet.Match(line);

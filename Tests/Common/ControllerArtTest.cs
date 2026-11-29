@@ -216,8 +216,16 @@ namespace x360ce.Tests
 			});
 		}
 
+		static readonly Dictionary<MapCode, Color> FaceButtonColors = new Dictionary<MapCode, Color>
+		{
+			{ MapCode.ButtonA, Color.FromArgb(0x42, 0xC7, 0x65) },
+			{ MapCode.ButtonB, Color.FromArgb(0xFF, 0x6B, 0x66) },
+			{ MapCode.ButtonX, Color.FromArgb(0x66, 0x99, 0xFF) },
+			{ MapCode.ButtonY, Color.FromArgb(0xFF, 0xCC, 0x66) },
+		};
+
 		[TestMethod, TestCategory("pad-images")]
-		[Description("On a bare cap, in both themes, each letter and icon shows in its own colour, clearly unlike the cap round it")]
+		[Description("On a bare cap, in both themes, each letter and icon shows clearly on its cap and A, B, X and Y keep their colours")]
 		public void Every_symbol_shows_on_its_bare_cap()
 		{
 			Ui.OnUiThread(() =>
@@ -235,10 +243,11 @@ namespace x360ce.Tests
 								SymbolPixels(picture, code, out inside, out cap);
 								var letter = drawn.GetPixel(inside.X, inside.Y);
 								var round = drawn.GetPixel(cap.X, cap.Y);
-								var colour = ControllerArt.RestSymbolColor(code);
-								var message = string.Format("{0}: the {1} symbol is drawn {2} on a cap drawn {3}, not {4}.", theme, code,
-									ColorTranslator.ToHtml(letter), ColorTranslator.ToHtml(round), ColorTranslator.ToHtml(colour));
-								Assert.IsTrue(Unlike(letter, colour) <= 12, message);
+								var message = string.Format("{0}: the {1} symbol is drawn {2} on a cap drawn {3}.", theme, code,
+									ColorTranslator.ToHtml(letter), ColorTranslator.ToHtml(round));
+								Color expected;
+								if (FaceButtonColors.TryGetValue(code, out expected))
+									Assert.IsTrue(Unlike(letter, expected) <= 12, message + " Expected " + ColorTranslator.ToHtml(expected) + ".");
 								Assert.IsTrue(Unlike(letter, round) >= 120, message);
 							}
 					}

@@ -281,31 +281,20 @@ namespace x360ce.App.Controls
 
 		/// <summary>
 		/// The body at the size it fills, in the theme given: the one kept, or a new one in its place when the size or the
-		/// theme changed. The letters and icons are drawn on it in their colours on a bare cap.
+		/// theme changed. The bare-cap letters and icons come straight from the theme's body art.
 		/// </summary>
 		/// <remarks>
-		/// Each letter or icon lies on its mark, in its own colour (<see cref="ControllerArt.RestSymbolColor"/>), so it shows
-		/// on its dark cap. Drawn here, it costs nothing to paint, and the picture switched off is the whole picture faded,
-		/// letters and all; a lit mark draws its letter again over itself in the theme's colour (<see cref="DrawMark"/>).
+		/// Kept as a premultiplied bitmap so painting costs a single copy, and the picture switched off is the whole picture
+		/// faded, letters and all; a lit mark draws its letter again over itself in the theme's colour (<see cref="DrawMark"/>).
 		/// </remarks>
 		Bitmap PaintedBody(Size size, bool dark)
 		{
 			if (_Body != null && _Body.Size == size && _BodyDark == dark)
 				return _Body;
 			DisposeBody();
-			var body = ControllerArt.RenderBody(dark, size);
-			using (var g = Graphics.FromImage(body))
-			{
-				g.SmoothingMode = SmoothingMode.AntiAlias;
-				g.PixelOffsetMode = PixelOffsetMode.Half;
-				ToControl(g, new Rectangle(Point.Empty, size));
-				foreach (var code in ControllerArt.SymbolCodes)
-					using (var brush = new SolidBrush(ControllerArt.RestSymbolColor(code)))
-						g.FillPath(brush, ControllerArt.GetSymbol(code));
-			}
-			_Body = body;
+			_Body = ControllerArt.RenderBody(dark, size);
 			_BodyDark = dark;
-			return body;
+			return _Body;
 		}
 
 		static Color SymbolColor(bool dark)
