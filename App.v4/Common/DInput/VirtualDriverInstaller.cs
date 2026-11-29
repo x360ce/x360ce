@@ -1296,6 +1296,7 @@ namespace x360ce.App.DInput
 			var psi = new ProcessStartInfo(fileName, arguments);
 			psi.UseShellExecute = false;
 			psi.CreateNoWindow = true;
+			psi.RedirectStandardInput = true;
 			psi.RedirectStandardOutput = true;
 			Process process;
 			try
@@ -1309,6 +1310,8 @@ namespace x360ce.App.DInput
 			}
 			using (process)
 			{
+				// Close standard input immediately so HidHideCLI.exe does not stall waiting on an inherited non-console handle.
+				process.StandardInput.Close();
 				// Read while waiting, or a full output pipe would stop the program from ending.
 				var output = process.StandardOutput.ReadToEndAsync();
 				if (!process.WaitForExit(HidHideCliTimeout))

@@ -30,6 +30,21 @@ namespace x360ce.App.Plugins
 			return manager;
 		}
 
+		/// <summary>Lists the skill's references for the embedded plugins by resource name alone, without loading their assemblies until one is read.</summary>
+		public static void UpdateReferencesFromEmbeddedNames()
+		{
+			_manager = null;
+			var references = new Dictionary<string, string>(Mcp.McpTools.SkillReferences, StringComparer.OrdinalIgnoreCase);
+			foreach (var name in typeof(PluginDocs).Assembly.GetManifestResourceNames())
+			{
+				if (!name.StartsWith(PluginManager.EmbeddedPrefix, StringComparison.Ordinal) || !name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+					continue;
+				var pluginName = new PluginFile(name, true).Name;
+				references[Folder + pluginName + ".md"] = ResourcePrefix + pluginName;
+			}
+			AiSkill.References = references;
+		}
+
 		/// <summary>Lists the skill's references again: the program's own, and one for each plugin the manager knows.</summary>
 		/// <remarks>Replaced whole, so an install under way on another thread reads the old list or the new one.</remarks>
 		public static void UpdateReferences(PluginManager manager)
@@ -48,7 +63,12 @@ namespace x360ce.App.Plugins
 			if (!name.StartsWith(ResourcePrefix, StringComparison.Ordinal))
 				return AppHelper.ReadHelp(name);
 			var manager = _manager;
-			var file = manager == null ? null : manager.Files.FirstOrDefault(x => x.Name == name.Substring(ResourcePrefix.Length));
+			if (manager == null)
+			{
+				manager = EmbeddedManager();
+				_manager = manager;
+			}
+			var file = manager.Files.FirstOrDefault(x => x.Name == name.Substring(ResourcePrefix.Length));
 			return file == null ? "" : Markdown(file);
 		}
 

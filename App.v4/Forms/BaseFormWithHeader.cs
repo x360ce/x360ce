@@ -119,7 +119,21 @@ namespace x360ce.App.Controls
 			UpdateIcon();
 		}
 
-		/// <summary>Shows the spinner while any task runs.</summary>
+		protected override void OnVisibleChanged(EventArgs e)
+		{
+			base.OnVisibleChanged(e);
+			if (!IsDesignMode && BusyLoadingCircle != null && !IsDisposed)
+				UpdateIcon();
+		}
+
+		protected override void OnResize(EventArgs e)
+		{
+			base.OnResize(e);
+			if (!IsDesignMode && BusyLoadingCircle != null && !IsDisposed)
+				UpdateIcon();
+		}
+
+		/// <summary>Shows the spinner while any task runs and the window is visible and not minimized.</summary>
 		/// <remarks>
 		/// From another thread it is posted, never waited for, and outside the lock, so no thread holds the lock while it
 		/// waits for the interface thread, which may itself be waiting for the lock.
@@ -135,6 +149,7 @@ namespace x360ce.App.Controls
 			bool value;
 			lock (TasksLock)
 				value = Tasks.Count > 0;
+			value = value && Visible && WindowState != FormWindowState.Minimized;
 			if (value && !BusyLoadingCircle.Active)
 			{
 				// In pixels, so enlarged with the screen like the box the circle is drawn in.

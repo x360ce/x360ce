@@ -139,16 +139,21 @@ namespace x360ce.App
 
 		public static Options Options { get { return OptionsData.Items[0]; } }
 
+		internal static object AiOptionsLock = new object();
+
 		/// <summary>The AI settings, in their own file: AI assistant access and the tunnel for ChatGPT on the web.</summary>
 		public static XSettingsData<AiOptions> AiOptionsData
 		{
 			get
 			{
-				lock (OptionsLock)
+				var data = _AiOptionsData;
+				if (data != null)
+					return data;
+				lock (AiOptionsLock)
 				{
 					if (_AiOptionsData == null)
 					{
-						var data = new XSettingsData<AiOptions>("AI.xml", "x360ce AI settings: AI assistant access, and the tunnel for ChatGPT on the web.");
+						data = new XSettingsData<AiOptions>("AI.xml", "x360ce AI settings: AI assistant access, and the tunnel for ChatGPT on the web.");
 						data.Load();
 						if (data.Items.Count == 0)
 							data.Items.Add(new AiOptions());
@@ -158,7 +163,7 @@ namespace x360ce.App
 				}
 			}
 		}
-		static XSettingsData<AiOptions> _AiOptionsData;
+		static volatile XSettingsData<AiOptions> _AiOptionsData;
 
 		public static AiOptions AiOptions { get { return AiOptionsData.Items[0]; } }
 

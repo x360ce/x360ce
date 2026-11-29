@@ -572,15 +572,16 @@ namespace JocysCom.ClassLibrary.Controls
 
 		internal const int STATE_VISIBLE = 0x00000002;
 		internal const int STATE_ENABLED = 0x00000004;
-		private static MethodInfo _GetState;
+		private static readonly Func<Control, int, bool> _GetControlState =
+			(Func<Control, int, bool>)Delegate.CreateDelegate(
+				typeof(Func<Control, int, bool>),
+				typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic));
 
 		// Check control.Visible state.
 		public static bool IsVisible(Control control)
 		{
-			_GetState = _GetState ?? typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic);
 			// Can't check property directly, because it will return false if parent is not visible.
-			var stateValue = (bool)_GetState.Invoke(control, new object[] { STATE_VISIBLE });
-			return stateValue;
+			return _GetControlState(control, STATE_VISIBLE);
 		}
 
 		public static void SetVisible(Control control, bool visible)
@@ -612,11 +613,22 @@ namespace JocysCom.ClassLibrary.Controls
 		{
 			if (control is null)
 				throw new ArgumentNullException(nameof(control));
-			_GetState = _GetState ?? typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic);
 			// Can't check property directly, because it will return false if parent is not enabled.
-			var stateValue = (bool)_GetState.Invoke(control, new object[] { STATE_ENABLED });
+			var stateValue = _GetControlState(control, STATE_ENABLED);
 			if (stateValue != enabled)
 				control.Enabled = enabled;
+		}
+
+		/// <summary>
+		/// Change value if it is different only.
+		/// This helps not to trigger control events when doing frequent events.
+		/// </summary>
+		public static void SetText(Control control, string text)
+		{
+			if (control is null)
+				throw new ArgumentNullException(nameof(control));
+			if (control.Text != text)
+				control.Text = text;
 		}
 
 		/// <summary>
@@ -627,9 +639,21 @@ namespace JocysCom.ClassLibrary.Controls
 		{
 			if (control is null)
 				throw new ArgumentNullException(nameof(control));
-			var text = (args is null)
+			var text = (args is null || args.Length == 0)
 				? format
 				: string.Format(format, args);
+			if (control.Text != text)
+				control.Text = text;
+		}
+
+		/// <summary>
+		/// Change value if it is different only.
+		/// This helps not to trigger control events when doing frequent events.
+		/// </summary>
+		public static void SetText(ToolStripItem control, string text)
+		{
+			if (control is null)
+				throw new ArgumentNullException(nameof(control));
 			if (control.Text != text)
 				control.Text = text;
 		}
@@ -642,7 +666,7 @@ namespace JocysCom.ClassLibrary.Controls
 		{
 			if (control is null)
 				throw new ArgumentNullException(nameof(control));
-			var text = (args is null)
+			var text = (args is null || args.Length == 0)
 				? format
 				: string.Format(format, args);
 			if (control.Text != text)

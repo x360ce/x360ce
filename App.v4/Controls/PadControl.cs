@@ -148,8 +148,13 @@ namespace x360ce.App.Controls
 			foreach (var ii in imageInfos)
 			{
 				var code = ii.Code;
-				ii.Control.MouseEnter += (sender, e) => PointBox(code);
-				ii.Control.MouseLeave += (sender, e) =>
+				var control = ii.Control;
+				control.TextChanged += (sender, e) => _BoxPayloads.Remove(control);
+				var combo = control as ComboBox;
+				if (combo != null)
+					combo.SelectedIndexChanged += (sender, e) => _BoxPayloads.Remove(control);
+				control.MouseEnter += (sender, e) => PointBox(code);
+				control.MouseLeave += (sender, e) =>
 				{
 					if (_Imager.PointedBox == code)
 						PointBox(null);
@@ -317,12 +322,12 @@ namespace x360ce.App.Controls
 			ControlsHelper.SetEnabled(ClearPresetButton, enable);
 			ControlsHelper.SetEnabled(ResetPresetButton, enable);
 			ControlsHelper.SetEnabled(RemapAllButton, enable && ud.SourceState != null);
-			var pages = PadTabControl.TabPages.Cast<TabPage>().ToArray();
-			for (int p = 0; p < pages.Length; p++)
+			var pages = PadTabControl.TabPages;
+			for (int p = 0; p < pages.Count; p++)
 			{
 				// Get first control to disable which must be Panel.
-				var controls = pages[p].Controls.Cast<Control>().ToArray();
-				for (int c = 0; c < controls.Length; c++)
+				var controls = pages[p].Controls;
+				for (int c = 0; c < controls.Count; c++)
 					ControlsHelper.SetEnabled(controls[c], enable);
 			}
 		}
@@ -3960,11 +3965,22 @@ namespace x360ce.App.Controls
 			_Imager.UpdateLights();
 		}
 
+		/// <summary>Cached chip payload for each mapping box, cleared when the box's text changes.</summary>
+		readonly Dictionary<Control, string> _BoxPayloads = new Dictionary<Control, string>();
+
 		/// <summary>Whether the control a mapping's box names is lit in the Source Input panel, as moving or pressed.</summary>
 		/// <remarks>Read from the panel's chips, which the interface lit from the state the engine last published.</remarks>
 		bool IsMoving(ImageInfo ii)
 		{
-			return InputPanel.IsLit(InputChips.PayloadOf(ii.Control.Text));
+			if (!InputPanel.HasLit)
+				return false;
+			string payload;
+			if (!_BoxPayloads.TryGetValue(ii.Control, out payload))
+			{
+				payload = InputChips.PayloadOf(ii.Control.Text);
+				_BoxPayloads[ii.Control] = payload;
+			}
+			return InputPanel.IsLit(payload);
 		}
 
 		private void LeftMotorStrengthTrackBar_ValueChanged(object sender, EventArgs e)

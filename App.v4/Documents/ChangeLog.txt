@@ -1,4 +1,4 @@
-﻿## [4.32.19.0] - 2026-11-29
+﻿## [4.32.22.0] - 2026-11-29
 
 - Fixed: The D-Pad box takes only a whole POV when an input is dropped on it.
 - Fixed: The GTA V page links Script Hook V .NET Enhanced to its GitHub releases, and Script Hook V over https.
@@ -6,12 +6,15 @@
 - Fixed: After a change of language, the globe on the language button is no longer under its arrow.
 - Fixed: With two games running, x360ce emulates the one in front, not the first one that was.
 - Fixed: The AI assistant can choose the game in the Game list.
+- Fixed: Starting with HID Hide installed no longer stalls for three seconds.
+- Fixed: Leaving the window open or minimized uses less memory and CPU.
 - Removed: Play story mode; x360ce no longer moves the mods by itself.
 - Changed: A sharper controller picture at every display scale.
 - Changed: The Game list keeps the game you pick; the game x360ce emulates now is marked (Active).
 - Changed: The General tab’s input buttons keep their size and wrap in a wider window.
 - Changed: A dragged input is held in a closed hand; no drop shows only where it cannot land.
 - Changed: The GTA V page downloads Script Hook V and Script Hook V .NET with Download, puts them in the game’s folder with Install, and takes them out with Remove.
+- Changed: Starts and closes faster with fewer waits between background tasks.
 - Added: On the controller picture the pointer turns into a hand over a part and the info bar says “Click to record”; a click reaches a part from farther away.
 
 ## [4.31.68.0] - 2026-11-27

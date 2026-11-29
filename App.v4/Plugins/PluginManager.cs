@@ -160,6 +160,10 @@ namespace x360ce.App.Plugins
 				_scanDebounce.Dispose();
 		}
 
+		/// <summary>Embedded plugin assemblies already loaded into this process, keyed by host assembly and resource name.</summary>
+		static readonly object EmbeddedAssembliesLock = new object();
+		static readonly Dictionary<string, Assembly> EmbeddedAssemblies = new Dictionary<string, Assembly>(StringComparer.Ordinal);
+
 		/// <summary>Loads the plugins embedded in this program. Called by <see cref="Start"/>; on its own, it loads no folder.</summary>
 		public void LoadEmbedded()
 		{
@@ -178,10 +182,38 @@ namespace x360ce.App.Plugins
 					Add(file);
 					continue;
 				}
-				var bytes = ReadEmbeddedBytes(name);
-				if (bytes != null)
-					Load(file, bytes, null);
+				LoadEmbeddedResource(file, true, false);
 			}
+		}
+
+		void LoadEmbeddedResource(PluginFile file, bool add, bool ticked)
+		{
+			if (_embedded == null)
+				return;
+			var key = _embedded.FullName + "|" + file.Source;
+			Assembly cached;
+			lock (EmbeddedAssembliesLock)
+				EmbeddedAssemblies.TryGetValue(key, out cached);
+			if (cached != null)
+			{
+				LoadAssembly(file, () => cached, add, ticked);
+				return;
+			}
+			var bytes = ReadEmbeddedBytes(file.Source);
+			if (bytes == null)
+				return;
+			LoadAssembly(file, () =>
+			{
+				lock (EmbeddedAssembliesLock)
+				{
+					Assembly existing;
+					if (EmbeddedAssemblies.TryGetValue(key, out existing))
+						return existing;
+					var loaded = Assembly.Load(bytes);
+					EmbeddedAssemblies[key] = loaded;
+					return loaded;
+				}
+			}, add, ticked);
 		}
 
 		byte[] ReadEmbeddedBytes(string resourceName)
@@ -307,9 +339,7 @@ namespace x360ce.App.Plugins
 			file.Enabled = true;
 			if (file.Embedded)
 			{
-				var bytes = ReadEmbeddedBytes(file.Source);
-				if (bytes != null)
-					Load(file, bytes, null, false, true);
+				LoadEmbeddedResource(file, false, true);
 				return;
 			}
 			if (Trust(file.Signer, OwnSigner, _allowThirdParty()) == PluginTrust.Refused)
@@ -372,9 +402,14 @@ namespace x360ce.App.Plugins
 		/// <param name="ticked">True when the person ticked the plugin just now, so it loads even when it is off by default.</param>
 		void Load(PluginFile file, byte[] bytes, byte[] symbols, bool add = true, bool ticked = false)
 		{
+			LoadAssembly(file, () => symbols == null ? Assembly.Load(bytes) : Assembly.Load(bytes, symbols), add, ticked);
+		}
+
+		void LoadAssembly(PluginFile file, Func<Assembly> loadAssembly, bool add, bool ticked)
+		{
 			try
 			{
-				file.Assembly = symbols == null ? Assembly.Load(bytes) : Assembly.Load(bytes, symbols);
+				file.Assembly = loadAssembly();
 				if (StaysOff(file, ticked))
 				{
 					file.Enabled = false;
