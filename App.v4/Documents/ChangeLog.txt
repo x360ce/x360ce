@@ -1,4 +1,4 @@
-﻿## [4.32.23.0] - 2026-11-29
+﻿## [4.32.25.0] - 2026-11-29
 
 - Fixed: The D-Pad box takes only a whole POV when an input is dropped on it.
 - Fixed: The GTA V page links Script Hook V .NET Enhanced to its GitHub releases, and Script Hook V over https.
@@ -8,7 +8,7 @@
 - Fixed: The AI assistant can choose the game in the Game list.
 - Fixed: Starting with HID Hide installed no longer stalls for three seconds.
 - Fixed: Leaving the window open or minimized uses less memory and CPU.
-- Removed: Play story mode; x360ce no longer moves the mods by itself.
+- Removed: Automatic mod parking; x360ce no longer moves game mods by itself.
 - Changed: A sharper controller picture at every display scale.
 - Changed: The Game list keeps the game you pick; the game x360ce emulates now is marked (Active).
 - Changed: The General tab’s input buttons keep their size and wrap in a wider window.
@@ -16,7 +16,9 @@
 - Changed: The GTA V page adds Download, Install and Remove buttons for Script Hook V and Script Hook V .NET.
 - Changed: Starts and closes faster with fewer waits between background tasks.
 - Changed: Mouse demo uses triangular arrows and smaller centre crosses.
+- Changed: GTA V mod status lists all installed files, including xinput1_4.dll and dinput8.dll loaders.
 - Added: Controller picture parts show a hand pointer, “Click to record” in the info bar, and a wider click area.
+- Added: Play Story Mode (no BattlEye) button beside the Game list to start PlayGTAV.exe with -nobattleye.
 
 ## [4.31.68.0] - 2026-11-27
 

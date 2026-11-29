@@ -97,7 +97,7 @@ telemetry arrives, the game's rumble plays. If it is too strong then, lower **St
 2. Under the list, open the **Wheel Telemetry Games** tab, then its **GTA V** page.
 3. Read the three warnings, in yellow above the page's steps.
 
-   ![The Wheel Telemetry Games tab's GTA V page, marked: 2, the Wheel Telemetry Games tab; 3, the three warnings. Open game folder, Download, Install, Remove and Port are at the top](.attachments/x360ce-v4-gta5-wheel-telemetry-games.png)
+   ![The Wheel Telemetry Games tab's GTA V page, marked: 2, the Wheel Telemetry Games tab; 3, the three warnings. Open game folder, Download, Install, Remove, Play Story Mode (no BattlEye) and Port are at the top](.attachments/x360ce-v4-gta5-wheel-telemetry-games.png)
 
 4. Press **Download**, at the top of the page. x360ce gets the latest Script Hook V from
    [its author's page](https://www.dev-c.com/gtav/scripthookv/) and the latest Script Hook V .NET Enhanced from
@@ -111,9 +111,9 @@ telemetry arrives, the game's rumble plays. If it is too strong then, lower **St
 7. Press **Install**. x360ce copies the mods and Script Hook V's `args.txt` into the game's folder, and the telemetry
    script and its settings into the `scripts` folder there. `args.txt` switches BattlEye off, so the game plays story
    mode only.
-8. Check that each mod's line says **Installed**.
+8. Check that each mod's line says **Installed** and lists its files (including `xinput1_4.dll` and `args.txt` for Script Hook V).
 
-   ![The GTA V page after Install, marked: 6, Port 37150; 7, Install; 8, each mod's line, which says Installed](.attachments/x360ce-v4-gta5-install.png)
+   ![The GTA V page after Install, marked: 6, Port 37150; 7, Install; 8, each mod's line showing its installed files including xinput1_4.dll](.attachments/x360ce-v4-gta5-install.png)
 
 x360ce does not include the mods: **Download** gets them from their authors. For GTA V Legacy, the page names
 Community Script Hook V .NET 3 instead, from
@@ -144,7 +144,11 @@ If the **Wheel Telemetry Games** tab is missing, open **Options**, then **Plugin
 
 1. On the **GTA V** page, check that each mod's line says **Installed**. If you pressed **Remove** since, press
    **Install** again.
-2. Start the game as usual, such as from Steam.
+2. Press **Play Story Mode (no BattlEye)** beside the **Game** list at the top of x360ce (before **Add Game...**),
+   or on the **GTA V** page. It starts `PlayGTAV.exe` in the same folder with `-nobattleye`.
+
+   ![The Game bar at the top of x360ce, marked: 2, Play Story Mode (no BattlEye) beside the Game dropdown and before Add Game...](.attachments/x360ce-v4-gta5-play-story-mode.png)
+
 3. Load story mode and drive a car.
 4. Look at **Live Telemetry** on the **Game Telemetry** page.
 

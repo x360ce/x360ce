@@ -10,6 +10,7 @@ An x360ce plugin. How plugins work, and how to write one: ../plugins.md.
 
 - Kind: game plugin (`IPluginGame`), a tab named Wheel Telemetry Games on the Games tab while a game it is for is selected.
 - Its page: WheelTelemetryGamesPage, then Help with the text below.
+- Custom launch: implements `IPluginGameLaunch`, showing a launch button beside the Game list at the top while a game that needs it is selected.
 
 Helps a game send its telemetry to x360ce's Wheel Telemetry plugin, so your wheel feels the road. Its games: GTA V (Legacy and Enhanced), Forza Horizon 6 and F1 25. Each game's own steps are on its page; these are the steps for every game.
 
@@ -26,7 +27,7 @@ Helps a game send its telemetry to x360ce's Wheel Telemetry plugin, so your whee
 9. Open the controller tab your wheel is mapped to, such as Controller 1. Its device list shows the wheel, ticked.
 10. On its Wheel tab, tick Centering spring. x360ce uses a game's telemetry only while the centering spring is on, for a wheel with force feedback.
 11. On its Game Telemetry tab, on the Telemetry page, keep Enable live game telemetry ticked and Listen port at 37150, the port the game sends to. Both are so at first.
-12. Start the game as usual and drive. A game with mods plays story mode only while they are installed.
+12. Start the game and drive. For a game that needs a custom launch (such as GTA V starting PlayGTAV.exe with -nobattleye), press Play Story Mode (no BattlEye) beside the Game list at the top of x360ce, or on the game's page. A game with mods plays story mode only while they are installed.
 13. On the Game Telemetry tab, Live Telemetry shows the format, the speed and the packets a second, such as Forza Data Out - 72 km/h (60 Hz). It says Waiting for game telemetry... until packets arrive.
 
 **When nothing arrives**

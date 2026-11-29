@@ -99,7 +99,9 @@ namespace x360ce.Plugins.Samples
 		internal Button DownloadButton;
 		internal Button InstallButton;
 		internal Button RemoveButton;
+		internal Button PlayButton;
 		internal Label WheelTelemetryNoteLabel;
+		ToolTip _toolTip;
 		readonly List<Label> _steps = new List<Label>();
 		readonly List<Label> _mods = new List<Label>();
 
@@ -168,6 +170,15 @@ namespace x360ce.Plugins.Samples
 				RemoveButton.Click += (s, e) => Change(() => GameInstaller.Remove(_data, _game, _gamePath, _store));
 				ActionsFlowLayoutPanel.Controls.Add(InstallButton);
 				ActionsFlowLayoutPanel.Controls.Add(RemoveButton);
+			}
+			if (GameLauncher.HasCustomLaunch(_game))
+			{
+				var initial = GameLauncher.GetLaunch(_game, _gamePath);
+				PlayButton = NewButton(nameof(PlayButton), () => GameLauncher.GetLaunch(_game, _gamePath).Label,
+					GameLauncher.EnglishLabel(_game), initial == null ? "" : initial.Description);
+				PlayButton.Click += (s, e) => Change(() => GameLauncher.Start(GameLauncher.GetLaunch(_game, _gamePath)));
+				ActionsFlowLayoutPanel.Controls.Add(PlayButton);
+				_toolTip = new ToolTip();
 			}
 			var portLabel = new Label { Name = "PortLabel", AutoSize = true, Anchor = AnchorStyles.Left };
 			_texts.Add(() => portLabel.Text = PluginText.T("WheelTelemetry.Games.Port", "Port"));
@@ -439,6 +450,18 @@ namespace x360ce.Plugins.Samples
 					InstallButton.Enabled = found && !_downloading && GameInstaller.Missing(_modRows, _folder, _store) == null;
 					RemoveButton.Enabled = found && !_downloading && installed + GameInstaller.ModFiles(_modRows, _folder) > 0;
 				}
+				if (PlayButton != null)
+				{
+					var launch = GameLauncher.GetLaunch(_game, _gamePath);
+					PlayButton.Enabled = launch != null && launch.Enabled && !_downloading;
+					if (launch != null)
+					{
+						SetText(PlayButton, launch.Label);
+						PlayButton.AccessibleDescription = launch.Description ?? "";
+						if (_toolTip != null && _toolTip.GetToolTip(PlayButton) != launch.Description)
+							_toolTip.SetToolTip(PlayButton, launch.Description);
+					}
+				}
 			}
 			finally
 			{
@@ -478,6 +501,10 @@ namespace x360ce.Plugins.Samples
 			catch (IOException ex)
 			{
 				_problem = string.Format(PluginText.T("WheelTelemetry.Games.CouldNotChange", "x360ce could not change the game’s folder: {0}"), ex.Message);
+			}
+			catch (System.ComponentModel.Win32Exception ex)
+			{
+				_problem = string.Format(PluginText.T("WheelTelemetry.Games.CouldNotStart", "x360ce could not start the game: {0}"), ex.Message);
 			}
 			ShowState();
 		}
@@ -540,8 +567,13 @@ namespace x360ce.Plugins.Samples
 
 		protected override void Dispose(bool disposing)
 		{
-			if (disposing && _timer != null)
-				_timer.Dispose();
+			if (disposing)
+			{
+				if (_timer != null)
+					_timer.Dispose();
+				if (_toolTip != null)
+					_toolTip.Dispose();
+			}
 			base.Dispose(disposing);
 		}
 	}

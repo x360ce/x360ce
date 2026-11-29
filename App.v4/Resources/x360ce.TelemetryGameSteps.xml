@@ -42,7 +42,7 @@
       <TelemetryGameId>0738983f-b39e-5fc6-981f-74296d85e4a5</TelemetryGameId>
       <StepOrder>3</StepOrder>
       <IsWarning>false</IsWarning>
-      <Text>Start the game as usual and play story mode. It sends its telemetry to port {Port}.</Text>
+      <Text>Press Play Story Mode (no BattlEye) beside the Game list at the top (or on this page) to start PlayGTAV.exe with -nobattleye. It sends its telemetry to port {Port}.</Text>
     </TelemetryGameStep>
     <TelemetryGameStep>
       <TelemetryGameStepId>1faa5de3-4d57-5e98-9c10-99439b9892c4</TelemetryGameStepId>
@@ -91,7 +91,7 @@
       <TelemetryGameId>6b38a8c8-6c69-5d5e-9b30-d279d87cb180</TelemetryGameId>
       <StepOrder>3</StepOrder>
       <IsWarning>false</IsWarning>
-      <Text>Start the game as usual and play story mode. It sends its telemetry to port {Port}.</Text>
+      <Text>Press Play Story Mode (no BattlEye) beside the Game list at the top (or on this page) to start PlayGTAV.exe with -nobattleye. It sends its telemetry to port {Port}.</Text>
     </TelemetryGameStep>
     <TelemetryGameStep>
       <TelemetryGameStepId>5f7e932d-ebc8-541e-9ccb-510f53cd45c2</TelemetryGameStepId>

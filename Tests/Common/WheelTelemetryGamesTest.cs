@@ -1,4 +1,4 @@
-// @under-test: Plugins/WheelTelemetry.Games/WheelTelemetry.Games.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Data.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Page.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Help.cs, Plugins/WheelTelemetry.Games/Resources/x360ce.Telemetry.3.cs, PluginApi/IPluginGame.cs, PluginApi/IPluginGameStart.cs, PluginApi/IPluginTelemetryData.cs, App.v4/Plugins/PluginManager.cs, App.v4/Plugins/PluginTelemetryData.cs, App.v4/Common/SettingsManager.cs, App.v4/Controls/PadTabPages/GamesControl.cs, App.v4/Resources/x360ce.Telemetry*.xml, Data/Change Scripts/20261122-01-Telemetry.sql, Data/Change Scripts/20261127-01-TelemetryGameLaunchArguments.sql, Data/Change Scripts/20261128-01-TelemetryGameModDownload.sql, App.v4/MainForm.cs, docs/Help.Plugins.md
+// @under-test: Plugins/WheelTelemetry.Games/WheelTelemetry.Games.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Data.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Page.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Help.cs, Plugins/WheelTelemetry.Games/Resources/x360ce.Telemetry.3.cs, PluginApi/IPluginGame.cs, PluginApi/IPluginGameStart.cs, PluginApi/IPluginGameLaunch.cs, PluginApi/IPluginTelemetryData.cs, App.v4/Plugins/PluginManager.cs, App.v4/Plugins/PluginTelemetryData.cs, App.v4/Common/SettingsManager.cs, App.v4/Controls/PadTabPages/GamesControl.cs, App.v4/MainControl.cs, App.v4/Resources/x360ce.Telemetry*.xml, Data/Change Scripts/20261122-01-Telemetry.sql, Data/Change Scripts/20261127-01-TelemetryGameLaunchArguments.sql, Data/Change Scripts/20261128-01-TelemetryGameModDownload.sql, Data/Change Scripts/20261129-01-TelemetryGameCustomLaunch.sql, App.v4/MainForm.cs, docs/Help.Plugins.md
 // @area: plugins   @layer: unit
 using JocysCom.ClassLibrary.ComponentModel;
 using JocysCom.ClassLibrary.Runtime;
@@ -106,7 +106,7 @@ namespace x360ce.Tests
 		{
 			RoundTrip(SettingsManager.TelemetryFormats, "TelemetryFormats.xml", x => x.TelemetryFormatId + "|" + x.Name + "|" + x.MapName + "|" + x.DefaultPort);
 			RoundTrip(SettingsManager.TelemetryFormatSpecs, "TelemetryFormatSpecs.xml", x => x.TelemetryFormatSpecId + "|" + x.Url + "|" + x.SpecDate);
-			RoundTrip(SettingsManager.TelemetryGames, "TelemetryGames.xml", x => x.TelemetryGameId + "|" + x.FileName + "|" + x.FileProductName + "|" + x.TelemetryFormatId);
+			RoundTrip(SettingsManager.TelemetryGames, "TelemetryGames.xml", x => x.TelemetryGameId + "|" + x.FileName + "|" + x.FileProductName + "|" + x.TelemetryFormatId + "|" + x.LaunchFileName + "|" + x.LaunchArguments + "|" + x.LaunchLabel);
 			RoundTrip(SettingsManager.TelemetryGameSteps, "TelemetryGameSteps.xml", x => x.TelemetryGameStepId + "|" + x.TelemetryGameId + "|" + x.IsWarning + "|" + x.StepOrder + "|" + x.Text);
 			RoundTrip(SettingsManager.TelemetryGameMods, "TelemetryGameMods.xml", x => x.TelemetryGameModId + "|" + x.DetectFile + "|" + x.DetectProduct + "|" + x.Url + "|" + x.DownloadFile + "|" + x.InstallFiles);
 			RoundTrip(SettingsManager.TelemetryGameFiles, "TelemetryGameFiles.xml", x => x.TelemetryGameFileId + "|" + x.ResourceName + "|" + x.TargetPath);
@@ -154,6 +154,11 @@ namespace x360ce.Tests
 			{
 				StringAssert.EndsWith(game.FileName.ToLowerInvariant(), ".exe", game.FileName);
 				Assert.IsTrue(game.GameName.Length > 0, game.FileName + " has no name.");
+				if (!string.IsNullOrEmpty(game.LaunchFileName))
+				{
+					Assert.IsFalse(Path.IsPathRooted(game.LaunchFileName) || game.LaunchFileName.Contains(".."), game.LaunchFileName + " leaves the game's folder.");
+					StringAssert.EndsWith(game.LaunchFileName.ToLowerInvariant(), ".exe", game.LaunchFileName);
+				}
 			}
 			var steps = Defaults(SettingsManager.TelemetryGameSteps, "TelemetryGameSteps.xml");
 			foreach (var step in steps)
@@ -188,7 +193,7 @@ namespace x360ce.Tests
 		[Description("The change scripts that make the [x360ce] tables and add their columns run twice, in order, against the local x360ce database without an error")]
 		public void The_change_script_runs_twice()
 		{
-			var scripts = new[] { "20261122-01-Telemetry.sql", "20261127-01-TelemetryGameLaunchArguments.sql", "20261128-01-TelemetryGameModDownload.sql" }
+			var scripts = new[] { "20261122-01-Telemetry.sql", "20261127-01-TelemetryGameLaunchArguments.sql", "20261128-01-TelemetryGameModDownload.sql", "20261129-01-TelemetryGameCustomLaunch.sql" }
 				.Select(x => Path.Combine(Ui.RepoRoot.FullName, "Data", "Change Scripts", x)).ToArray();
 			foreach (var script in scripts)
 				Assert.IsTrue(File.Exists(script), script);
@@ -839,6 +844,13 @@ namespace x360ce.Tests
 				CollectionAssert.AreEquivalent(installed, Files(game), "Install copies Script Hook V's files, args.txt included, and the script: no trainer, no other edition's loader.");
 				Assert.AreEqual("zip bin/args.txt", File.ReadAllText(Path.Combine(game, "args.txt")), "args.txt, which switches BattlEye off, is Script Hook V's.");
 				StringAssert.StartsWith(ModState(hook, game, store), "Installed: ScriptHookV.dll");
+				StringAssert.Contains(ModState(hook, game, store), "xinput1_4.dll", "ModState must show the xinput1_4.dll loader.");
+				// Deleting the loader while ScriptHookV.dll stays must show it as missing, not fully installed.
+				var loaderPath = Path.Combine(game, "xinput1_4.dll");
+				var loaderContent = File.ReadAllText(loaderPath);
+				File.Delete(loaderPath);
+				StringAssert.Contains(ModState(hook, game, store), "Missing: xinput1_4.dll", "Missing xinput1_4.dll loader must be reported.");
+				File.WriteAllText(loaderPath, loaderContent);
 
 				// Nothing moves by itself: x360ce's start leaves the game's folder as Install left it.
 				var plugin = Type().NewInstance();
@@ -1030,7 +1042,10 @@ namespace x360ce.Tests
 		public void The_page_is_made_from_the_games_rows()
 		{
 			Type();
-			var folder = NewGameFolder("GTA5.exe", "GTA5_Enhanced.exe", "ForzaHorizon6.exe", "ScriptHookV.dll", "ScriptHookVDotNet.asi", "ScriptHookVDotNet3.dll");
+			var folder = NewGameFolder(
+				"GTA5.exe", "GTA5_Enhanced.exe", "PlayGTAV.exe", "ForzaHorizon6.exe",
+				"ScriptHookV.dll", "dinput8.dll", "xinput1_4.dll", "args.txt",
+				"ScriptHookVDotNet.asi", "ScriptHookVDotNet.ini", "ScriptHookVDotNet2.dll", "ScriptHookVDotNet3.dll", "MinHook.x64.dll");
 			var empty = NewGameFolder("GTA5_Enhanced.exe");
 			var data = NewTempFolderPath("WheelTelemetryData");
 			try
@@ -1075,6 +1090,7 @@ namespace x360ce.Tests
 								Assert.IsNull(named("InstallButton"), "Install shows only for a game whose rows name files.");
 								Assert.IsNull(named("Mod1ValueLabel"), "Forza Horizon 6 needs no mods.");
 								Assert.IsNull(named("DownloadButton"), "Download shows only for a game with mods.");
+								Assert.IsNull(named("PlayButton"), "Play shows only for a game with custom launch.");
 								Assert.AreEqual("Set Data Out IP Port to 37150.", named("Step4Label").Text, "A step shows the port on the page.");
 								portBox.Value = 5301;
 								Application.DoEvents();
@@ -1094,6 +1110,10 @@ namespace x360ce.Tests
 							var download = named("DownloadButton");
 							Assert.AreSame(actions, download.Parent, exe + ": Download is with the actions.");
 							Assert.IsTrue(download.Enabled, exe + ": Download greyed.");
+							var play = named("PlayButton");
+							Assert.IsNotNull(play, exe + ": custom launch button missing on page.");
+							Assert.AreSame(actions, play.Parent, exe + ": PlayButton is with the actions.");
+							Assert.AreEqual("Play Story Mode (no BattlEye)", play.Text, exe + ": PlayButton text.");
 							Assert.AreEqual(exe == "GTA5.exe"
 								? "https://github.com/scripthookvdotnet/scripthookvdotnet/releases"
 								: "https://github.com/Chiheb-Bacha/ScriptHookVDotNetEnhanced/releases", link("Mod2LinkLabel"));
@@ -1103,11 +1123,15 @@ namespace x360ce.Tests
 								Assert.AreEqual("Not downloaded.", named("Mod2ValueLabel").Text);
 								Assert.IsFalse(named("InstallButton").Enabled, "Install before the mods are downloaded.");
 								Assert.IsFalse(named("RemoveButton").Enabled, "Remove with nothing in the game's folder.");
+								Assert.IsFalse(play.Enabled, "PlayButton must be disabled when PlayGTAV.exe is missing.");
 								continue;
 							}
+							Assert.IsTrue(play.Enabled, exe + ": PlayButton greyed, even though PlayGTAV.exe is in the folder.");
 							Assert.IsTrue(named("InstallButton").Enabled, exe + ": Install greyed, with every mod in the game's folder.");
 							Assert.IsTrue(named("RemoveButton").Enabled, exe + ": Remove greyed, with the mods' files in the game's folder.");
 							StringAssert.StartsWith(named("Mod1ValueLabel").Text, "Installed: ScriptHookV.dll");
+							StringAssert.Contains(named("Mod1ValueLabel").Text, exe == "GTA5.exe" ? "dinput8.dll" : "xinput1_4.dll",
+								exe + ": Script Hook V status must show the loader DLL.");
 							if (exe == "GTA5.exe")
 								StringAssert.StartsWith(named("Mod2ValueLabel").Text, "Installed: ScriptHookVDotNet3.dll");
 							else
@@ -1123,6 +1147,136 @@ namespace x360ce.Tests
 				Directory.Delete(empty, true);
 				if (Directory.Exists(data))
 					Directory.Delete(data, true);
+			}
+		}
+
+		[TestMethod, TestCategory("plugins"), TestCategory("ui"), TestCategory("languages")]
+		[Description("GTA V custom launch targets PlayGTAV.exe in the same folder with -nobattleye, and MainControl shows the launch button right after the Game dropdown and before Add Game... cleanly in every language")]
+		public void Custom_launch_targets_PlayGTAV_and_shows_on_game_bar_before_Add_Game()
+		{
+			var type = Type();
+			var manager = TestControllerDevice.Manager;
+			var withLauncher = NewGameFolder("GTA5_Enhanced.exe", "GTA5.exe", "PlayGTAV.exe", "ForzaHorizon6.exe", "F1_25.exe");
+			var withoutLauncher = NewGameFolder("GTA5_Enhanced.exe");
+			var oldManager = PluginManager.Current;
+			var oldCloud = Global.CloudClient;
+			var oldTheme = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Theme;
+			var oldLook = JocysCom.ClassLibrary.Controls.ControlsHelper.LookFromTheme;
+			try
+			{
+				// 1. Contract & target resolution: PlayGTAV.exe in the same folder, NOT GTA5_Enhanced.exe.
+				foreach (var exeName in new[] { "GTA5_Enhanced.exe", "GTA5.exe" })
+				{
+					var exePath = Path.Combine(withLauncher, exeName);
+					var launch = manager.GetGameLaunch(exePath);
+					Assert.IsNotNull(launch, exeName + " should offer custom launch.");
+					Assert.AreEqual(Path.Combine(withLauncher, "PlayGTAV.exe"), launch.FilePath, exeName + " must launch PlayGTAV.exe in the same folder.");
+					Assert.AreEqual("-nobattleye", launch.Arguments, exeName + " must pass -nobattleye.");
+					Assert.AreEqual(withLauncher, launch.WorkingDirectory, exeName + " working directory must be the game folder.");
+					Assert.AreEqual("Play Story Mode (no BattlEye)", launch.Label);
+					Assert.IsTrue(launch.Enabled, exeName + " launch should be enabled when PlayGTAV.exe exists.");
+				}
+				var missingLaunch = manager.GetGameLaunch(Path.Combine(withoutLauncher, "GTA5_Enhanced.exe"));
+				Assert.IsNotNull(missingLaunch, "Missing PlayGTAV.exe still declares the launch button.");
+				Assert.IsFalse(missingLaunch.Enabled, "Missing PlayGTAV.exe must disable the button.");
+				StringAssert.Contains(missingLaunch.Description, "PlayGTAV.exe");
+
+				Assert.IsNull(manager.GetGameLaunch(Path.Combine(withLauncher, "ForzaHorizon6.exe")), "Forza Horizon 6 needs no custom launch.");
+				Assert.IsNull(manager.GetGameLaunch(Path.Combine(withLauncher, "F1_25.exe")), "F1 25 needs no custom launch.");
+
+				// 2. Host Game bar placement, visibility, and layout across all 11 languages.
+				Ui.OnUiThread(() =>
+				{
+					if (Global.CloudClient == null)
+						Global.CloudClient = new CloudClient();
+					PluginManager.Current = manager;
+					JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light);
+					var problems = new List<string>();
+					using (var form = new BaseFormWithHeader())
+					using (var main = new MainControl { Dock = DockStyle.Fill })
+					{
+						form.Size = PadPageShortWindowTest.MinimumWindowSize();
+						form.Controls.Add(main);
+						form.Controls.SetChildIndex(main, 0);
+						var x360ceGame = new UserGame { FileName = "x360ce.exe", FileProductName = "X360CE", FullPath = Path.Combine(withLauncher, "x360ce.exe") };
+						var gtaGame = new UserGame { FileName = "GTA5_Enhanced.exe", FileProductName = "Grand Theft Auto V Enhanced", FullPath = Path.Combine(withLauncher, "GTA5_Enhanced.exe") };
+						var forzaGame = new UserGame { FileName = "ForzaHorizon6.exe", FileProductName = "Forza Horizon 6", FullPath = Path.Combine(withLauncher, "ForzaHorizon6.exe") };
+						main.GameToCustomizeComboBox.ComboBox.DisplayMember = nameof(UserGame.DisplayName);
+						main.GameToCustomizeComboBox.Items.Add(x360ceGame);
+						main.GameToCustomizeComboBox.Items.Add(gtaGame);
+						main.GameToCustomizeComboBox.Items.Add(forzaGame);
+						JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Apply(form);
+						JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.Register(main);
+						form.Show();
+						Application.DoEvents();
+
+						main.UpdateGameLaunchButton(x360ceGame);
+						Assert.IsFalse(main.LaunchGameButton.Visible, "x360ce.exe must not show LaunchGameButton.");
+
+						main.UpdateGameLaunchButton(forzaGame);
+						Assert.IsFalse(main.LaunchGameButton.Visible, "ForzaHorizon6.exe must not show LaunchGameButton.");
+
+						main.GameToCustomizeComboBox.SelectedItem = gtaGame;
+						main.UpdateGameLaunchButton(gtaGame);
+						Application.DoEvents();
+						Assert.IsTrue(main.LaunchGameButton.Visible, "GTA5_Enhanced.exe must show LaunchGameButton.");
+						Assert.IsTrue(main.LaunchGameButton.Enabled, "GTA5_Enhanced.exe LaunchGameButton must be enabled when PlayGTAV.exe exists.");
+						Assert.AreEqual("Play Story Mode (no BattlEye)", main.LaunchGameButton.Text);
+						Assert.IsTrue(main.LaunchGameButton.Bounds.Left >= main.GameToCustomizeComboBox.Bounds.Right,
+							"LaunchGameButton must sit to the right of GameToCustomizeComboBox.");
+						Assert.IsTrue(main.LaunchGameButton.Bounds.Right <= main.AddGameButton.Bounds.Left,
+							"LaunchGameButton must sit before AddGameButton.");
+
+						var bar = main.GamesToolStrip;
+						foreach (var language in AppLanguages.All)
+						{
+							AppLanguages.Use(language);
+							Application.DoEvents();
+							var visible = bar.Items.Cast<ToolStripItem>().Where(x => x.Available).ToList();
+							ToolStripItem prev = null;
+							foreach (var item in visible)
+							{
+								if (item.Placement != ToolStripItemPlacement.Main)
+									problems.Add(language.Culture + ": " + item.Name + " pushed off bar");
+								else if (item.Bounds.Width <= 0 || item.Bounds.Right > bar.ClientSize.Width + 1)
+									problems.Add(language.Culture + ": " + item.Name + " outside bar " + item.Bounds + " vs " + bar.ClientSize);
+								if (item != main.GameToCustomizeComboBox)
+								{
+									var preferred = item.GetPreferredSize(System.Drawing.Size.Empty).Width;
+									if (item.Bounds.Width < preferred - 1)
+										problems.Add(language.Culture + ": " + item.Name + " clipped (" + item.Bounds.Width + " < " + preferred + ")");
+								}
+								if (prev != null && item.Bounds.Left < prev.Bounds.Right)
+									problems.Add(language.Culture + ": " + item.Name + " overlaps " + prev.Name);
+								prev = item;
+							}
+							if (main.GameToCustomizeComboBox.Bounds.Width < 100)
+								problems.Add(language.Culture + ": GameToCustomizeComboBox too narrow (" + main.GameToCustomizeComboBox.Bounds.Width + "px)");
+						}
+						AppLanguages.Use(AppLanguages.All[0]);
+
+						// Disabling the plugin hides the launch button immediately.
+						manager.SetEnabled(PluginName, false);
+						Application.DoEvents();
+						Assert.IsFalse(main.LaunchGameButton.Visible, "Disabling the plugin must hide LaunchGameButton.");
+						manager.SetEnabled(PluginName, true);
+						Application.DoEvents();
+						Assert.IsTrue(main.LaunchGameButton.Visible, "Re-enabling the plugin must restore LaunchGameButton.");
+					}
+					Assert.AreEqual(0, problems.Count, string.Join(Environment.NewLine, problems));
+				});
+			}
+			finally
+			{
+				AppLanguages.Use(AppLanguages.All[0]);
+				if (!manager.GameTypes.Any(x => x.File.Name == PluginName))
+					manager.SetEnabled(PluginName, true);
+				PluginManager.Current = oldManager;
+				JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(oldTheme);
+				JocysCom.ClassLibrary.Controls.ControlsHelper.LookFromTheme = oldLook;
+				Global.CloudClient = oldCloud;
+				Directory.Delete(withLauncher, true);
+				Directory.Delete(withoutLauncher, true);
 			}
 		}
 

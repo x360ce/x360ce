@@ -120,6 +120,20 @@ namespace x360ce.App.Plugins
 				type.Start(paths);
 		}
 
+		/// <summary>The custom launch button offered by the first loaded game plugin for this game, or null when none offers one.</summary>
+		public PluginGameLaunch GetGameLaunch(string gamePath)
+		{
+			if (string.IsNullOrEmpty(gamePath))
+				return null;
+			foreach (var type in _gameTypes)
+			{
+				var launch = type.GetLaunch(gamePath);
+				if (launch != null)
+					return launch;
+			}
+			return null;
+		}
+
 		/// <summary>The kind of device with this product GUID, or null when no loaded plugin adds it.</summary>
 		public PluginDeviceType FindDeviceType(Guid productGuid)
 		{
@@ -834,6 +848,36 @@ namespace x360ce.App.Plugins
 			if (start != null && manager != null && !string.IsNullOrEmpty(manager.Folder))
 				start.DataFolder = Path.Combine(Path.GetDirectoryName(manager.Folder.TrimEnd('\\')), PluginManager.DataFolderName, File.Name);
 			return game;
+		}
+
+		/// <summary>The custom launch button this plugin offers for the game at <paramref name="gamePath"/>, or null when it offers none.</summary>
+		/// <remarks>An exception switches the plugin off until x360ce starts again, as one from any other member does.</remarks>
+		public PluginGameLaunch GetLaunch(string gamePath)
+		{
+			if (Faulted || !typeof(IPluginGameLaunch).IsAssignableFrom(Type) || string.IsNullOrEmpty(gamePath))
+				return null;
+			if (!IsFor(Path.GetFileName(gamePath)))
+				return null;
+			try
+			{
+				var game = NewInstance();
+				try
+				{
+					game.GamePath = gamePath;
+					return ((IPluginGameLaunch)game).GetLaunch();
+				}
+				finally
+				{
+					var disposable = game as IDisposable;
+					if (disposable != null)
+						disposable.Dispose();
+				}
+			}
+			catch (Exception ex)
+			{
+				Fault(ex);
+				return null;
+			}
 		}
 
 		/// <summary>Lets the plugin put each game it is for right as x360ce starts, when it implements <see cref="IPluginGameStart"/>.</summary>

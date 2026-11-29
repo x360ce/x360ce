@@ -1787,6 +1787,7 @@ namespace x360ce.App
 				Main.GameToCustomizeComboBox.ComboBox.SelectedItem = game;
 				Main.GameToCustomizeComboBox.SelectedIndexChanged += Main.GameToCustomizeComboBox_SelectedIndexChanged;
 			}
+			Main.UpdateGameLaunchButton(game);
 		}
 
 		/// <summary>Another game is emulated: the Game list says which.</summary>

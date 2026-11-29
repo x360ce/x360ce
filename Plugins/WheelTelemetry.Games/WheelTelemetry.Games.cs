@@ -18,7 +18,7 @@ namespace x360ce.Plugins.Samples
 	/// nothing moves until the person presses a button.
 	/// </remarks>
 	[Description(WheelTelemetryGamesHelp.Text)]
-	public class WheelTelemetryGames : IPluginGame, IPluginGameStart
+	public class WheelTelemetryGames : IPluginGame, IPluginGameStart, IPluginGameLaunch
 	{
 		public string Name { get { return "Wheel Telemetry Games"; } }
 
@@ -38,6 +38,12 @@ namespace x360ce.Plugins.Samples
 		/// <summary>Does nothing: the game's files move only when the person presses Download, Install or Remove on its page.</summary>
 		public void Start()
 		{
+		}
+
+		/// <summary>The custom launch button for the game at <see cref="GamePath"/>, or null when the game needs no custom launch.</summary>
+		public PluginGameLaunch GetLaunch()
+		{
+			return GameLauncher.GetLaunch(TelemetryData, GamePath);
 		}
 	}
 }

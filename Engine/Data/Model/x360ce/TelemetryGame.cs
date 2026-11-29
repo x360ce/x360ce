@@ -74,6 +74,36 @@ namespace x360ce.Engine.Data
 		}
 		private string _Edition;
 
+		/// <summary>Launch File Name</summary>
+		[Required(AllowEmptyStrings = true)]
+		[DataMember]
+		[StringLength(128)]
+		public string LaunchFileName {
+			get => _LaunchFileName;
+			set => SetProperty(ref _LaunchFileName, value);
+		}
+		private string _LaunchFileName;
+
+		/// <summary>Launch Arguments</summary>
+		[Required(AllowEmptyStrings = true)]
+		[DataMember]
+		[StringLength(256)]
+		public string LaunchArguments {
+			get => _LaunchArguments;
+			set => SetProperty(ref _LaunchArguments, value);
+		}
+		private string _LaunchArguments;
+
+		/// <summary>Launch Label</summary>
+		[Required(AllowEmptyStrings = true)]
+		[DataMember]
+		[StringLength(128)]
+		public string LaunchLabel {
+			get => _LaunchLabel;
+			set => SetProperty(ref _LaunchLabel, value);
+		}
+		private string _LaunchLabel;
+
 		/// <summary>Comment</summary>
 		[Required(AllowEmptyStrings = true)]
 		[DataMember]

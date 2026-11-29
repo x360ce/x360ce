@@ -63,6 +63,12 @@ namespace x360ce.Plugins
 		string TelemetryFormatId { get; }
 		/// <summary>The edition this program file is, such as Legacy, or empty.</summary>
 		string Edition { get; }
+		/// <summary>The program file in the game's folder started for custom launch, such as PlayGTAV.exe, or empty.</summary>
+		string LaunchFileName { get; }
+		/// <summary>The command-line arguments passed for custom launch, such as -nobattleye, or empty.</summary>
+		string LaunchArguments { get; }
+		/// <summary>The custom launch button's label, such as Play Story Mode (no BattlEye), or empty.</summary>
+		string LaunchLabel { get; }
 		string Comment { get; }
 		bool IsEnabled { get; }
 	}

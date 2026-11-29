@@ -57,7 +57,7 @@ Helps a game send its telemetry to x360ce's Wheel Telemetry plugin, so your whee
 9. Open the controller tab your wheel is mapped to, such as Controller 1. Its device list shows the wheel, ticked.
 10. On its Wheel tab, tick Centering spring. x360ce uses a game's telemetry only while the centering spring is on, for a wheel with force feedback.
 11. On its Game Telemetry tab, on the Telemetry page, keep Enable live game telemetry ticked and Listen port at 37150, the port the game sends to. Both are so at first.
-12. Start the game as usual and drive. A game with mods plays story mode only while they are installed.
+12. Start the game and drive. For a game that needs a custom launch (such as GTA V starting PlayGTAV.exe with -nobattleye), press Play Story Mode (no BattlEye) beside the Game list at the top of x360ce, or on the game's page. A game with mods plays story mode only while they are installed.
 13. On the Game Telemetry tab, Live Telemetry shows the format, the speed and the packets a second, such as Forza Data Out - 72 km/h (60 Hz). It says Waiting for game telemetry... until packets arrive.
 
 **When nothing arrives**
@@ -226,6 +226,7 @@ A plugin can add a tab for a game to the **Games** tab instead of a device: a pu
 | `string GamePath` | Set by x360ce before it makes the page: the selected game's file. |
 | `string DataFolder` | Optional, from `IPluginGameStart`: set on every instance, the plugin's own folder in x360ce's settings folder, `PluginData\{plugin}`. The plugin makes it when it first writes there. |
 | `void Start()` | Optional, from `IPluginGameStart`: called once as x360ce starts, for each game on the **Games** tab the plugin is for, with `GamePath` set and before any page is made. It must return at once. |
+| `PluginGameLaunch GetLaunch()` | Optional, from `IPluginGameLaunch`: returns a custom launch button (`Label`, `FilePath`, `Arguments`, `WorkingDirectory`, `Description`, `Enabled`) shown beside the **Game** list at the top of x360ce, before **Add Game...**, while a game that needs it is selected. |
 
 The tab holds the page, named by its `Text`, then **Help**, the class's `[Description]`. Another game selected, the
 plugin unticked or x360ce closing disposes both. The tab is as tall as x360ce's own page of the game: make a longer page

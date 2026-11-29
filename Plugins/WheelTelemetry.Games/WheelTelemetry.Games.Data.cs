@@ -81,21 +81,32 @@ namespace x360ce.Plugins.Samples
 		}
 
 		/// <summary>
-		/// Whether a mod is in the game's folder, with its version, or there but not the one this game needs; else whether
-		/// x360ce's copy holds it, with the release downloaded; else not downloaded.
+		/// Whether a mod's files are in the game's folder (showing every file such as ScriptHookV.dll, xinput1_4.dll and
+		/// args.txt, or any missing file), or there but not the one this game needs; else whether x360ce's copy holds it,
+		/// with the release downloaded; else not downloaded.
 		/// </summary>
 		/// <param name="store">x360ce's copy of the game's mods, see <see cref="ModStore.Folder"/>; null when x360ce gave the plugin no folder.</param>
 		public static string ModState(ITelemetryGameMod mod, string folder, string store)
 		{
-			var path = Path.Combine(folder, mod.DetectFile);
-			if (File.Exists(path))
+			var detectPath = Path.Combine(folder, mod.DetectFile);
+			if (File.Exists(detectPath))
 			{
-				var product = (FileVersionInfo.GetVersionInfo(path).ProductName ?? "").Trim();
+				var product = (FileVersionInfo.GetVersionInfo(detectPath).ProductName ?? "").Trim();
 				if (!string.IsNullOrEmpty(mod.DetectProduct) && product.IndexOf(mod.DetectProduct, StringComparison.OrdinalIgnoreCase) < 0)
 					return product.Length == 0
 						? string.Format(PluginText.T("WheelTelemetry.Games.ModWrongFile", "Installed: {0}, which is not {1}. This game needs {1}."), mod.DetectFile, mod.Name)
 						: string.Format(PluginText.T("WheelTelemetry.Games.ModWrongProduct", "Installed: {0} of {1}, which is not {2}. This game needs {2}."), mod.DetectFile, product, mod.Name);
-				return string.Format(PluginText.T("WheelTelemetry.Games.ModInstalled", "Installed: {0}."), FileAndVersion(path, mod.DetectFile));
+			}
+			var expected = ExpectedModFiles(mod);
+			var present = expected.Where(x => File.Exists(Path.Combine(folder, x))).ToArray();
+			if (present.Length > 0)
+			{
+				var missing = expected.Where(x => !File.Exists(Path.Combine(folder, x))).ToArray();
+				var shown = string.Join(", ", present.Select(x =>
+					Is(x, mod.DetectFile) ? FileAndVersion(Path.Combine(folder, x), x) : x));
+				if (missing.Length == 0)
+					return string.Format(PluginText.T("WheelTelemetry.Games.ModInstalled", "Installed: {0}."), shown);
+				return string.Format(PluginText.T("WheelTelemetry.Games.ModPartlyInstalled", "Partly installed: {0}. Missing: {1}."), shown, string.Join(", ", missing));
 			}
 			if (ModStore.Has(store, mod))
 			{
@@ -104,6 +115,19 @@ namespace x360ce.Plugins.Samples
 				return string.Format(PluginText.T("WheelTelemetry.Games.ModDownloaded", "Downloaded {0}. Press Install."), release);
 			}
 			return PluginText.T("WheelTelemetry.Games.ModNotDownloaded", "Not downloaded.");
+		}
+
+		/// <summary>The files a mod puts in the game's folder, with DetectFile first so its version leads the line.</summary>
+		public static string[] ExpectedModFiles(ITelemetryGameMod mod)
+		{
+			var files = ModStore.Files(mod);
+			if (files.Length == 0)
+				return string.IsNullOrEmpty(mod.DetectFile) ? new string[0] : new[] { mod.DetectFile };
+			if (string.IsNullOrEmpty(mod.DetectFile))
+				return files;
+			return new[] { mod.DetectFile }
+				.Concat(files.Where(x => !Is(x, mod.DetectFile)))
+				.ToArray();
 		}
 
 		/// <summary>A file's name and, when it has one, its version, such as ScriptHookV.dll 1.0.3889.0.</summary>
@@ -196,11 +220,13 @@ namespace x360ce.Plugins.Samples
 			return string.IsNullOrEmpty(store) ? null : Path.Combine(store, Path.GetFileName(name));
 		}
 
-		/// <summary>True when the store holds the mod: the file that shows it is there, as in the game's folder.</summary>
+		/// <summary>True when the store holds every file of the mod.</summary>
 		public static bool Has(string store, ITelemetryGameMod mod)
 		{
-			var path = StoredPath(store, mod.DetectFile);
-			return path != null && File.Exists(path);
+			if (string.IsNullOrEmpty(store))
+				return false;
+			var files = GameData.ExpectedModFiles(mod);
+			return files.Length > 0 && files.All(x => File.Exists(StoredPath(store, x)));
 		}
 
 		/// <summary>The release downloaded into the store, such as v1.1.0.6; null when no download recorded one.</summary>
@@ -663,6 +689,112 @@ namespace x360ce.Plugins.Samples
 				}
 			}
 			return GameData.DefaultPort;
+		}
+	}
+
+	/// <summary>
+	/// Builds and runs a game's custom launch button from its catalogue row, such as starting PlayGTAV.exe with -nobattleye
+	/// from the same folder as GTA5_Enhanced.exe or GTA5.exe.
+	/// </summary>
+	internal static class GameLauncher
+	{
+		/// <summary>The built-in English label for GTA V's BattlEye-free story-mode launch, matched so x360ce translates it.</summary>
+		public const string StoryModeLabel = "Play Story Mode (no BattlEye)";
+
+		/// <summary>True when the game's catalogue row declares a custom launch file or launch arguments.</summary>
+		public static bool HasCustomLaunch(ITelemetryGame game)
+		{
+			return game != null
+				&& (!string.IsNullOrWhiteSpace(game.LaunchFileName) || !string.IsNullOrWhiteSpace(game.LaunchArguments));
+		}
+
+		/// <summary>The English button name for accessibility and screen readers.</summary>
+		public static string EnglishLabel(ITelemetryGame game)
+		{
+			var raw = (game == null ? "" : (game.LaunchLabel ?? "")).Trim();
+			if (raw.Length > 0)
+				return raw;
+			var args = (game == null ? "" : (game.LaunchArguments ?? "")).Trim();
+			return args.Length > 0 ? "Play (" + args + ")" : "Play";
+		}
+
+		/// <summary>The custom launch button for the game at <paramref name="gamePath"/>, or null when the game needs none.</summary>
+		public static PluginGameLaunch GetLaunch(IPluginTelemetryData data, string gamePath)
+		{
+			return GetLaunch(GameData.Find(data, gamePath), gamePath);
+		}
+
+		/// <summary>The custom launch button for <paramref name="game"/> at <paramref name="gamePath"/>, or null when it needs none.</summary>
+		public static PluginGameLaunch GetLaunch(ITelemetryGame game, string gamePath)
+		{
+			if (!HasCustomLaunch(game))
+				return null;
+			var folder = string.IsNullOrEmpty(gamePath) ? "" : (Path.GetDirectoryName(gamePath) ?? "");
+			var targetName = string.IsNullOrWhiteSpace(game.LaunchFileName)
+				? Path.GetFileName(gamePath ?? "")
+				: Path.GetFileName(game.LaunchFileName.Trim());
+			var targetPath = string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(targetName)
+				? ""
+				: Path.Combine(folder, targetName);
+			var args = (game.LaunchArguments ?? "").Trim();
+			var label = Label(game, args);
+			var accessibleName = EnglishLabel(game);
+			var exists = !string.IsNullOrEmpty(targetPath) && File.Exists(targetPath);
+			string description;
+			if (!exists)
+			{
+				description = string.IsNullOrEmpty(folder)
+					? string.Format(PluginText.T("WheelTelemetry.Games.LaunchFolderMissing", "Set the game’s path first to start {0}."), targetName)
+					: string.Format(PluginText.T("WheelTelemetry.Games.LaunchFileMissing", "{0} was not found in {1}."), targetName, folder);
+			}
+			else if (args.Length > 0)
+			{
+				description = string.Format(PluginText.T("WheelTelemetry.Games.LaunchWithArgs", "Starts {0} with {1} in the game’s folder."), targetName, args);
+			}
+			else
+			{
+				description = string.Format(PluginText.T("WheelTelemetry.Games.LaunchFile", "Starts {0} in the game’s folder."), targetName);
+			}
+			return new PluginGameLaunch
+			{
+				Label = label,
+				AccessibleName = accessibleName,
+				Description = description,
+				FilePath = targetPath,
+				Arguments = args,
+				WorkingDirectory = folder,
+				Enabled = exists,
+			};
+		}
+
+		/// <summary>Starts the program described by <paramref name="launch"/>; returns null on success or why it could not start.</summary>
+		public static string Start(PluginGameLaunch launch)
+		{
+			if (launch == null || string.IsNullOrEmpty(launch.FilePath) || !File.Exists(launch.FilePath))
+				return launch == null
+					? PluginText.T("WheelTelemetry.Games.LaunchUnavailable", "Custom launch is not available for this game.")
+					: launch.Description;
+			var info = new ProcessStartInfo(launch.FilePath, launch.Arguments ?? "")
+			{
+				WorkingDirectory = string.IsNullOrEmpty(launch.WorkingDirectory)
+					? Path.GetDirectoryName(launch.FilePath)
+					: launch.WorkingDirectory,
+				UseShellExecute = true,
+			};
+			Process.Start(info);
+			return null;
+		}
+
+		static string Label(ITelemetryGame game, string args)
+		{
+			var raw = (game.LaunchLabel ?? "").Trim();
+			if (string.Equals(raw, StoryModeLabel, StringComparison.OrdinalIgnoreCase))
+				return PluginText.T("WheelTelemetry.Games.PlayStoryMode", StoryModeLabel);
+			if (raw.Length > 0)
+				return raw;
+			return args.Length > 0
+				? string.Format(PluginText.T("WheelTelemetry.Games.PlayWithArgs", "Play ({0})"), args)
+				: PluginText.T("WheelTelemetry.Games.Play", "Play");
 		}
 	}
 }

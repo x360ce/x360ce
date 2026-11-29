@@ -117,6 +117,8 @@ namespace x360ce.App.Plugins
 					.Append(fileNames.Length == 0 ? "" : ": " + string.Join(", ", fileNames)).Append(".\n");
 				if (type.ControlType != null)
 					sb.Append("- Its page: ").Append(type.ControlType.Name).Append(", then Help with the text below.\n");
+				if (typeof(x360ce.Plugins.IPluginGameLaunch).IsAssignableFrom(type.Type))
+					sb.Append("- Custom launch: implements `IPluginGameLaunch`, showing a launch button beside the Game list at the top while a game that needs it is selected.\n");
 				if (type.Faulted)
 					sb.Append("- Switched off after it failed, until x360ce starts again: ").Append(type.FaultReason).Append('\n');
 				if (!string.IsNullOrWhiteSpace(type.Description))
