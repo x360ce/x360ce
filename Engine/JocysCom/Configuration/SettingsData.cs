@@ -852,27 +852,35 @@ namespace JocysCom.ClassLibrary.Configuration
 			}
 			else if (!(e?.Handled == true))
 			{
-				var oldList = GetHashValues(Items);
-				var newList = GetHashValues(items).ToArray();
-				var newData = new List<T>();
-				// Step 1: Update new list with the old items if they are exactly the same.
-				for (int i = 0; i < newList.Length; i++)
+				if (Items.Count == 0)
 				{
-					var newItem = newList[i];
-					// Find same item from the old list.
-					var oldItem = oldList.FirstOrDefault(x => x.Value.SequenceEqual(newItem.Value));
-					// If same item found then use it...
-					if (oldItem.Key != null)
-					{
-						newData.Add(oldItem.Key);
-						oldList.Remove(oldItem.Key);
-					}
-					else
-					{
-						newData.Add(newItem.Key);
-					}
+					for (int i = 0; i < items.Count; i++)
+						Items.Add(items[i]);
 				}
-				CollectionsHelper.Synchronize(newData, Items);
+				else
+				{
+					var oldList = GetHashValues(Items);
+					var newList = GetHashValues(items).ToArray();
+					var newData = new List<T>();
+					// Step 1: Update new list with the old items if they are exactly the same.
+					for (int i = 0; i < newList.Length; i++)
+					{
+						var newItem = newList[i];
+						// Find same item from the old list.
+						var oldItem = oldList.FirstOrDefault(x => x.Value.SequenceEqual(newItem.Value));
+						// If same item found then use it...
+						if (oldItem.Key != null)
+						{
+							newData.Add(oldItem.Key);
+							oldList.Remove(oldItem.Key);
+						}
+						else
+						{
+							newData.Add(newItem.Key);
+						}
+					}
+					CollectionsHelper.Synchronize(newData, Items);
+				}
 			}
 		}
 
@@ -921,12 +929,14 @@ namespace JocysCom.ClassLibrary.Configuration
 		Dictionary<T, byte[]> GetHashValues(IList<T> items)
 		{
 			var list = new Dictionary<T, byte[]>();
-			var algorithm = System.Security.Cryptography.SHA256.Create();
-			foreach (var item in items)
+			using (var algorithm = System.Security.Cryptography.SHA256.Create())
 			{
-				var bytes = Serialize(item);
-				var byteHash = algorithm.ComputeHash(bytes);
-				list.Add(item, byteHash);
+				foreach (var item in items)
+				{
+					var bytes = Serialize(item);
+					var byteHash = algorithm.ComputeHash(bytes);
+					list.Add(item, byteHash);
+				}
 			}
 			return list;
 		}
@@ -992,7 +1002,7 @@ namespace JocysCom.ClassLibrary.Configuration
 		{
 			if (compressed)
 				bytes = SettingsHelper.Decompress(bytes);
-			var data = Serializer.DeserializeFromXmlBytes<SettingsData<T>>(bytes);
+			var data = (SettingsData<T>)Serializer.DeserializeFromXmlBytes(bytes, GetType());
 			return data;
 		}
 

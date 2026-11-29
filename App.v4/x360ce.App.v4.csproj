@@ -225,10 +225,11 @@
     <Compile Include="Controls\DebugUserControl.Designer.cs">
       <DependentUpon>DebugUserControl.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\PadTabPages\General\ControllerArt.cs" />
+    <Compile Include="Controls\PadTabPages\General\ControllerArt.Generated.cs" />
     <Compile Include="Controls\PadTabPages\General\InputChips.cs" />
     <Compile Include="Controls\PadTabPages\General\InputChipGroup.cs" />
     <Compile Include="Controls\PadTabPages\General\InputUserControl.cs" />
-    <Compile Include="Controls\PadTabPages\General\NavImages.cs" />
     <Compile Include="Controls\PadTabPages\General\XboxImageUserControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -700,38 +701,12 @@
     <EmbeddedResource Include="..\Resources\Images\shared\xbox\MarkController.png">
       <Link>Images\MarkController.png</Link>
     </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\shared\xbox\xboxControllerFront_512x352.png">
-      <Link>Images\xboxControllerFront.png</Link>
+    <!-- The controller of the General page: vector art from scripts\art\build_controller_vector. -->
+    <EmbeddedResource Include="..\Resources\Images\v4\xbox\ControllerLight.emf">
+      <Link>Images\ControllerLight.emf</Link>
     </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\shared\xbox\xboxControllerFrontDark_512x352.png">
-      <Link>Images\xboxControllerFrontDark.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\shared\xbox\xboxControllerTop_512x210.png">
-      <Link>Images\xboxControllerTop.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\shared\xbox\xboxControllerTopDark_512x210.png">
-      <Link>Images\xboxControllerTopDark.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\v4\xbox\nav\NavAxisActive.png">
-      <Link>Images\Nav\NavAxisActive.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\v4\xbox\nav\NavDownNormal.png">
-      <Link>Images\Nav\NavDownNormal.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\v4\xbox\nav\NavLeftNormal.png">
-      <Link>Images\Nav\NavLeftNormal.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\v4\xbox\nav\NavNormal.png">
-      <Link>Images\Nav\NavNormal.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\v4\xbox\nav\NavRightNormal.png">
-      <Link>Images\Nav\NavRightNormal.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\v4\xbox\nav\NavTriggerActive.png">
-      <Link>Images\Nav\NavTriggerActive.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\v4\xbox\nav\NavUpNormal.png">
-      <Link>Images\Nav\NavUpNormal.png</Link>
+    <EmbeddedResource Include="..\Resources\Images\v4\xbox\ControllerDark.emf">
+      <Link>Images\ControllerDark.emf</Link>
     </EmbeddedResource>
     <None Include="..\Resources\Images\shared\**;..\Resources\Images\v4\**" Exclude="@(EmbeddedResource)" LinkBase="Images" />
   </ItemGroup>

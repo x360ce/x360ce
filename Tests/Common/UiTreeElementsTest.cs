@@ -110,6 +110,42 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("accessibility"), TestCategory("critical")]
+		[Description("A list on a bar is read once, as the bar's entry, with the path it is set by")]
+		public void A_list_on_a_bar_has_a_path()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var form = new Form { Name = "Main", StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, -3000), ShowInTaskbar = false })
+				{
+					var entry = new ToolStripComboBox { Name = "Game", AccessibleName = "Game", DropDownStyle = ComboBoxStyle.DropDownList };
+					entry.Items.AddRange(new object[] { "x360ce.exe", "game.exe" });
+					var bar = new ToolStrip { Name = "Bar" };
+					bar.Items.Add(entry);
+					form.Controls.Add(bar);
+					form.Show();
+					// The list's own control is on the bar, unnamed, beside the bar's entry that hosts it.
+					Assert.IsTrue(bar.Controls.Contains(entry.ComboBox), "The list's control is not on the bar, so this test shows nothing.");
+					var lists = Flatten(UiTreeWalker.Read(form, false, "")).Where(x => x.Role == "List").ToArray();
+					Assert.AreEqual(1, lists.Length, "The list is read " + lists.Length + " times.");
+					Assert.AreEqual("Bar/Game", lists[0].Path, "The list is read without the path it is set by.");
+					Assert.AreSame(entry, UiTreeWalker.Find(form, "Bar/Game"));
+					Assert.IsNull(UiTreeWalker.SetValue(entry, "game.exe"));
+					Assert.AreEqual("game.exe", entry.SelectedItem);
+				}
+			});
+		}
+
+		/// <summary>A node and every node under it.</summary>
+		static System.Collections.Generic.IEnumerable<UiNode> Flatten(UiNode node)
+		{
+			yield return node;
+			if (node.Items != null)
+				foreach (var child in node.Items)
+					foreach (var item in Flatten(child))
+						yield return item;
+		}
+
+		[TestMethod, TestCategory("accessibility"), TestCategory("critical")]
 		[Description("A bar toggle is set by turning it over, a bar button and a row's button are pressed, and a row itself is not")]
 		public void Entries_and_row_buttons_are_set_and_pressed()
 		{

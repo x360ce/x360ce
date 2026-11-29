@@ -100,6 +100,7 @@ namespace x360ce.App.Controls
 			PadTabControl.ControlRemoved += (s, e) => e.Control.LocationChanged -= TabPage_LocationChanged;
 			InputPanel.ChipClicked += InputPanel_ChipClicked;
 			InputPanel.DraggingChanged += InputPanel_DraggingChanged;
+			InputPanel.TakesAt = MappingBoxTakesAt;
 			// Read only by the XInput library of x360ce 3, from the x360ce.ini file this version does not write. Shown and
 			// greyed out, and kept with the settings, so what x360ce 3 keeps in the cloud stays as it is.
 			AdvancedOptionsPanel.Enabled = false;
@@ -147,8 +148,13 @@ namespace x360ce.App.Controls
 			foreach (var ii in imageInfos)
 			{
 				var code = ii.Code;
-				ii.Control.MouseEnter += (sender, e) => PointBox(code);
-				ii.Control.MouseLeave += (sender, e) =>
+				var control = ii.Control;
+				control.TextChanged += (sender, e) => _BoxPayloads.Remove(control);
+				var combo = control as ComboBox;
+				if (combo != null)
+					combo.SelectedIndexChanged += (sender, e) => _BoxPayloads.Remove(control);
+				control.MouseEnter += (sender, e) => PointBox(code);
+				control.MouseLeave += (sender, e) =>
 				{
 					if (_Imager.PointedBox == code)
 						PointBox(null);
@@ -316,12 +322,12 @@ namespace x360ce.App.Controls
 			ControlsHelper.SetEnabled(ClearPresetButton, enable);
 			ControlsHelper.SetEnabled(ResetPresetButton, enable);
 			ControlsHelper.SetEnabled(RemapAllButton, enable && ud.SourceState != null);
-			var pages = PadTabControl.TabPages.Cast<TabPage>().ToArray();
-			for (int p = 0; p < pages.Length; p++)
+			var pages = PadTabControl.TabPages;
+			for (int p = 0; p < pages.Count; p++)
 			{
 				// Get first control to disable which must be Panel.
-				var controls = pages[p].Controls.Cast<Control>().ToArray();
-				for (int c = 0; c < controls.Length; c++)
+				var controls = pages[p].Controls;
+				for (int c = 0; c < controls.Count; c++)
 					ControlsHelper.SetEnabled(controls[c], enable);
 			}
 		}
@@ -1064,13 +1070,29 @@ namespace x360ce.App.Controls
 		/// <summary>The mapping box a clicked chip goes into: the one last focused on the General tab.</summary>
 		ComboBox _ChipTargetCbx;
 
-		/// <summary>Lights the boxes a chip may land in while it is in the air, and puts them back when it lands.</summary>
-		void InputPanel_DraggingChanged(object sender, EventArgs<bool> e)
+		/// <summary>Lights the boxes that take a chip while it is in the air, and puts them back when it lands.</summary>
+		void InputPanel_DraggingChanged(object sender, EventArgs<string> e)
 		{
 			_Imager.Dropping = e.Data;
-			if (!e.Data)
+			if (e.Data == null)
 				_Imager.DropTarget = null;
 			_Imager.UpdateLights();
+		}
+
+		/// <summary>
+		/// Whether the mapping box at a point of the screen takes a chip: false for a box that is off or takes another kind of
+		/// control (<see cref="PadControlImager.Takes"/>), null where there is no box.
+		/// </summary>
+		bool? MappingBoxTakesAt(Point screen, string payload)
+		{
+			foreach (var ii in imageInfos)
+			{
+				var box = ii.Control as ComboBox;
+				if (box == null || !box.Visible || !box.RectangleToScreen(box.ClientRectangle).Contains(screen))
+					continue;
+				return box.Enabled && PadControlImager.Takes(ii.Code, payload);
+			}
+			return null;
 		}
 
 		/// <summary>Puts a dragged chip over a mapping's box, or takes it off with null, so only that box stays lit.</summary>
@@ -1107,13 +1129,20 @@ namespace x360ce.App.Controls
 			SettingsManager.Current.SetComboBoxValue(target, e.Data.Payload);
 		}
 
-		/// <summary>A dragged chip over a box: the box takes text, and is the only one left lit while the chip is over it.</summary>
+		/// <summary>A dragged chip over a box that takes it: it is the only box left lit while the chip is over it.</summary>
 		void MappingBox_DragEnter(object sender, DragEventArgs e)
 		{
-			var accepted = e.Data.GetDataPresent(DataFormats.Text);
+			var code = MappingOf(sender);
+			var accepted = code.HasValue && PadControlImager.Takes(code.Value, DroppedText(e));
 			e.Effect = accepted ? DragDropEffects.Copy : DragDropEffects.None;
 			if (accepted)
-				DropOn(MappingOf(sender));
+				DropOn(code);
+		}
+
+		/// <summary>The text a drag carries, or null.</summary>
+		static string DroppedText(DragEventArgs e)
+		{
+			return e.Data.GetDataPresent(DataFormats.Text) ? e.Data.GetData(DataFormats.Text) as string : null;
 		}
 
 		/// <summary>The chip leaves the box: every box it may land in is lit again.</summary>
@@ -1126,13 +1155,10 @@ namespace x360ce.App.Controls
 		void MappingBox_DragDrop(object sender, DragEventArgs e)
 		{
 			DropOn(null);
-			if (!e.Data.GetDataPresent(DataFormats.Text))
-				return;
-			var text = (string)e.Data.GetData(DataFormats.Text);
-			MapType type;
-			int index;
-			// Only a mapping is accepted, so a stray drop cannot leave arbitrary text in a box.
-			if (!SettingsConverter.TryParseTextValue(text, out type, out index))
+			var text = DroppedText(e);
+			var code = MappingOf(sender);
+			// Only a mapping the box takes, so a stray drop cannot leave arbitrary text in a box.
+			if (!code.HasValue || !PadControlImager.Takes(code.Value, text))
 				return;
 			SettingsManager.Current.SetComboBoxValue((ComboBox)sender, text);
 		}
@@ -1418,49 +1444,45 @@ namespace x360ce.App.Controls
 			{
 				if (_imageInfos == null)
 				{
-
-					var triggerLeft = new Point(63, 27);
-					var triggerRight = new Point(XboxImageUserControl.CanvasWidth - triggerLeft.X - 1, triggerLeft.Y);
 					_imageInfos = new ImageInfos();
-					// Configure Image 1.
-					_imageInfos.Add(1, MapCode.LeftTrigger, 63, 27, LeftTriggerLabel, LeftTriggerComboBox);
-					_imageInfos.Add(1, MapCode.RightTrigger, 193, 27, RightTriggerLabel, RightTriggerComboBox);
-					_imageInfos.Add(1, MapCode.LeftShoulder, 43, 66, LeftShoulderLabel, LeftShoulderComboBox, GamepadButtonFlags.LeftShoulder);
-					_imageInfos.Add(1, MapCode.RightShoulder, 213, 66, RightShoulderLabel, RightShoulderComboBox, GamepadButtonFlags.RightShoulder);
-					// Configure Image 2. The face and menu buttons stand at the middles of the buttons as drawn, measured on the
-					// picture to a tenth of a unit (PadGeometryTest.Marks_are_centred_on_their_buttons).
-					_imageInfos.Add(2, MapCode.ButtonY, 196.6, 28.8, ButtonYLabel, ButtonYComboBox, GamepadButtonFlags.Y);
-					_imageInfos.Add(2, MapCode.ButtonX, 178.2, 47.3, ButtonXLabel, ButtonXComboBox, GamepadButtonFlags.X);
-					_imageInfos.Add(2, MapCode.ButtonB, 214.9, 47.3, ButtonBLabel, ButtonBComboBox, GamepadButtonFlags.B);
-					_imageInfos.Add(2, MapCode.ButtonA, 196.7, 65.7, ButtonALabel, ButtonAComboBox, GamepadButtonFlags.A);
-					_imageInfos.Add(2, MapCode.ButtonGuide, 128, 48.9, ButtonGuideLabel, ButtonGuideComboBox, GamepadButtonFlags.Guide);
-					_imageInfos.Add(2, MapCode.ButtonBack, 102.9, 48.8, ButtonBackLabel, ButtonBackComboBox, GamepadButtonFlags.Back);
-					_imageInfos.Add(2, MapCode.ButtonStart, 152.9, 48.8, ButtonStartLabel, ButtonStartComboBox, GamepadButtonFlags.Start);
+					// Triggers and shoulders.
+					_imageInfos.Add(MapCode.LeftTrigger, LeftTriggerLabel, LeftTriggerComboBox);
+					_imageInfos.Add(MapCode.RightTrigger, RightTriggerLabel, RightTriggerComboBox);
+					_imageInfos.Add(MapCode.LeftShoulder, LeftShoulderLabel, LeftShoulderComboBox, GamepadButtonFlags.LeftShoulder);
+					_imageInfos.Add(MapCode.RightShoulder, RightShoulderLabel, RightShoulderComboBox, GamepadButtonFlags.RightShoulder);
+					// Face and menu buttons.
+					_imageInfos.Add(MapCode.ButtonY, ButtonYLabel, ButtonYComboBox, GamepadButtonFlags.Y);
+					_imageInfos.Add(MapCode.ButtonX, ButtonXLabel, ButtonXComboBox, GamepadButtonFlags.X);
+					_imageInfos.Add(MapCode.ButtonB, ButtonBLabel, ButtonBComboBox, GamepadButtonFlags.B);
+					_imageInfos.Add(MapCode.ButtonA, ButtonALabel, ButtonAComboBox, GamepadButtonFlags.A);
+					_imageInfos.Add(MapCode.ButtonGuide, ButtonGuideLabel, ButtonGuideComboBox, GamepadButtonFlags.Guide);
+					_imageInfos.Add(MapCode.ButtonBack, ButtonBackLabel, ButtonBackComboBox, GamepadButtonFlags.Back);
+					_imageInfos.Add(MapCode.ButtonStart, ButtonStartLabel, ButtonStartComboBox, GamepadButtonFlags.Start);
 					// D-Pad
-					_imageInfos.Add(2, MapCode.DPadUp, 92, 88 - 13, DPadUpLabel, DPadUpComboBox, GamepadButtonFlags.DPadUp);
-					_imageInfos.Add(2, MapCode.DPadLeft, 92 - 13, 88, DPadLeftLabel, DPadLeftComboBox, GamepadButtonFlags.DPadLeft);
-					_imageInfos.Add(2, MapCode.DPadRight, 92 + 13, 88, DPadRightLabel, DPadRightComboBox, GamepadButtonFlags.DPadRight);
-					_imageInfos.Add(2, MapCode.DPadDown, 92, 88 + 13, DPadDownLabel, DPadDownComboBox, GamepadButtonFlags.DPadDown);
+					_imageInfos.Add(MapCode.DPadUp, DPadUpLabel, DPadUpComboBox, GamepadButtonFlags.DPadUp);
+					_imageInfos.Add(MapCode.DPadLeft, DPadLeftLabel, DPadLeftComboBox, GamepadButtonFlags.DPadLeft);
+					_imageInfos.Add(MapCode.DPadRight, DPadRightLabel, DPadRightComboBox, GamepadButtonFlags.DPadRight);
+					_imageInfos.Add(MapCode.DPadDown, DPadDownLabel, DPadDownComboBox, GamepadButtonFlags.DPadDown);
 					// D-Pad (Extra Map)
-					_imageInfos.Add(2, MapCode.DPad, 92, 88, DPadLabel, DPadComboBox);
+					_imageInfos.Add(MapCode.DPad, DPadLabel, DPadComboBox);
 					// Left Thumb.
-					_imageInfos.Add(2, MapCode.LeftThumbButton, 59, 47, LeftThumbButtonLabel, LeftThumbButtonComboBox, GamepadButtonFlags.LeftThumb);
-					_imageInfos.Add(2, MapCode.LeftThumbAxisX, 59 + 10, 47, LeftThumbAxisXLabel, LeftThumbAxisXComboBox);
-					_imageInfos.Add(2, MapCode.LeftThumbAxisY, 59, 47 - 10, LeftThumbAxisYLabel, LeftThumbAxisYComboBox);
+					_imageInfos.Add(MapCode.LeftThumbButton, LeftThumbButtonLabel, LeftThumbButtonComboBox, GamepadButtonFlags.LeftThumb);
+					_imageInfos.Add(MapCode.LeftThumbAxisX, LeftThumbAxisXLabel, LeftThumbAxisXComboBox);
+					_imageInfos.Add(MapCode.LeftThumbAxisY, LeftThumbAxisYLabel, LeftThumbAxisYComboBox);
 					// Left Thumb (Extra Map).
-					_imageInfos.Add(2, MapCode.LeftThumbUp, 59, 47 - 10, LeftThumbUpLabel, LeftThumbUpComboBox);
-					_imageInfos.Add(2, MapCode.LeftThumbLeft, 59 - 10, 47, LeftThumbLeftLabel, LeftThumbLeftComboBox);
-					_imageInfos.Add(2, MapCode.LeftThumbRight, 59 + 10, 47, LeftThumbRightLabel, LeftThumbRightComboBox);
-					_imageInfos.Add(2, MapCode.LeftThumbDown, 59, 47 + 10, LeftThumbDownLabel, LeftThumbDownComboBox);
+					_imageInfos.Add(MapCode.LeftThumbUp, LeftThumbUpLabel, LeftThumbUpComboBox);
+					_imageInfos.Add(MapCode.LeftThumbLeft, LeftThumbLeftLabel, LeftThumbLeftComboBox);
+					_imageInfos.Add(MapCode.LeftThumbRight, LeftThumbRightLabel, LeftThumbRightComboBox);
+					_imageInfos.Add(MapCode.LeftThumbDown, LeftThumbDownLabel, LeftThumbDownComboBox);
 					// Right Thumb.
-					_imageInfos.Add(2, MapCode.RightThumbButton, 160, 88, RightThumbButtonLabel, RightThumbButtonComboBox, GamepadButtonFlags.RightThumb);
-					_imageInfos.Add(2, MapCode.RightThumbAxisX, 160 + 10, 88, RightThumbAxisXLabel, RightThumbAxisXComboBox);
-					_imageInfos.Add(2, MapCode.RightThumbAxisY, 160, 88 - 10, RightThumbAxisYLabel, RightThumbAxisYComboBox);
+					_imageInfos.Add(MapCode.RightThumbButton, RightThumbButtonLabel, RightThumbButtonComboBox, GamepadButtonFlags.RightThumb);
+					_imageInfos.Add(MapCode.RightThumbAxisX, RightThumbAxisXLabel, RightThumbAxisXComboBox);
+					_imageInfos.Add(MapCode.RightThumbAxisY, RightThumbAxisYLabel, RightThumbAxisYComboBox);
 					// Right Thumb (Extra Map).
-					_imageInfos.Add(2, MapCode.RightThumbUp, 160, 88 - 10, RightThumbUpLabel, RightThumbUpComboBox);
-					_imageInfos.Add(2, MapCode.RightThumbLeft, 160 - 10, 88, RightThumbLeftLabel, RightThumbLeftComboBox);
-					_imageInfos.Add(2, MapCode.RightThumbRight, 160 + 10, 88, RightThumbRightLabel, RightThumbRightComboBox);
-					_imageInfos.Add(2, MapCode.RightThumbDown, 160, 88 + 10, RightThumbDownLabel, RightThumbDownComboBox);
+					_imageInfos.Add(MapCode.RightThumbUp, RightThumbUpLabel, RightThumbUpComboBox);
+					_imageInfos.Add(MapCode.RightThumbLeft, RightThumbLeftLabel, RightThumbLeftComboBox);
+					_imageInfos.Add(MapCode.RightThumbRight, RightThumbRightLabel, RightThumbRightComboBox);
+					_imageInfos.Add(MapCode.RightThumbDown, RightThumbDownLabel, RightThumbDownComboBox);
 				}
 				return _imageInfos;
 			}
@@ -3482,7 +3504,7 @@ namespace x360ce.App.Controls
 		/// </remarks>
 		bool SpringFromThisTab(UserDevice ud)
 		{
-			var route = ForceRoute(DInput.DeviceRouting.Current, ud);
+			var route = ForceRoute(DInput.DeviceRouting.ForGame(SettingsManager.CurrentGame), ud);
 			return route != null && route.SettingsPad == (int)MappedTo - 1;
 		}
 
@@ -3556,7 +3578,7 @@ namespace x360ce.App.Controls
 			var softLockNote = ud != null && SettingsManager.Options.WheelSoftLockEnabled && selectedRange > 0 && !TakesRange(ud)
 				? string.Format(UiLanguage.T("PadControl.SoftLockHolds", "Soft lock holds this wheel at {0}° and scales steering to match."), selectedRange)
 				: null;
-			var note = ud == null ? null : SpringNote(ForceSpringEnableCheckBox.Checked, (int)MappedTo - 1, ForceRoute(DInput.DeviceRouting.Current, ud))
+			var note = ud == null ? null : SpringNote(ForceSpringEnableCheckBox.Checked, (int)MappedTo - 1, ForceRoute(DInput.DeviceRouting.ForGame(SettingsManager.CurrentGame), ud))
 				?? softLockNote
 				?? RangeNote(selectedRange, TakesRange(ud));
 			// A note already shown is written again when its reason changes, as when another tab comes to drive the wheel.
@@ -3943,11 +3965,22 @@ namespace x360ce.App.Controls
 			_Imager.UpdateLights();
 		}
 
+		/// <summary>Cached chip payload for each mapping box, cleared when the box's text changes.</summary>
+		readonly Dictionary<Control, string> _BoxPayloads = new Dictionary<Control, string>();
+
 		/// <summary>Whether the control a mapping's box names is lit in the Source Input panel, as moving or pressed.</summary>
 		/// <remarks>Read from the panel's chips, which the interface lit from the state the engine last published.</remarks>
 		bool IsMoving(ImageInfo ii)
 		{
-			return InputPanel.IsLit(InputChips.PayloadOf(ii.Control.Text));
+			if (!InputPanel.HasLit)
+				return false;
+			string payload;
+			if (!_BoxPayloads.TryGetValue(ii.Control, out payload))
+			{
+				payload = InputChips.PayloadOf(ii.Control.Text);
+				_BoxPayloads[ii.Control] = payload;
+			}
+			return InputPanel.IsLit(payload);
 		}
 
 		private void LeftMotorStrengthTrackBar_ValueChanged(object sender, EventArgs e)
@@ -4548,7 +4581,8 @@ namespace x360ce.App.Controls
 		/// <remarks>Asked on every state update, so it costs a reference compare unless something changed.</remarks>
 		void UpdateForceSource()
 		{
-			var routing = DInput.DeviceRouting.Current;
+			// The game this page shows, which the engine may not be emulating now.
+			var routing = DInput.DeviceRouting.ForGame(SettingsManager.CurrentGame);
 			var setting = GetSelectedSetting();
 			var ud = GetSelectedDevice();
 			if (routing == forceSourceRouting && setting == forceSourceSetting && ud == forceSourceDevice)

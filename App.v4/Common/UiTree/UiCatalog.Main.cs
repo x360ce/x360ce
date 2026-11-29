@@ -89,6 +89,8 @@ namespace x360ce.App.UiTree
 				"Chooses the game being set up, and saves the settings.");
 			d[nameof(MainControl) + "." + nameof(MainControl.GameToCustomizeComboBox)] = new Text("Game",
 				"Which game the settings on every page below belong to.");
+			d[nameof(MainControl) + "." + nameof(MainControl.LaunchGameButton)] = new Text("Launch game",
+				"Starts the selected game with the options its plugin sets.");
 			d[nameof(MainControl) + "." + nameof(MainControl.SaveAllButton)] = new Text("Save All",
 				"Writes every setting to disk now.");
 			d[nameof(MainControl) + "." + nameof(MainControl.AddGameButton)] = new Text("Add Game...",

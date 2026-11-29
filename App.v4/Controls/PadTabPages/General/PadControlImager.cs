@@ -19,18 +19,11 @@ namespace x360ce.App.Controls
 			markB = new Bitmap(EngineHelper.GetResourceStream("Images.MarkButton.png"));
 			markA = new Bitmap(EngineHelper.GetResourceStream("Images.MarkAxis.png"));
 			markC = new Bitmap(EngineHelper.GetResourceStream("Images.MarkController.png"));
-			// Only the resolution of the controller picture is wanted here. The picture itself
-			// belongs to the control that draws it, so this copy is released straight away.
-			float rH, rV;
-			using (var topImage = new Bitmap(EngineHelper.GetResourceStream("Images.xboxControllerTop.png")))
-			{
-				rH = topImage.HorizontalResolution;
-				rV = topImage.VerticalResolution;
-			}
-			// Make sure resolution is same everywhere so images won't be resized.
-			markB.SetResolution(rH, rV);
-			markA.SetResolution(rH, rV);
-			markC.SetResolution(rH, rV);
+			// One pixel to a pixel: MarkButton.png carries 127 dpi and would otherwise be drawn at another size. The controller
+			// picture these were matched to carries no resolution, which GDI+ reads as 96.
+			markB.SetResolution(96f, 96f);
+			markA.SetResolution(96f, 96f);
+			markC.SetResolution(96f, 96f);
 			Recorder = new Recorder();
 		}
 
@@ -85,10 +78,25 @@ namespace x360ce.App.Controls
 		public bool ShowAllMarks;
 
 		/// <summary>
-		/// A chip of the Source Input panel is being dragged: every box it may land in is lit yellow, as the box under the
-		/// pointer is, until the pointer is on one of them (<see cref="DropTarget"/>).
+		/// The payload of a chip of the Source Input panel being dragged, or null: every box that takes it (<see cref="Takes"/>)
+		/// is lit yellow, as the box under the pointer is, until the pointer is on one of them (<see cref="DropTarget"/>).
 		/// </summary>
-		public bool Dropping;
+		public string Dropping;
+
+		/// <summary>
+		/// Whether a mapping's box takes a control, as its menu offers them: the D-Pad's takes a whole POV and nothing else, and
+		/// every other box anything but a whole POV.
+		/// </summary>
+		/// <param name="code">The mapping the box is for.</param>
+		/// <param name="payload">What maps the control: "Button 6", "Axis 1", "POV 1", "POV 1 Up".</param>
+		public static bool Takes(MapCode code, string payload)
+		{
+			MapType type;
+			int index;
+			if (!SettingsConverter.TryParseTextValue(payload, out type, out index))
+				return false;
+			return (code == MapCode.DPad) == (type == MapType.POV);
+		}
 
 		/// <summary>
 		/// The mapping whose box a dragged chip is over, or null. While it is set, only that box is lit yellow, so it is
@@ -99,7 +107,7 @@ namespace x360ce.App.Controls
 		/// <summary>The mapping whose box the pointer is on, or null.</summary>
 		public MapCode? PointedBox;
 
-		/// <summary>The mark the pointer is on, as the code it is drawn for (<see cref="NavImages.GetNameCode"/>), or null.</summary>
+		/// <summary>The mark the pointer is on, as the code it is drawn for (<see cref="ControllerArt.GetNameCode"/>), or null.</summary>
 		public MapCode? PointedMark;
 
 		/// <summary>Whether the control a mapping's box names is lit in the Source Input panel: moving, or pressed.</summary>
@@ -178,14 +186,14 @@ namespace x360ce.App.Controls
 			_Marks.Clear();
 			foreach (var ii in Infos)
 			{
-				var mark = NavImages.GetNameCode(ii.Code);
+				var mark = ControllerArt.GetNameCode(ii.Code);
 				var light = Light(
 					recorded != null && recorded.Code == ii.Code,
 					PointedBox == ii.Code || PointedMark == mark,
 					IsMoving != null && IsMoving(ii),
 					ShowAllMarks || InShownGroup(ii.Code));
 				var box = BoxColor(light);
-				var dropOn = Dropping && (!DropTarget.HasValue || DropTarget.Value == ii.Code);
+				var dropOn = Dropping != null && Takes(ii.Code, Dropping) && (!DropTarget.HasValue || DropTarget.Value == ii.Code);
 				SetBoxColor(ii.Control as ComboBox, box.IsEmpty && dropOn ? LightColor(NavImageType.Over) : box);
 				NavImageType? other;
 				if (!_Marks.TryGetValue(mark, out other) || light.HasValue && (!other.HasValue || light.Value > other.Value))
@@ -198,6 +206,8 @@ namespace x360ce.App.Controls
 				var show = light.HasValue && (light.Value != NavImageType.Record || Recorder.DrawRecordingImage);
 				ImageControl.SetImage(pair.Key, light ?? NavImageType.Normal, show);
 			}
+			// A recording that ends by itself changes what a click on the mark under the pointer does.
+			ImageControl.ShowPointedHelp();
 		}
 
 		/// <summary>Whether a mapping's mark is shown because the pointer is in its group on the picture.</summary>

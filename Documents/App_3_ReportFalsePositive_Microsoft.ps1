@@ -81,6 +81,8 @@ $ErrorActionPreference = "Stop"
 $submissionUrl = "https://www.microsoft.com/en-us/wdsi/filesubmission"
 # What the page itself states.
 $sizeLimit = 500MB
+# The form's comments field, counting a line break as one character.
+$commentsLimit = 1900
 # The browser keeps its own profile so the Microsoft account is signed in once
 # rather than every time, and separate from the everyday one so a browser already
 # running does not refuse the debugging port.
@@ -273,7 +275,11 @@ if (-not $defenderObjects -and -not $othersObject) {
     Write-Host "  being disputed." -ForegroundColor Yellow
 }
 
-$explanation = @"
+# The page cuts a comment past its limit without a word, so the explanation is
+# written to fit it whole. What is specific to this detection always goes in, and
+# the description of the program, which is the same in every report, goes in a
+# paragraph at a time, most telling first, while there is room.
+$specific = @"
 This is a false positive report from the developer of the software.
 
 File:      $($item.Name)
@@ -281,21 +287,42 @@ Version:   $version
 SHA-256:   $hash
 Signature: $signatureLine
 
-$(Get-ProgramStatement)
-
 What Defender reports
 $Detection
+$(if ($Note) { [Environment]::NewLine + "Note" + [Environment]::NewLine + $Note })
 
 What other engines report
 $virusTotalLine
 https://www.virustotal.com/gui/file/$hash
-$(if ($Note) { [Environment]::NewLine + "Note" + [Environment]::NewLine + $Note })
-
+"@
+$request = @"
 Request
 Please review this detection and, if you agree it is a false positive, remove it.
 The program is signed, published openly, and the same bytes are available from
 the project's release page.
 "@
+
+# Line breaks as the page counts them: one character each.
+$paragraphs = @(($specific -replace "\r\n", "`n").Trim())
+$closing = ($request -replace "\r\n", "`n").Trim()
+$fixedLength = (($paragraphs + $closing) -join "`n`n").Length
+if ($fixedLength -gt $commentsLimit) {
+    throw ("The explanation is {0} characters before the program is described, and the form takes {1}. Shorten -Note by {2}." -f
+        $fixedLength, $commentsLimit, ($fixedLength - $commentsLimit))
+}
+$leftOut = @()
+foreach ($paragraph in (((Get-ProgramStatement) -replace "\r\n", "`n").Trim() -split "\n{2,}")) {
+    if ($leftOut.Count -eq 0 -and (($paragraphs + $paragraph + $closing) -join "`n`n").Length -le $commentsLimit) {
+        $paragraphs += $paragraph
+    }
+    else {
+        $leftOut += ($paragraph -split "\n")[0]
+    }
+}
+$paragraphs += $closing
+$explanation = $paragraphs -join "`n`n"
+Write-Host ("  Explanation: {0} of the form's {1} characters." -f $explanation.Length, $commentsLimit)
+foreach ($heading in $leftOut) { Write-Host "    Left out, no room: $heading" -ForegroundColor Yellow }
 
 $reportPath = Join-Path $item.DirectoryName ($item.BaseName + ".false-positive.txt")
 Set-Content -LiteralPath $reportPath -Value $explanation -Encoding utf8

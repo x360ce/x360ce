@@ -422,8 +422,6 @@ namespace JocysCom.ClassLibrary.IO
 		#endregion
 
 
-		private static readonly object GetDevicesLock = new object();
-
 		/// <summary>
 		/// Enumerate devices.
 		/// </summary>
@@ -438,22 +436,22 @@ namespace JocysCom.ClassLibrary.IO
 			// A class named without flags means that class; the all-classes flag would make Windows ignore it.
 			if (!flags.HasValue)
 				flags = classGuid.Value == Guid.Empty ? DIGCF.DIGCF_ALLCLASSES : DIGCF.DIGCF_PRESENT;
-			lock (GetDevicesLock)
+			// https://docs.microsoft.com/en-gb/windows-hardware/drivers/install/device-information-sets
+			//
+			// [Device Information Set] 
+			//  ├──[Device Information]
+			//  │   ├──[Device Node]
+			//  │   └──[Device Interface], [Device Interface], ...
+			//  ├──[Device Information]
+			//  │   ├──[Device Node]
+			//  │   └──[Device Interface], [Device Interface], ...
+			//
+			// Create a device information set composed of all devices associated with a specified device setup class or device interface class.
+			var infoSet = NativeMethods.SetupDiGetClassDevs(classGuid.Value, IntPtr.Zero, IntPtr.Zero, flags.Value);
+			if (infoSet.ToInt64() == ERROR_INVALID_HANDLE_VALUE)
+				throw new Exception("Invalid Handle");
+			try
 			{
-				// https://docs.microsoft.com/en-gb/windows-hardware/drivers/install/device-information-sets
-				//
-				// [Device Information Set] 
-				//  ├──[Device Information]
-				//  │   ├──[Device Node]
-				//  │   └──[Device Interface], [Device Interface], ...
-				//  ├──[Device Information]
-				//  │   ├──[Device Node]
-				//  │   └──[Device Interface], [Device Interface], ...
-				//
-				// Create a device information set composed of all devices associated with a specified device setup class or device interface class.
-				var infoSet = NativeMethods.SetupDiGetClassDevs(classGuid.Value, IntPtr.Zero, IntPtr.Zero, flags.Value);
-				if (infoSet.ToInt64() == ERROR_INVALID_HANDLE_VALUE)
-					throw new Exception("Invalid Handle");
 				var infoData = new SP_DEVINFO_DATA();
 				infoData.Initialize();
 				// If one device was requersted then...
@@ -470,6 +468,9 @@ namespace JocysCom.ClassLibrary.IO
 						if (!callback.Invoke(infoSet, infoData))
 							break;
 				}
+			}
+			finally
+			{
 				NativeMethods.SetupDiDestroyDeviceInfoList(infoSet);
 			}
 		}
@@ -482,17 +483,20 @@ namespace JocysCom.ClassLibrary.IO
 		{
 			var hidGuid = Guid.Empty;
 			NativeMethods.HidD_GetHidGuid(ref hidGuid);
-			lock (GetDevicesLock)
+			var flags = presentOnly ? DIGCF.DIGCF_DEVICEINTERFACE | DIGCF.DIGCF_PRESENT : DIGCF.DIGCF_DEVICEINTERFACE;
+			var infoSet = NativeMethods.SetupDiGetClassDevs(hidGuid, IntPtr.Zero, IntPtr.Zero, flags);
+			if (infoSet.ToInt64() == ERROR_INVALID_HANDLE_VALUE)
+				throw new Exception("Invalid Handle");
+			try
 			{
-				var flags = presentOnly ? DIGCF.DIGCF_DEVICEINTERFACE | DIGCF.DIGCF_PRESENT : DIGCF.DIGCF_DEVICEINTERFACE;
-				var infoSet = NativeMethods.SetupDiGetClassDevs(hidGuid, IntPtr.Zero, IntPtr.Zero, flags);
-				if (infoSet.ToInt64() == ERROR_INVALID_HANDLE_VALUE)
-					throw new Exception("Invalid Handle");
 				var interfaceData = new SP_DEVICE_INTERFACE_DATA();
 				interfaceData.Initialize();
 				for (var i = 0; NativeMethods.SetupDiEnumDeviceInterfaces(infoSet, IntPtr.Zero, ref hidGuid, i, ref interfaceData); i++)
 					if (!callback.Invoke(infoSet, interfaceData))
 						break;
+			}
+			finally
+			{
 				NativeMethods.SetupDiDestroyDeviceInfoList(infoSet);
 			}
 		}
@@ -721,33 +725,30 @@ namespace JocysCom.ClassLibrary.IO
 			var list = new List<DeviceInfo>();
 			var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			var queue = new Queue<string>(deviceIds.Where(x => !string.IsNullOrEmpty(x)));
-			lock (GetDevicesLock)
+			var flags = presentOnly ? DIGCF.DIGCF_ALLCLASSES | DIGCF.DIGCF_PRESENT : DIGCF.DIGCF_ALLCLASSES;
+			var infoSet = NativeMethods.SetupDiGetClassDevs(Guid.Empty, IntPtr.Zero, IntPtr.Zero, flags);
+			if (infoSet.ToInt64() == ERROR_INVALID_HANDLE_VALUE)
+				throw new Exception("Invalid Handle");
+			try
 			{
-				var flags = presentOnly ? DIGCF.DIGCF_ALLCLASSES | DIGCF.DIGCF_PRESENT : DIGCF.DIGCF_ALLCLASSES;
-				var infoSet = NativeMethods.SetupDiGetClassDevs(Guid.Empty, IntPtr.Zero, IntPtr.Zero, flags);
-				if (infoSet.ToInt64() == ERROR_INVALID_HANDLE_VALUE)
-					throw new Exception("Invalid Handle");
-				try
+				while (queue.Count > 0)
 				{
-					while (queue.Count > 0)
-					{
-						var id = queue.Dequeue();
-						if (!seen.Add(id))
-							continue;
-						var infoData = new SP_DEVINFO_DATA();
-						infoData.Initialize();
-						if (!NativeMethods.SetupDiOpenDeviceInfo(infoSet, id, IntPtr.Zero, 0, ref infoData))
-							continue;
-						var device = GetDeviceInfo(infoSet, infoData);
-						list.Add(device);
-						if (includeParents && !string.IsNullOrEmpty(device.ParentDeviceId))
-							queue.Enqueue(device.ParentDeviceId);
-					}
+					var id = queue.Dequeue();
+					if (!seen.Add(id))
+						continue;
+					var infoData = new SP_DEVINFO_DATA();
+					infoData.Initialize();
+					if (!NativeMethods.SetupDiOpenDeviceInfo(infoSet, id, IntPtr.Zero, 0, ref infoData))
+						continue;
+					var device = GetDeviceInfo(infoSet, infoData);
+					list.Add(device);
+					if (includeParents && !string.IsNullOrEmpty(device.ParentDeviceId))
+						queue.Enqueue(device.ParentDeviceId);
 				}
-				finally
-				{
-					NativeMethods.SetupDiDestroyDeviceInfoList(infoSet);
-				}
+			}
+			finally
+			{
+				NativeMethods.SetupDiDestroyDeviceInfoList(infoSet);
 			}
 			return list.OrderBy(x => x.ClassDescription).ThenBy(x => x.Description).ToArray();
 		}

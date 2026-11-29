@@ -78,8 +78,13 @@ namespace JocysCom.ClassLibrary.Controls.IssuesControl
 			TasksTimer = new QueueTimer<object>(0, 0);
 			TasksTimer.DoWork += queueTimer_DoWork;
 			TasksTimer.Queue.ListChanged += Data_ListChanged;
-			// Start monitoring tasks queue.
-			QueueMonitorTimer.Start();
+			// Monitor the tasks queue only while the page is shown.
+			VisibleChanged += (sender, e) =>
+			{
+				QueueMonitorTimer.Enabled = Visible;
+				if (Visible)
+					QueueMonitorTimer_Tick(this, EventArgs.Empty);
+			};
 		}
 
 		void UpdateNoIssuesPanel()

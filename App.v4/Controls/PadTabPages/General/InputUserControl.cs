@@ -55,6 +55,7 @@ namespace x360ce.App.Controls
 			AxesGroupBox = AddGroup(table, "AxesGroupBox", "AXIS", "AxisChips", out AxisChips, true);
 			SlidersGroupBox = AddGroup(table, "SlidersGroupBox", "SLIDER", "SliderChips", out SliderChips, true);
 			PovsGroupBox = AddGroup(table, "PovsGroupBox", "POV", "PovChips", out PovChips, true);
+			_Groups = new[] { ButtonChips, AxisChips, SliderChips, PovChips };
 			table.RowCount = table.RowStyles.Count;
 			Controls.Add(table);
 			// The column is as wide as the room the General page leaves, so a wider window makes the chips take fewer rows:
@@ -73,6 +74,7 @@ namespace x360ce.App.Controls
 				group.ChipClicked += Group_ChipClicked;
 				group.DragStarted += Group_DragStarted;
 				group.DragEnded += Group_DragEnded;
+				group.TakesAt = (point, payload) => TakesAt == null ? null : TakesAt(point, payload);
 			}
 			EventHandler languageChanged = (s, e) => UpdateSourceLabel();
 			JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.Changed += languageChanged;
@@ -87,29 +89,56 @@ namespace x360ce.App.Controls
 		public readonly GroupBox ButtonsGroupBox, AxesGroupBox, SlidersGroupBox, PovsGroupBox;
 		public readonly InputChipGroup ButtonChips, AxisChips, SliderChips, PovChips;
 
+		readonly InputChipGroup[] _Groups;
+
 		IEnumerable<InputChipGroup> Groups
 		{
-			get { return new[] { ButtonChips, AxisChips, SliderChips, PovChips }; }
+			get { return _Groups; }
+		}
+
+		/// <summary>True when at least one chip in any group is currently lit.</summary>
+		public bool HasLit
+		{
+			get
+			{
+				for (var g = 0; g < _Groups.Length; g++)
+				{
+					var chips = _Groups[g].Chips;
+					for (var i = 0; i < chips.Count; i++)
+						if (chips[i].Lit)
+							return true;
+				}
+				return false;
+			}
 		}
 
 		/// <summary>Raised when a chip is clicked or dropped; its payload is the text that maps it.</summary>
 		public event EventHandler<EventArgs<InputChip>> ChipClicked;
 
-		/// <summary>Raised with true when a chip starts travelling and false when it lands, so the places it may land can show themselves.</summary>
-		public event EventHandler<EventArgs<bool>> DraggingChanged;
+		/// <summary>
+		/// Raised with a chip's payload when it starts travelling and with null when it lands, so the places that take it can
+		/// show themselves.
+		/// </summary>
+		public event EventHandler<EventArgs<string>> DraggingChanged;
+
+		/// <summary>
+		/// Whether the place at a point of the screen takes a chip's payload: true where it lands, false on a box that will not
+		/// take it, and null where there is no box at all. The pointer shows "no drop" only where it is false.
+		/// </summary>
+		public Func<Point, string, bool?> TakesAt;
 
 		void Group_DragStarted(object sender, EventArgs e)
 		{
 			var handler = DraggingChanged;
 			if (handler != null)
-				handler(this, new EventArgs<bool>(true));
+				handler(this, new EventArgs<string>(((InputChipGroup)sender).Dragging.Payload));
 		}
 
 		void Group_DragEnded(object sender, EventArgs e)
 		{
 			var handler = DraggingChanged;
 			if (handler != null)
-				handler(this, new EventArgs<bool>(false));
+				handler(this, new EventArgs<string>(null));
 		}
 
 		static GroupBox AddGroup(TableLayoutPanel table, string name, string caption, string chipsName, out InputChipGroup chips, bool showsValues)
@@ -159,10 +188,13 @@ namespace x360ce.App.Controls
 		{
 			if (payload == null)
 				return false;
-			foreach (var group in Groups)
-				foreach (var chip in group.Chips)
-					if (chip.Payload == payload)
-						return chip.Lit;
+			for (var g = 0; g < _Groups.Length; g++)
+			{
+				var chips = _Groups[g].Chips;
+				for (var i = 0; i < chips.Count; i++)
+					if (chips[i].Payload == payload)
+						return chips[i].Lit;
+			}
 			return false;
 		}
 
@@ -230,13 +262,16 @@ namespace x360ce.App.Controls
 					group.Parent.Parent.Visible = shown;
 				}
 			}
-			// Set on every tick, and on language changes, so it follows a change of language even when updates are paused.
-			_sourceDeviceName = ud == null ? null : SourceName(ud);
-			UpdateSourceLabel();
+			var sourceName = ud == null ? null : SourceName(ud);
+			if (!string.Equals(sourceName, _sourceDeviceName, StringComparison.Ordinal))
+			{
+				_sourceDeviceName = sourceName;
+				UpdateSourceLabel();
+			}
 			var state = ud == null ? null : ud.SourceState;
 			var presses = ud == null ? null : ud.ButtonPresses;
-			foreach (var group in Groups)
-				group.Refresh(state, presses);
+			for (var i = 0; i < _Groups.Length; i++)
+				_Groups[i].Refresh(state, presses);
 		}
 	}
 }

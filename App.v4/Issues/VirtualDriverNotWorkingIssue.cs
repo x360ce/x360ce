@@ -179,7 +179,7 @@ namespace x360ce.App.Issues
 			var helper = Global.DHelper;
 			if (helper != null)
 			{
-				var game = SettingsManager.CurrentGame;
+				var game = SettingsManager.ActiveGame;
 				// With no bus client there is no controller, and none goes without vibration.
 				var client = ViGEmClient.Current;
 				var rumble = client == null ? null : client.RumbleErrors;

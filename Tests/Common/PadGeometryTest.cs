@@ -1,4 +1,4 @@
-// @under-test: App.v4/Controls/PadTabPages/General/XboxImageUserControl.cs, App.v4/Controls/PadControl.cs
+// @under-test: App.v4/Controls/PadTabPages/General/XboxImageUserControl.cs, App.v4/Controls/PadTabPages/General/ControllerArt.cs, App.v4/Controls/PadTabPages/General/ControllerArt.Generated.cs, App.v4/Controls/PadControl.cs
 // @area: pad-images   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
@@ -13,14 +13,12 @@ using x360ce.Engine;
 namespace x360ce.Tests
 {
 	/// <summary>
-	/// Glyph placement on the controller picture.
+	/// Where the marks stand on the controller picture, and how the axis dots move.
 	/// </summary>
 	/// <remarks>
-	/// The mapping table was written for the small marks the older interface drew, and around the
-	/// D-pad and thumbsticks its positions are closer together than a glyph is wide. Drawing there
-	/// unchanged fused each cluster into a blob. The layout spreads those apart, and these tests
-	/// hold that: no pair may sit closer than a glyph, and clusters that were already wide enough
-	/// must not be nudged.
+	/// The marks are vector art, which the converter names by where each one sits. These tests hold what the naming and
+	/// the drawing must keep: no two marks overlap, each direction lies on its side of its centre, the dots travel as far as
+	/// the art allows, and each mark is drawn on the middle of its button at every scale.
 	/// </remarks>
 	[TestClass]
 	public class PadGeometryTest
@@ -37,7 +35,7 @@ namespace x360ce.Tests
 					var infos = new ImageInfos();
 					using (var pad = new PadControl(MapTo.Controller1))
 						foreach (var info in pad.imageInfos)
-							infos.Add(info.Image, info.Code, info.X, info.Y, null, null, info.Button);
+							infos.Add(info.Code, null, null, info.Button);
 					_RealMappings = infos;
 				});
 			return _RealMappings;
@@ -45,149 +43,145 @@ namespace x360ce.Tests
 
 		static ImageInfos _RealMappings;
 
-		/// <summary>Codes that share a glyph with a direction, so they never draw separately.</summary>
-		static bool DrawsItsOwnGlyph(MapCode code)
+		/// <summary>Codes that share a mark with a direction, so they never draw separately.</summary>
+		internal static bool DrawsItsOwnMark(MapCode code)
 		{
-			return NavImages.GetNameCode(code) == code;
+			return ControllerArt.GetNameCode(code) == code;
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("No two glyphs are drawn close enough to overlap")]
-		public void Glyphs_never_overlap_each_other()
+		[Description("No two marks the picture draws overlap")]
+		public void Marks_never_overlap_each_other()
 		{
-			var points = XboxImageUserControl.BuildGlyphPoints(RealMappings())
-				.Where(x => DrawsItsOwnGlyph(x.Key)).ToArray();
-			Assert.IsTrue(points.Length > 20, "Expected the whole mapping table, got " + points.Length + ".");
-
-			var closest = double.MaxValue;
-			string pair = null;
-			for (var i = 0; i < points.Length; i++)
-				for (var j = i + 1; j < points.Length; j++)
-				{
-					var distance = Distance(points[i].Value, points[j].Value);
-					if (distance >= closest)
-						continue;
-					closest = distance;
-					pair = points[i].Key + " and " + points[j].Key;
-				}
-
-			Assert.IsTrue(closest >= XboxImageUserControl.GlyphSize,
-				"The closest glyphs are " + pair + " at " + closest.ToString("N1") +
-				" apart, which is less than the " + XboxImageUserControl.GlyphSize +
-				" a glyph is wide, so they overlap.");
+			var codes = RealMappings().Select(x => x.Code).Where(DrawsItsOwnMark).ToArray();
+			Assert.AreEqual(26, codes.Length, "Expected a mark for each of the 26 parts, got " + codes.Length + ".");
+			var overlaps = new List<string>();
+			using (var bitmap = new Bitmap(1, 1))
+			using (var g = Graphics.FromImage(bitmap))
+				for (var i = 0; i < codes.Length; i++)
+					for (var j = i + 1; j < codes.Length; j++)
+						using (var region = new Region(ControllerArt.GetMark(codes[i])))
+						{
+							region.Intersect(ControllerArt.GetMark(codes[j]));
+							if (!region.IsEmpty(g))
+								overlaps.Add(codes[i] + " and " + codes[j]);
+						}
+			Assert.AreEqual(0, overlaps.Count, "These marks overlap: " + string.Join(", ", overlaps) + ".");
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("Clusters that were already wide enough are left where they were")]
-		public void Wide_enough_clusters_are_not_moved()
+		[Description("Each direction of the D-pad and of both sticks lies on its side of its centre, and straight up stays straight up")]
+		public void Directions_lie_on_their_side()
 		{
-			var infos = RealMappings();
-			var points = XboxImageUserControl.BuildGlyphPoints(infos);
-			// The face buttons sit 25 apart in the table, comfortably wider than a glyph.
-			foreach (var code in new[] { MapCode.ButtonY, MapCode.ButtonX, MapCode.ButtonB, MapCode.ButtonA,
-										 MapCode.ButtonBack, MapCode.ButtonGuide, MapCode.ButtonStart })
+			foreach (var group in new[]
 			{
-				var info = infos.First(x => x.Code == code);
-				var expected = new PointF((float)info.X, (float)(105 + 8 + info.Y));
-				Assert.AreEqual(expected, points[code],
-					code + " was moved from its table position, but it was already far enough from its neighbours.");
+				new[] { MapCode.DPad, MapCode.DPadUp, MapCode.DPadDown, MapCode.DPadLeft, MapCode.DPadRight },
+				new[] { MapCode.LeftThumbButton, MapCode.LeftThumbUp, MapCode.LeftThumbDown, MapCode.LeftThumbLeft, MapCode.LeftThumbRight },
+				new[] { MapCode.RightThumbButton, MapCode.RightThumbUp, MapCode.RightThumbDown, MapCode.RightThumbLeft, MapCode.RightThumbRight },
+			})
+			{
+				var centre = ControllerArt.MarkCentre(group[0]);
+				var up = ControllerArt.MarkCentre(group[1]);
+				var down = ControllerArt.MarkCentre(group[2]);
+				var left = ControllerArt.MarkCentre(group[3]);
+				var right = ControllerArt.MarkCentre(group[4]);
+				Assert.IsTrue(up.Y < centre.Y, group[1] + " is not above " + group[0] + ".");
+				Assert.IsTrue(down.Y > centre.Y, group[2] + " is not below " + group[0] + ".");
+				Assert.IsTrue(left.X < centre.X, group[3] + " is not left of " + group[0] + ".");
+				Assert.IsTrue(right.X > centre.X, group[4] + " is not right of " + group[0] + ".");
+				// Straight up must stay straight up rather than drifting sideways: within a millimetre, an eighth of a pixel at 100 %.
+				Assert.AreEqual(centre.X, up.X, 1f, group[1] + " drifted off the vertical.");
+				Assert.AreEqual(centre.X, down.X, 1f, group[2] + " drifted off the vertical.");
+				Assert.AreEqual(centre.Y, left.Y, 1f, group[3] + " drifted off the horizontal.");
+				Assert.AreEqual(centre.Y, right.Y, 1f, group[4] + " drifted off the horizontal.");
 			}
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("Spread glyphs keep the direction the table gave them")]
-		public void Spreading_keeps_each_direction()
-		{
-			var points = XboxImageUserControl.BuildGlyphPoints(RealMappings());
-			var centre = points[MapCode.DPad];
-			Assert.IsTrue(points[MapCode.DPadUp].Y < centre.Y, "Up moved below the centre.");
-			Assert.IsTrue(points[MapCode.DPadDown].Y > centre.Y, "Down moved above the centre.");
-			Assert.IsTrue(points[MapCode.DPadLeft].X < centre.X, "Left moved right of the centre.");
-			Assert.IsTrue(points[MapCode.DPadRight].X > centre.X, "Right moved left of the centre.");
-			// Straight up must stay straight up rather than drifting sideways.
-			Assert.AreEqual(centre.X, points[MapCode.DPadUp].X, "Up drifted off the vertical.");
-			Assert.AreEqual(centre.Y, points[MapCode.DPadLeft].Y, "Left drifted off the horizontal.");
-		}
-
-		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("An axis and its direction share one glyph rather than stacking")]
+		[Description("An axis and its direction share one mark rather than stacking")]
 		public void Axis_codes_share_a_glyph_with_their_direction()
 		{
-			Assert.AreEqual(MapCode.LeftThumbRight, NavImages.GetNameCode(MapCode.LeftThumbAxisX));
-			Assert.AreEqual(MapCode.LeftThumbUp, NavImages.GetNameCode(MapCode.LeftThumbAxisY));
-			Assert.AreEqual(MapCode.RightThumbRight, NavImages.GetNameCode(MapCode.RightThumbAxisX));
-			Assert.AreEqual(MapCode.RightThumbUp, NavImages.GetNameCode(MapCode.RightThumbAxisY));
+			Assert.AreEqual(MapCode.LeftThumbRight, ControllerArt.GetNameCode(MapCode.LeftThumbAxisX));
+			Assert.AreEqual(MapCode.LeftThumbUp, ControllerArt.GetNameCode(MapCode.LeftThumbAxisY));
+			Assert.AreEqual(MapCode.RightThumbRight, ControllerArt.GetNameCode(MapCode.RightThumbAxisX));
+			Assert.AreEqual(MapCode.RightThumbUp, ControllerArt.GetNameCode(MapCode.RightThumbAxisY));
 			// Everything else is drawn for itself.
-			Assert.AreEqual(MapCode.DPadUp, NavImages.GetNameCode(MapCode.DPadUp));
-			Assert.AreEqual(MapCode.ButtonA, NavImages.GetNameCode(MapCode.ButtonA));
+			Assert.AreEqual(MapCode.DPadUp, ControllerArt.GetNameCode(MapCode.DPadUp));
+			Assert.AreEqual(MapCode.ButtonA, ControllerArt.GetNameCode(MapCode.ButtonA));
+		}
+
+		/// <summary>Where the art rests an axis dot, in millimetres.</summary>
+		static PointF Rest(MapCode code)
+		{
+			PointF rest;
+			float radius;
+			Assert.IsTrue(ControllerArt.TryGetAxisDot(code, out rest, out radius), "The art has no axis dot for " + code + ".");
+			return rest;
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("A trigger bar travels a visible distance as the trigger is pressed")]
-		public void Trigger_bar_travels_as_the_trigger_is_pressed()
+		[Description("A trigger's dot travels up its slot as the trigger is pressed, by the whole trigger travel, and stops there")]
+		public void Trigger_dot_travels_as_the_trigger_is_pressed()
 		{
-			var button = new Point(63, 27);
-			var released = XboxImageUserControl.TriggerBarPoint(button, 0f);
-			var pressed = XboxImageUserControl.TriggerBarPoint(button, 1f);
+			var rest = Rest(MapCode.LeftTrigger);
+			var released = XboxImageUserControl.TriggerDotPoint(rest, 0f);
+			var pressed = XboxImageUserControl.TriggerDotPoint(rest, 1f);
 
-			// Pressing lifts the bar up the shoulder, so the screen coordinate falls.
+			// Pressing lifts the dot up the slot, so the coordinate falls.
 			Assert.IsTrue(pressed.Y < released.Y,
-				"The bar moved from " + released.Y + " to " + pressed.Y + ", which is not upwards.");
-			Assert.AreEqual(XboxImageUserControl.TriggerTravel, released.Y - pressed.Y,
-				"Full travel should move the bar by the whole trigger range.");
-			Assert.AreEqual(released.X, pressed.X, "The bar drifted sideways.");
+				"The dot moved from " + released.Y + " to " + pressed.Y + ", which is not upwards.");
+			Assert.AreEqual(XboxImageUserControl.TriggerTravel, released.Y - pressed.Y, 0.001f,
+				"Full travel should move the dot by the whole trigger range.");
+			Assert.AreEqual(released.X, pressed.X, "The dot drifted sideways.");
 
 			// Every step in between must move it, or it reads as a blink rather than travel.
 			var previous = released.Y;
 			foreach (var level in new[] { 0.25f, 0.5f, 0.75f, 1f })
 			{
-				var y = XboxImageUserControl.TriggerBarPoint(button, level).Y;
+				var y = XboxImageUserControl.TriggerDotPoint(rest, level).Y;
 				Assert.IsTrue(y < previous,
-					"The bar stopped moving at " + level + ": still at " + y + ".");
+					"The dot stopped moving at " + level + ": still at " + y + ".");
 				previous = y;
+			}
+			Assert.AreEqual(pressed, XboxImageUserControl.TriggerDotPoint(rest, 9f),
+				"An out of range value moved the dot past the top of its slot.");
+		}
+
+		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
+		[Description("A released trigger still shows its dot, where the art rests it")]
+		public void Released_trigger_still_shows_its_dot()
+		{
+			foreach (var code in new[] { MapCode.LeftTrigger, MapCode.RightTrigger })
+			{
+				var rest = Rest(code);
+				// Resting where the art puts it is what makes the dot readable as a level rather than a light.
+				Assert.AreEqual(rest, XboxImageUserControl.TriggerDotPoint(rest, 0f), code + ": a released trigger's dot is not at its rest.");
+				Assert.AreEqual(rest, XboxImageUserControl.TriggerDotPoint(rest, -1f), code + ": an out of range value moved the dot below its rest.");
 			}
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("A released trigger still shows its bar, at rest below the arrow")]
-		public void Released_trigger_still_shows_its_bar()
+		[Description("A thumbstick's dot follows the stick in both axes, by the whole thumb travel, and stops there")]
+		public void Thumb_dot_follows_the_stick()
 		{
-			var button = new Point(63, 27);
-			var released = XboxImageUserControl.TriggerBarPoint(button, 0f);
-			// Resting below the arrow is what makes the bar readable as a level rather than a light.
-			Assert.AreEqual(button.Y + XboxImageUserControl.TriggerRestOffset, released.Y,
-				"A released trigger must rest below its arrow, not sit on it or vanish.");
-			Assert.IsTrue(released.Y > button.Y, "The resting bar overlaps the arrow.");
-		}
+			var centre = Rest(MapCode.LeftThumbButton);
+			Assert.AreEqual(centre, XboxImageUserControl.ThumbDotPoint(centre, new PointF(0f, 0f)),
+				"A centred stick should leave the dot at its rest.");
 
-		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("A thumbstick mark follows the stick in both axes")]
-		public void Thumb_mark_follows_the_stick()
-		{
-			var centre = new Point(59, 160);
-			Assert.AreEqual(centre, XboxImageUserControl.ThumbMarkPoint(centre, new PointF(0f, 0f)),
-				"A centred stick should leave the mark in the middle.");
-
-			var right = XboxImageUserControl.ThumbMarkPoint(centre, new PointF(1f, 0f));
-			var left = XboxImageUserControl.ThumbMarkPoint(centre, new PointF(-1f, 0f));
-			var up = XboxImageUserControl.ThumbMarkPoint(centre, new PointF(0f, 1f));
-			var down = XboxImageUserControl.ThumbMarkPoint(centre, new PointF(0f, -1f));
+			var right = XboxImageUserControl.ThumbDotPoint(centre, new PointF(1f, 0f));
+			var left = XboxImageUserControl.ThumbDotPoint(centre, new PointF(-1f, 0f));
+			var up = XboxImageUserControl.ThumbDotPoint(centre, new PointF(0f, 1f));
+			var down = XboxImageUserControl.ThumbDotPoint(centre, new PointF(0f, -1f));
 
 			Assert.IsTrue(right.X > centre.X && left.X < centre.X, "Left and right are swapped.");
-			// Up on the stick must raise the mark, which lowers the screen coordinate.
+			// Up on the stick must raise the dot, which lowers the coordinate.
 			Assert.IsTrue(up.Y < centre.Y && down.Y > centre.Y, "Up and down are swapped.");
-			Assert.AreEqual(XboxImageUserControl.ThumbTravel, right.X - centre.X, "Sideways travel is wrong.");
-			Assert.AreEqual(XboxImageUserControl.ThumbTravel, centre.Y - up.Y, "Vertical travel is wrong.");
+			Assert.AreEqual(XboxImageUserControl.ThumbTravel, right.X - centre.X, 0.001f, "Sideways travel is wrong.");
+			Assert.AreEqual(XboxImageUserControl.ThumbTravel, centre.Y - up.Y, 0.001f, "Vertical travel is wrong.");
 
-			// Beyond the ends of the stick the mark must stop rather than run off the picture.
-			Assert.AreEqual(right, XboxImageUserControl.ThumbMarkPoint(centre, new PointF(9f, 0f)),
-				"An out of range value moved the mark past the edge of its travel.");
-		}
-
-		static double Distance(PointF a, PointF b)
-		{
-			double dx = a.X - b.X, dy = a.Y - b.Y;
-			return Math.Sqrt(dx * dx + dy * dy);
+			// Beyond the ends of the stick the dot must stop rather than run off the picture.
+			Assert.AreEqual(right, XboxImageUserControl.ThumbDotPoint(centre, new PointF(9f, 0f)),
+				"An out of range value moved the dot past the edge of its travel.");
 		}
 
 		#region Marks centred on their buttons
@@ -233,16 +227,17 @@ namespace x360ce.Tests
 		internal static Dictionary<MapCode, PointF[]> MeasureMarks(ImageInfos infos, float scale)
 		{
 			var result = new Dictionary<MapCode, PointF[]>();
-			var size = new Size((int)Math.Round(XboxImageUserControl.CanvasWidth * scale), (int)Math.Round(XboxImageUserControl.CanvasHeight * scale));
-			using (var picture = new XboxImageUserControl { Size = size })
+			using (var picture = new XboxImageUserControl { Size = PictureSize(scale) })
 			{
 				picture.InitializeImages(infos, null, MapTo.Controller1);
-				using (var bare = Draw(picture))
+				var body = picture.BodyBounds;
+				var pixelsPerMm = body.Width / ControllerArt.CanvasWidth;
+				// The buttons are measured on the body alone: the letters and icons drawn over them are not of one colour with the caps.
+				using (var bare = BareBody(picture))
 					foreach (var code in CentredButtons)
 					{
-						var info = infos.First(x => x.Code == code);
-						var guess = new PointF((float)info.X * scale, (float)(105 + 8 + info.Y) * scale);
-						var button = ButtonMiddle(bare, guess, scale, code);
+						var guess = ToPixels(body, ControllerArt.MarkCentre(code));
+						var button = ButtonMiddle(bare, guess, pixelsPerMm, code);
 						picture.SetImage(code, NavImageType.Normal, true);
 						using (var blue = Draw(picture))
 						{
@@ -256,6 +251,36 @@ namespace x360ce.Tests
 			return result;
 		}
 
+		/// <summary>The picture's body alone, without the letters and icons over its buttons, placed and drawn pixel for pixel as the picture draws it.</summary>
+		static Bitmap BareBody(XboxImageUserControl picture)
+		{
+			var bounds = picture.BodyBounds;
+			var bitmap = new Bitmap(picture.Width, picture.Height);
+			using (var g = Graphics.FromImage(bitmap))
+			using (var body = ControllerArt.RenderBody(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.IsDark, bounds.Size))
+			{
+				g.Clear(picture.BackColor);
+				g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+				g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+				g.DrawImage(body, bounds);
+			}
+			return bitmap;
+		}
+
+		/// <summary>The size of the picture at a screen scale, which its body fills: <see cref="XboxImageUserControl.DisplayWidth"/> wide, in the art's proportions.</summary>
+		internal static Size PictureSize(float scale)
+		{
+			var width = (int)Math.Round(XboxImageUserControl.DisplayWidth * scale);
+			return new Size(width, (int)Math.Round(width * ControllerArt.CanvasHeight / ControllerArt.CanvasWidth));
+		}
+
+		/// <summary>A point of the art, in millimetres, on the picture, in its pixels: as the body it is drawn on is placed.</summary>
+		internal static PointF ToPixels(Rectangle body, PointF millimetres)
+		{
+			return new PointF(body.X + millimetres.X * body.Width / ControllerArt.CanvasWidth,
+				body.Y + millimetres.Y * body.Height / ControllerArt.CanvasHeight);
+		}
+
 		internal static Bitmap Draw(Control control)
 		{
 			var bitmap = new Bitmap(control.Width, control.Height);
@@ -264,136 +289,108 @@ namespace x360ce.Tests
 		}
 
 		/// <summary>
-		/// The middle of a mark: the centre of the pixels that change when the same mark is drawn in two colours, each counted
-		/// by how much it changes, so by how much of the mark covers it. The picture under the mark is the same in both and
-		/// drops out.
+		/// The middle of a mark: halfway between the edges of the pixels that change when the same mark is drawn in two
+		/// colours, across and down. The picture under the mark is the same in both and drops out, and so does the letter or
+		/// icon drawn over it, which would pull a centre of those pixels towards the mark's emptier side; the edges are the
+		/// mark's own, or for the Guide the round inner edge of its logo, about the same middle.
 		/// </summary>
 		static PointF MarkMiddle(Bitmap one, Bitmap other)
 		{
 			var a = Pixels(one);
 			var b = Pixels(other);
-			double sum = 0, sx = 0, sy = 0;
+			// The most each column and each row changes, a pixel the mark covers wholly changing the most.
+			var columns = new double[one.Width];
+			var rows = new double[one.Height];
 			for (var y = 0; y < one.Height; y++)
 				for (var x = 0; x < one.Width; x++)
 				{
 					var i = (y * one.Width + x) * 4;
 					double w = Math.Abs(a[i] - b[i]) + Math.Abs(a[i + 1] - b[i + 1]) + Math.Abs(a[i + 2] - b[i + 2]);
-					sum += w;
-					sx += w * (x + 0.5);
-					sy += w * (y + 0.5);
+					columns[x] = Math.Max(columns[x], w);
+					rows[y] = Math.Max(rows[y], w);
 				}
-			Assert.IsTrue(sum > 0, "The mark was drawn the same in both colours, or not at all.");
-			return new PointF((float)(sx / sum), (float)(sy / sum));
+			var most = columns.Max();
+			Assert.IsTrue(most > 0, "The mark was drawn the same in both colours, or not at all.");
+			return new PointF((float)Middle(columns.Select(x => x / most).ToArray()), (float)Middle(rows.Select(x => x / most).ToArray()));
 		}
 
 		/// <summary>
-		/// The middle of a button as drawn: the centre of the circle that best fits its rim. The rim is the darkest point along
-		/// each of 90 rays out from a first guess, or for the Guide the yellowest, its ring of light; the guess then moves to
-		/// the centre found and the rays are cast again, four times. Each ray looks only as far out as the button's rim lies,
-		/// so a letter inside the button or the words beside it are not taken for the rim.
+		/// Halfway between a covered stretch's two edges: where the coverage rises through a half and where it last falls
+		/// through it, each found between the middles of the pixels either side, which is where a straight edge lies.
+		/// </summary>
+		static double Middle(double[] coverage)
+		{
+			var first = Array.FindIndex(coverage, x => x >= 0.5);
+			var last = Array.FindLastIndex(coverage, x => x >= 0.5);
+			Assert.IsTrue(first > 0 && last < coverage.Length - 1, "The mark reaches the edge of the picture.");
+			var start = first - 0.5 + (0.5 - coverage[first - 1]) / (coverage[first] - coverage[first - 1]);
+			var end = last + 0.5 + (coverage[last] - 0.5) / (coverage[last] - coverage[last + 1]);
+			return (start + end) / 2;
+		}
+
+		/// <summary>
+		/// The middle of a button as drawn: the centre of the pixels its cap covers, each counted by how much of it the cap
+		/// covers. The cap's grey and the grey round it are the commonest just inside and just outside its rim; a pixel
+		/// between the two is that far covered, and one darker than the cap wholly, so a letter on the cap, or the Guide's
+		/// logo on its lighter disc, counts as cap and pulls nothing off the middle. The Guide's disc lies between its logo
+		/// and a ring only 12 mm wide each, a pixel and a half at 100 %, so its rim cannot be told from their edges, but its
+		/// covered pixels can. Back and Start are rounded bars, whose middle this is too. The guess then moves to the centre
+		/// found and the cap is measured again, three times.
 		/// </summary>
 		/// <param name="guess">A first guess at the middle, in the picture's pixels.</param>
-		/// <param name="scale">Pixels to a canvas unit.</param>
-		static PointF ButtonMiddle(Bitmap bitmap, PointF guess, float scale, MapCode code)
+		/// <param name="pixelsPerMm">Pixels to a millimetre of the art.</param>
+		static PointF ButtonMiddle(Bitmap bitmap, PointF guess, float pixelsPerMm, MapCode code)
 		{
 			var guide = code == MapCode.ButtonGuide;
 			var menu = code == MapCode.ButtonBack || code == MapCode.ButtonStart;
-			// Where the rim lies from the button's middle, in canvas units: a face button's rim is about 7.6 out, the Guide's
-			// ring 13 and Back's and Start's about 5.9.
-			var from = (guide ? 8f : menu ? 3.5f : 5f) * scale;
-			var to = (guide ? 14f : menu ? 7.5f : 11f) * scale;
+			// The rim's nearest and farthest from the middle, in millimetres: a face button's cap 70.9 round, the Guide's disc
+			// 112.5, and Back's and Start's bar 106 by 83.
+			var near = (guide ? 112.5f : menu ? 41.5f : 70.9f) * pixelsPerMm;
+			var far = (guide ? 112.5f : menu ? 53f : 70.9f) * pixelsPerMm;
 			var rgb = Pixels(bitmap);
-			var feature = new float[bitmap.Width * bitmap.Height];
-			for (var i = 0; i < feature.Length; i++)
-			{
-				float b = rgb[i * 4], g = rgb[i * 4 + 1], r = rgb[i * 4 + 2];
-				feature[i] = guide ? (r + g) / 2 - b : 255 - (0.299f * r + 0.587f * g + 0.114f * b);
-			}
+			var brightness = new int[bitmap.Width * bitmap.Height];
+			for (var i = 0; i < brightness.Length; i++)
+				brightness[i] = (int)Math.Round(0.299 * rgb[i * 4 + 2] + 0.587 * rgb[i * 4 + 1] + 0.114 * rgb[i * 4]);
 			double cx = guess.X, cy = guess.Y;
-			const int rays = 90;
-			for (var pass = 0; pass < 4; pass++)
+			for (var pass = 0; pass < 3; pass++)
 			{
-				var xs = new double[rays];
-				var ys = new double[rays];
-				for (var k = 0; k < rays; k++)
-				{
-					var angle = 2 * Math.PI * k / rays;
-					double best = double.MinValue, at = from;
-					for (var r = from; r <= to; r += 0.1f)
+				var cap = Commonest(brightness, bitmap.Width, cx, cy, near - 1.1, near - 0.3);
+				var round = Commonest(brightness, bitmap.Width, cx, cy, far + 0.3, far + 1.1);
+				Assert.IsTrue(round > cap, code + ": the cap is not darker than what lies round it.");
+				// Three pixels past the rim, where everything is as light as what lies round the cap, or lighter.
+				var reach = far + 3;
+				double sum = 0, sx = 0, sy = 0;
+				for (var y = 0; y < bitmap.Height; y++)
+					for (var x = 0; x < bitmap.Width; x++)
 					{
-						var v = Sample(feature, bitmap.Width, bitmap.Height, cx + r * Math.Cos(angle), cy + r * Math.Sin(angle));
-						if (v > best)
-						{
-							best = v;
-							at = r;
-						}
+						double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+						if (dx * dx + dy * dy > reach * reach)
+							continue;
+						var w = Math.Max(0, Math.Min(1, (round - brightness[y * bitmap.Width + x]) / (double)(round - cap)));
+						sum += w;
+						sx += w * (x + 0.5);
+						sy += w * (y + 0.5);
 					}
-					xs[k] = cx + at * Math.Cos(angle);
-					ys[k] = cy + at * Math.Sin(angle);
-				}
-				FitCircle(xs, ys, out cx, out cy);
+				cx = sx / sum;
+				cy = sy / sum;
 			}
 			return new PointF((float)cx, (float)cy);
 		}
 
-		/// <summary>A value between pixel centres, a pixel's own value standing at its middle.</summary>
-		static double Sample(float[] values, int width, int height, double x, double y)
+		/// <summary>The commonest brightness of the pixels whose middles lie between two distances from a point, in pixels.</summary>
+		static int Commonest(int[] brightness, int width, double cx, double cy, double from, double to)
 		{
-			x -= 0.5;
-			y -= 0.5;
-			var x0 = Math.Max(0, Math.Min(width - 2, (int)Math.Floor(x)));
-			var y0 = Math.Max(0, Math.Min(height - 2, (int)Math.Floor(y)));
-			double fx = x - x0, fy = y - y0;
-			return values[y0 * width + x0] * (1 - fx) * (1 - fy) + values[y0 * width + x0 + 1] * fx * (1 - fy)
-				+ values[(y0 + 1) * width + x0] * (1 - fx) * fy + values[(y0 + 1) * width + x0 + 1] * fx * fy;
-		}
-
-		/// <summary>The centre of the circle nearest to the points, by least squares (Kasa's fit).</summary>
-		static void FitCircle(double[] xs, double[] ys, out double cx, out double cy)
-		{
-			// x * x + y * y = 2ax + 2by + c, solved for a, b and c.
-			double sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0, sz = 0, sxz = 0, syz = 0;
-			var n = xs.Length;
-			for (var i = 0; i < n; i++)
-			{
-				double x = xs[i], y = ys[i], z = x * x + y * y;
-				sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; sz += z; sxz += x * z; syz += y * z;
-			}
-			var m = new[,] { { 2 * sxx, 2 * sxy, sx }, { 2 * sxy, 2 * syy, sy }, { 2 * sx, 2 * sy, n } };
-			var v = new[] { sxz, syz, sz };
-			var solved = Solve(m, v);
-			cx = solved[0];
-			cy = solved[1];
-		}
-
-		static double[] Solve(double[,] m, double[] v)
-		{
-			var n = v.Length;
-			for (var col = 0; col < n; col++)
-			{
-				var pivot = col;
-				for (var row = col + 1; row < n; row++)
-					if (Math.Abs(m[row, col]) > Math.Abs(m[pivot, col]))
-						pivot = row;
-				for (var k = 0; k < n; k++)
+			var counts = new int[256];
+			var height = brightness.Length / width;
+			for (var y = 0; y < height; y++)
+				for (var x = 0; x < width; x++)
 				{
-					var t = m[col, k]; m[col, k] = m[pivot, k]; m[pivot, k] = t;
+					double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
+					var distance = Math.Sqrt(dx * dx + dy * dy);
+					if (distance >= from && distance <= to)
+						counts[brightness[y * width + x]]++;
 				}
-				var tv = v[col]; v[col] = v[pivot]; v[pivot] = tv;
-				for (var row = 0; row < n; row++)
-				{
-					if (row == col)
-						continue;
-					var f = m[row, col] / m[col, col];
-					for (var k = col; k < n; k++)
-						m[row, k] -= f * m[col, k];
-					v[row] -= f * v[col];
-				}
-			}
-			var result = new double[n];
-			for (var i = 0; i < n; i++)
-				result[i] = v[i] / m[i, i];
-			return result;
+			return Array.IndexOf(counts, counts.Max());
 		}
 
 		/// <summary>A bitmap's pixels as blue, green, red and alpha bytes, row after row.</summary>

@@ -441,7 +441,7 @@ namespace x360ce.App.DInput
 			// The places the interface shows are read on a worker, only when something has
 			// changed, and never waited for here.
 			XInputPlaces.ReadWhenStale();
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			var testing = _testing;
 			// A device test pauses the normal work and reads only its device.
 			if (testing != null)

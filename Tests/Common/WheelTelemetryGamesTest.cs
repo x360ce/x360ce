@@ -1,4 +1,4 @@
-// @under-test: Plugins/WheelTelemetry.Games/WheelTelemetry.Games.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Data.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Page.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Help.cs, Plugins/WheelTelemetry.Games/Resources/x360ce.Telemetry.3.cs, PluginApi/IPluginGame.cs, PluginApi/IPluginGameStart.cs, PluginApi/IPluginTelemetryData.cs, App.v4/Plugins/PluginManager.cs, App.v4/Plugins/PluginTelemetryData.cs, App.v4/Common/SettingsManager.cs, App.v4/Controls/PadTabPages/GamesControl.cs, App.v4/Resources/x360ce.Telemetry*.xml, Data/Change Scripts/20261122-01-Telemetry.sql, Data/Change Scripts/20261127-01-TelemetryGameLaunchArguments.sql, App.v4/MainForm.cs, docs/Help.Plugins.md
+// @under-test: Plugins/WheelTelemetry.Games/WheelTelemetry.Games.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Data.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Page.cs, Plugins/WheelTelemetry.Games/WheelTelemetry.Games.Help.cs, Plugins/WheelTelemetry.Games/Resources/x360ce.Telemetry.3.cs, PluginApi/IPluginGame.cs, PluginApi/IPluginGameStart.cs, PluginApi/IPluginGameLaunch.cs, PluginApi/IPluginTelemetryData.cs, App.v4/Plugins/PluginManager.cs, App.v4/Plugins/PluginTelemetryData.cs, App.v4/Common/SettingsManager.cs, App.v4/Controls/PadTabPages/GamesControl.cs, App.v4/MainControl.cs, App.v4/Resources/x360ce.Telemetry*.xml, Data/Change Scripts/20261122-01-Telemetry.sql, Data/Change Scripts/20261127-01-TelemetryGameLaunchArguments.sql, Data/Change Scripts/20261128-01-TelemetryGameModDownload.sql, Data/Change Scripts/20261129-01-TelemetryGameCustomLaunch.sql, App.v4/MainForm.cs, docs/Help.Plugins.md
 // @area: plugins   @layer: unit
 using JocysCom.ClassLibrary.ComponentModel;
 using JocysCom.ClassLibrary.Runtime;
@@ -9,6 +9,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -105,9 +106,9 @@ namespace x360ce.Tests
 		{
 			RoundTrip(SettingsManager.TelemetryFormats, "TelemetryFormats.xml", x => x.TelemetryFormatId + "|" + x.Name + "|" + x.MapName + "|" + x.DefaultPort);
 			RoundTrip(SettingsManager.TelemetryFormatSpecs, "TelemetryFormatSpecs.xml", x => x.TelemetryFormatSpecId + "|" + x.Url + "|" + x.SpecDate);
-			RoundTrip(SettingsManager.TelemetryGames, "TelemetryGames.xml", x => x.TelemetryGameId + "|" + x.FileName + "|" + x.FileProductName + "|" + x.TelemetryFormatId);
+			RoundTrip(SettingsManager.TelemetryGames, "TelemetryGames.xml", x => x.TelemetryGameId + "|" + x.FileName + "|" + x.FileProductName + "|" + x.TelemetryFormatId + "|" + x.LaunchFileName + "|" + x.LaunchArguments + "|" + x.LaunchLabel);
 			RoundTrip(SettingsManager.TelemetryGameSteps, "TelemetryGameSteps.xml", x => x.TelemetryGameStepId + "|" + x.TelemetryGameId + "|" + x.IsWarning + "|" + x.StepOrder + "|" + x.Text);
-			RoundTrip(SettingsManager.TelemetryGameMods, "TelemetryGameMods.xml", x => x.TelemetryGameModId + "|" + x.DetectFile + "|" + x.DetectProduct + "|" + x.Url);
+			RoundTrip(SettingsManager.TelemetryGameMods, "TelemetryGameMods.xml", x => x.TelemetryGameModId + "|" + x.DetectFile + "|" + x.DetectProduct + "|" + x.Url + "|" + x.DownloadFile + "|" + x.InstallFiles);
 			RoundTrip(SettingsManager.TelemetryGameFiles, "TelemetryGameFiles.xml", x => x.TelemetryGameFileId + "|" + x.ResourceName + "|" + x.TargetPath);
 		}
 
@@ -141,7 +142,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("plugins")]
-		[Description("Every game row has a program file and a unique key, every child row points to a game, every mod links to its page, and every file the plugin installs is one it carries and stays in the game's folder")]
+		[Description("Every game row has a program file and a unique key, every child row points to a game, every mod names its official source over HTTPS, a regular expression for its zip and the files Install copies, and every file the plugin installs is one it carries and stays in the game's folder")]
 		public void Every_game_row_is_valid()
 		{
 			var games = Defaults(SettingsManager.TelemetryGames, "TelemetryGames.xml");
@@ -153,6 +154,11 @@ namespace x360ce.Tests
 			{
 				StringAssert.EndsWith(game.FileName.ToLowerInvariant(), ".exe", game.FileName);
 				Assert.IsTrue(game.GameName.Length > 0, game.FileName + " has no name.");
+				if (!string.IsNullOrEmpty(game.LaunchFileName))
+				{
+					Assert.IsFalse(Path.IsPathRooted(game.LaunchFileName) || game.LaunchFileName.Contains(".."), game.LaunchFileName + " leaves the game's folder.");
+					StringAssert.EndsWith(game.LaunchFileName.ToLowerInvariant(), ".exe", game.LaunchFileName);
+				}
 			}
 			var steps = Defaults(SettingsManager.TelemetryGameSteps, "TelemetryGameSteps.xml");
 			foreach (var step in steps)
@@ -160,11 +166,19 @@ namespace x360ce.Tests
 			Assert.AreEqual(steps.Count, steps.Select(x => x.TelemetryGameId + "|" + x.IsWarning + "|" + x.StepOrder).Distinct().Count(), "Two steps share a place.");
 			foreach (var game in games)
 				Assert.IsTrue(steps.Any(x => x.TelemetryGameId == game.TelemetryGameId && !x.IsWarning), game.FileName + " has no steps.");
-			foreach (var mod in Defaults(SettingsManager.TelemetryGameMods, "TelemetryGameMods.xml"))
+			var mods = Defaults(SettingsManager.TelemetryGameMods, "TelemetryGameMods.xml");
+			foreach (var mod in mods)
 			{
 				CollectionAssert.Contains(ids, mod.TelemetryGameId, "A mod of no game: " + mod.Name);
-				Assert.IsTrue(mod.Url.StartsWith("https://") || mod.Url.StartsWith("http://"), mod.Name + ": " + mod.Url);
+				Assert.IsTrue(mod.Url.StartsWith("https://"), mod.Name + ": " + mod.Url);
 				Assert.IsFalse(Path.IsPathRooted(mod.DetectFile), mod.DetectFile);
+				Assert.IsTrue(mod.DownloadFile.Length > 0, mod.Name + " names no zip.");
+				// Throws for a DownloadFile that is not a regular expression.
+				new System.Text.RegularExpressions.Regex(mod.DownloadFile);
+				var installFiles = mod.InstallFiles.Split(';').Where(x => x.Trim().Length > 0).ToArray();
+				Assert.IsTrue(installFiles.Length > 0, mod.Name + " has no files to install.");
+				CollectionAssert.Contains(installFiles.Select(x => Path.GetFileName(x.Replace('/', '\\'))).ToArray(), mod.DetectFile,
+					mod.Name + ": the file that shows the mod is installed is not one Install copies.");
 			}
 			var resources = Type().Type.Assembly.GetManifestResourceNames();
 			foreach (var file in Defaults(SettingsManager.TelemetryGameFiles, "TelemetryGameFiles.xml"))
@@ -179,7 +193,7 @@ namespace x360ce.Tests
 		[Description("The change scripts that make the [x360ce] tables and add their columns run twice, in order, against the local x360ce database without an error")]
 		public void The_change_script_runs_twice()
 		{
-			var scripts = new[] { "20261122-01-Telemetry.sql", "20261127-01-TelemetryGameLaunchArguments.sql" }
+			var scripts = new[] { "20261122-01-Telemetry.sql", "20261127-01-TelemetryGameLaunchArguments.sql", "20261128-01-TelemetryGameModDownload.sql", "20261129-01-TelemetryGameCustomLaunch.sql" }
 				.Select(x => Path.Combine(Ui.RepoRoot.FullName, "Data", "Change Scripts", x)).ToArray();
 			foreach (var script in scripts)
 				Assert.IsTrue(File.Exists(script), script);
@@ -593,34 +607,37 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("plugins")]
-		[Description("Install writes only the files the game's rows name, with the port put into its settings, and Remove deletes only those; a game without such rows has none written")]
+		[Description("Install writes only the files the game's rows name, with the port put into its settings, and Remove deletes only those; with no copy of x360ce's, mods the person put in the game's folder stay; a game without such rows has none written")]
 		public void Install_and_remove_touch_only_the_games_files()
 		{
 			Type();
-			var game = NewGameFolder("GTA5_Enhanced.exe", "ForzaHorizon6.exe", "ScriptHookV.dll");
+			var game = NewGameFolder("GTA5_Enhanced.exe", "ForzaHorizon6.exe", "ScriptHookV.dll", "ScriptHookVDotNet.asi");
 			try
 			{
 				Directory.CreateDirectory(Path.Combine(game, "scripts"));
 				File.WriteAllText(Path.Combine(game, "scripts", "Other.cs"), "// another mod");
 				var exe = Path.Combine(game, "GTA5_Enhanced.exe");
 				var before = Files(game);
-				Assert.IsNull(Installer("Install", exe, 5300), "The files were not installed.");
+				Assert.IsNull(Installer("Install", exe, 5300, (string)null), "The files were not installed.");
 				var script = Path.Combine(game, "scripts", ScriptFileName);
 				var settings = Path.Combine(game, "scripts", SettingsFileName);
 				CollectionAssert.AreEquivalent(before.Concat(new[] { script, settings }).ToArray(), Files(game), "Only the script and its settings are written.");
 				Assert.AreEqual(ScriptSource(), File.ReadAllText(script), "The script installed is the one the plugin carries.");
 				CollectionAssert.AreEqual(new[] { "Port=5300", "Rate=60" }, File.ReadAllLines(settings).Where(x => !x.StartsWith(";")).ToArray(),
 					"The settings are the port and the rate, the keys the script reads.");
-				Assert.AreEqual(5300, (int)Internal("GameInstaller").GetMethod("ReadPort", Any).Invoke(null, new object[] { PluginTelemetryData.Current, Find(exe), game, null }),
+				Assert.AreEqual(5300, (int)Internal("GameInstaller").GetMethod("ReadPort", Any).Invoke(null, new object[] { PluginTelemetryData.Current, Find(exe), game }),
 					"The page reads the port back from the installed settings.");
+				Assert.IsNull(Installer("WritePort", exe, 5301), "The port was not written.");
+				Assert.AreEqual(5301, (int)Internal("GameInstaller").GetMethod("ReadPort", Any).Invoke(null, new object[] { PluginTelemetryData.Current, Find(exe), game }),
+					"A port changed on the page is not written into the installed settings.");
 				Assert.IsNull(Installer("Remove", exe, (string)null), "The files were not removed.");
-				CollectionAssert.AreEquivalent(before, Files(game), "Remove takes away the game's files, and nothing else.");
+				CollectionAssert.AreEquivalent(before, Files(game), "Remove takes away the game's files, and nothing else: without x360ce's copy, the mods stay.");
 
 				// Forza Horizon 6 is set in its own menus: nothing to write.
-				Assert.IsNull(Installer("Install", Path.Combine(game, "ForzaHorizon6.exe"), 37150));
+				Assert.IsNull(Installer("Install", Path.Combine(game, "ForzaHorizon6.exe"), 37150, (string)null));
 				CollectionAssert.AreEquivalent(before, Files(game), "Something was written for a game whose rows name no file.");
 				// A file the Games tab says is there, but is not, is refused.
-				Assert.IsNotNull(Installer("Install", Path.Combine(game, "GTA5.exe"), 37150), "A game file that is not there was taken.");
+				Assert.IsNotNull(Installer("Install", Path.Combine(game, "GTA5.exe"), 37150, (string)null), "A game file that is not there was taken.");
 				CollectionAssert.AreEquivalent(before, Files(game));
 			}
 			finally
@@ -629,174 +646,285 @@ namespace x360ce.Tests
 			}
 		}
 
-		/// <summary>The files GTA V Enhanced's rows name: its mods' files, then the files Install writes.</summary>
-		static readonly string[] EnhancedParkPaths = { "ScriptHookV.dll", "xinput1_4.dll", "ScriptHookVDotNet.asi", "scripts\\" + ScriptFileName, "scripts\\" + SettingsFileName };
+		static System.Type Downloader { get { return Internal("ModDownloader"); } }
 
-		/// <summary>A Steam library in a temporary folder, with Steam's record of each game installed in it, as Steam writes one.</summary>
-		/// <returns>The library's folder; each game is in steamapps\common\{folder}.</returns>
-		static string NewSteamLibrary(params Tuple<int, string, string[]>[] games)
+		/// <summary>A mod of the game with this program file, by its place in the game's list.</summary>
+		static ITelemetryGameMod Mod(string gamePath, int order)
 		{
-			var library = Path.Combine(Path.GetTempPath(), "x360ce.WheelTelemetrySteam." + Guid.NewGuid().ToString("N"));
-			foreach (var game in games)
-			{
-				var folder = Path.Combine(library, "steamapps", "common", game.Item2);
-				Directory.CreateDirectory(folder);
-				foreach (var file in game.Item3)
-				{
-					var path = Path.Combine(folder, file);
-					Directory.CreateDirectory(Path.GetDirectoryName(path));
-					File.WriteAllText(path, file);
-				}
-				File.WriteAllText(Path.Combine(library, "steamapps", "appmanifest_" + game.Item1 + ".acf"),
-					"\"AppState\"\n{\n\t\"appid\"\t\t\"" + game.Item1 + "\"\n\t\"name\"\t\t\"Grand Theft Auto V\"\n\t\"installdir\"\t\t\"" + game.Item2 + "\"\n}\n");
-			}
-			return library;
+			var game = Find(gamePath);
+			return PluginTelemetryData.Current.GameMods.Single(x => x.TelemetryGameId == game.TelemetryGameId && x.ModOrder == order);
 		}
 
-		static string[] Park(string method, string[] paths, string game, string parked)
+		/// <summary>A field of one of the plugin's objects, by its name.</summary>
+		static object Field(object target, string name)
 		{
-			return (string[])Internal("GameParking").GetMethod(method, Any).Invoke(null, new object[] { paths, game, parked });
+			return target.GetType().GetField(name, Any).GetValue(target);
+		}
+
+		/// <summary>A zip made in the test, each entry holding "zip " and its own path.</summary>
+		static byte[] Zip(params string[] entries)
+		{
+			using (var memory = new MemoryStream())
+			{
+				using (var archive = new ZipArchive(memory, ZipArchiveMode.Create, true))
+				{
+					foreach (var entry in entries)
+						using (var writer = new StreamWriter(archive.CreateEntry(entry).Open()))
+							writer.Write("zip " + entry);
+				}
+				return memory.ToArray();
+			}
+		}
+
+		static string Extract(byte[] zip, ITelemetryGameMod mod, string store)
+		{
+			return (string)Downloader.GetMethod("Extract", Any).Invoke(null, new object[] { zip, mod, store, "test release", "https://www.example.com/test.zip" });
+		}
+
+		static string ModState(ITelemetryGameMod mod, string folder, string store)
+		{
+			return (string)Internal("GameData").GetMethod("ModState", Any).Invoke(null, new object[] { mod, folder, store });
+		}
+
+		static string ModStoreFolder(string dataFolder, string gameFolder)
+		{
+			return (string)Internal("ModStore").GetMethod("Folder", Any).Invoke(null, new object[] { dataFolder, gameFolder });
+		}
+
+		static string[] ModStoreFiles(ITelemetryGameMod mod)
+		{
+			return (string[])Internal("ModStore").GetMethod("Files", Any).Invoke(null, new object[] { mod });
+		}
+
+		static string NewTempFolderPath(string name)
+		{
+			return Path.Combine(Path.GetTempPath(), "x360ce." + name + "." + Guid.NewGuid().ToString("N"));
 		}
 
 		[TestMethod, TestCategory("plugins")]
-		[Description("The files parked are the mods' files the game's rows name and the files Install writes; parking and unparking move only those, keep their contents, keep a newer copy in the game's folder, and leave a file Windows holds open where it is, until it is moved again")]
-		public void Parking_moves_only_the_named_files_and_loses_none()
+		[Description("Download reads GitHub's latest release, its tag, the asset whose name the mod's DownloadFile matches and its SHA-256 digest, and on a publisher's page the first link whose file name matches, made absolute: Script Hook V's zip, never its SDK")]
+		public void Download_reads_the_release_from_github_and_the_link_from_the_page()
+		{
+			Type();
+			var enhanced = Mod("GTA5_Enhanced.exe", 2);
+			const string debug = "https://github.com/Chiheb-Bacha/ScriptHookVDotNetEnhanced/releases/download/v1.1.0.6/ScriptHookVDotNetEnhanced-v1.1.0.6-Debug.zip";
+			const string zip = "https://github.com/Chiheb-Bacha/ScriptHookVDotNetEnhanced/releases/download/v1.1.0.6/ScriptHookVDotNetEnhanced-v1.1.0.6.zip";
+			// As GitHub answers, with members the download does not read.
+			var json = "{\"url\":\"https://api.github.com/repos/Chiheb-Bacha/ScriptHookVDotNetEnhanced/releases/1\",\"tag_name\":\"v1.1.0.6\",\"name\":\"v1.1.0.6\",\"draft\":false,\"assets\":["
+				+ "{\"id\":1,\"name\":\"ScriptHookVDotNetEnhanced-v1.1.0.6-Debug.zip\",\"label\":null,\"uploader\":{\"login\":\"Chiheb-Bacha\",\"id\":185803421},\"size\":10,\"digest\":\"sha256:0000\",\"browser_download_url\":\"" + debug + "\"},"
+				+ "{\"id\":2,\"name\":\"ScriptHookVDotNetEnhanced-v1.1.0.6.zip\",\"label\":null,\"size\":20,\"digest\":\"sha256:f10da8819fa6814fb0a04553567d2516934eac96b16af06ad8f315f0da00473a\",\"browser_download_url\":\"" + zip + "\"}],"
+				+ "\"body\":\"Changes\\r\\n- one\"}";
+			var parse = Downloader.GetMethod("ParseRelease", Any);
+			var download = parse.Invoke(null, new object[] { json, enhanced.DownloadFile });
+			Assert.IsNotNull(download, "No asset found for " + enhanced.DownloadFile + ".");
+			Assert.AreEqual("v1.1.0.6", Field(download, "Release"), "The release is the tag.");
+			Assert.AreEqual(zip, Field(download, "Url"), "The asset taken is the zip the mod's DownloadFile names, not the first one.");
+			Assert.AreEqual("f10da8819fa6814fb0a04553567d2516934eac96b16af06ad8f315f0da00473a", Field(download, "Digest"), "The digest is the SHA-256 GitHub publishes.");
+			Assert.IsNull(Field(download, "Referer"), "A GitHub download needs no page as its Referer.");
+			// An asset uploaded before GitHub published digests has none.
+			var community = parse.Invoke(null, new object[] { "{\"tag_name\":\"v3.6.0\",\"assets\":[{\"name\":\"ScriptHookVDotNet.zip\",\"digest\":null,"
+				+ "\"browser_download_url\":\"https://github.com/scripthookvdotnet/scripthookvdotnet/releases/download/v3.6.0/ScriptHookVDotNet.zip\"}]}", Mod("GTA5.exe", 2).DownloadFile });
+			Assert.IsNotNull(community, "No asset found for Community Script Hook V .NET.");
+			Assert.AreEqual("v3.6.0", Field(community, "Release"));
+			Assert.IsNull(Field(community, "Digest"), "A digest was made up for an asset that has none.");
+			Assert.IsNull(parse.Invoke(null, new object[] { json, "^Other\\.zip$" }), "An asset of another name was taken.");
+			// What a server sends never throws past the download's own handling: the JSON null, an asset that is not on the web,
+			// and JSON that is no release, whose SerializationException the download words as "Could not download".
+			Assert.IsNull(parse.Invoke(null, new object[] { "null", enhanced.DownloadFile }), "The JSON null read as a release.");
+			Assert.IsNull(parse.Invoke(null, new object[] { json.Replace(zip, "file:///C:/ScriptHookVDotNetEnhanced-v1.1.0.6.zip"), enhanced.DownloadFile }),
+				"An asset whose address is not an http or https one was taken.");
+			// An answer that is not a release is either refused by the JSON reader, which the download turns into its words, or
+			// read with no assets: never taken as a release.
+			foreach (var notRelease in new[] { "<html>rate limit</html>", "[1,2]", "{\"assets\":\"none\"}" })
+			{
+				object read;
+				try
+				{
+					read = parse.Invoke(null, new object[] { notRelease, enhanced.DownloadFile });
+				}
+				catch (TargetInvocationException thrown)
+				{
+					Assert.IsInstanceOfType(thrown.InnerException, typeof(System.Runtime.Serialization.SerializationException),
+						notRelease + ": not the exception the download turns into its words.");
+					continue;
+				}
+				Assert.IsNull(read, notRelease + ": read as a release.");
+			}
+
+			// dev-c.com's table, the SDK linked first here so that only the mod's DownloadFile keeps it out.
+			var hook = Mod("GTA5_Enhanced.exe", 1);
+			const string page = "https://www.dev-c.com/gtav/scripthookv/";
+			var html = "<table border=\"1\" class=\"tftablew\" id=\"tfhover\"><tbody>"
+				+ "<tr><th>Version</th><td>v3889.0 / 1158.13</td></tr>"
+				+ "<tr><th>For developers</th><td><a href=\"/files/ScriptHookV_SDK_1.0.617.1a.zip\" target=\"_blank\">Download SDK</a></td></tr>"
+				+ "<tr><th>Download</th><td><a href='/files/ScriptHookV_3889.0_1158.13.zip' target=\"_blank\">Download</a></td></tr>"
+				+ "<tr><th>International support</th><td><a href=\"http://gtaforums.com/topic/932648-script-hook-v/\" rel=\"nofollow\">Topic on gtaforums</a></td></tr>"
+				+ "</tbody></table>";
+			var find = Downloader.GetMethod("FindLink", Any);
+			Assert.AreEqual("https://www.dev-c.com/files/ScriptHookV_3889.0_1158.13.zip", find.Invoke(null, new object[] { html, page, hook.DownloadFile }),
+				"Not Script Hook V's zip, made absolute against its page.");
+			Assert.IsNull(find.Invoke(null, new object[] { html.Replace("ScriptHookV_3889.0_1158.13.zip", "other.zip"), page, hook.DownloadFile }),
+				"The SDK, or another file, was taken for Script Hook V.");
+			// Links that are no web address, though their names match, are passed over, and the page's own zip is still found.
+			var odd = "<a href=\"http://[bad/ScriptHookV_1.0_1.0.zip\">x</a><a href=\"file:///C:/ScriptHookV_1.0_1.0.zip\">x</a>"
+				+ "<a href=\"javascript:get('ScriptHookV_1.0_1.0.zip')\">x</a><a href=\"mailto:ScriptHookV_1.0_1.0.zip\">x</a>"
+				+ "<a href=\"\">x</a>";
+			Assert.IsNull(find.Invoke(null, new object[] { odd, page, hook.DownloadFile }), "A link that is no web address was taken.");
+			Assert.AreEqual("https://www.dev-c.com/files/ScriptHookV_3889.0_1158.13.zip", find.Invoke(null, new object[] { odd + html, page, hook.DownloadFile }),
+				"Script Hook V's zip is not found after links that are no web address.");
+		}
+
+		[TestMethod, TestCategory("plugins")]
+		[Description("Extract writes into x360ce's copy only the files the mod's InstallFiles lists, each by its file name, whichever way the zip separates its folders and whatever case it uses, and records the release; a zip that lacks one, or is not a zip, writes nothing")]
+		public void Extract_takes_only_the_listed_files_and_refuses_a_zip_without_them()
+		{
+			Type();
+			var hook = Mod("GTA5_Enhanced.exe", 1);
+			var store = NewTempFolderPath("WheelTelemetryStore");
+			var refused = NewTempFolderPath("WheelTelemetryStore");
+			try
+			{
+				var zip = Zip("bin/ScriptHookV.dll", "bin\\xinput1_4.dll", "BIN/args.txt", "bin/dinput8.dll", "bin/NativeTrainer.asi", "readme.txt");
+				Assert.IsNull(Extract(zip, hook, store), "The zip was refused.");
+				CollectionAssert.AreEquivalent(new[] { "ScriptHookV.dll", "xinput1_4.dll", "args.txt", hook.Name + ".txt" },
+					Directory.GetFiles(store).Select(Path.GetFileName).ToArray(), "Only the listed files and the record are written: no trainer, no other edition's loader.");
+				Assert.AreEqual("zip bin\\xinput1_4.dll", File.ReadAllText(Path.Combine(store, "xinput1_4.dll")), "The file was not written whole.");
+				Assert.AreEqual("zip BIN/args.txt", File.ReadAllText(Path.Combine(store, "args.txt")));
+				var record = File.ReadAllLines(Path.Combine(store, hook.Name + ".txt"));
+				CollectionAssert.AreEqual(new[] { "Release=test release", "Url=https://www.example.com/test.zip", "SHA256=" + Downloader.GetMethod("Sha256", Any).Invoke(null, new object[] { zip }) },
+					record, "The record names the release, the zip's address and its SHA-256.");
+				Assert.AreEqual("Downloaded test release. Press Install.", ModState(hook, NewTempFolderPath("WheelTelemetryGame"), store), "The mod's line names the release downloaded.");
+
+				var problem = Extract(Zip("bin/ScriptHookV.dll", "bin/xinput1_4.dll"), hook, refused);
+				StringAssert.Contains(problem, "bin/args.txt", "The refusal does not name the file the zip lacks.");
+				Assert.IsFalse(Directory.Exists(refused), "A zip without every listed file had something written.");
+				StringAssert.Contains(Extract(Encoding.UTF8.GetBytes("<html>Download</html>"), hook, refused), "not a zip");
+				Assert.IsFalse(Directory.Exists(refused), "A page sent in place of the zip had something written.");
+				// A download cut short ends before the zip's directory, and no bytes at all are no zip either.
+				StringAssert.Contains(Extract(zip.Take(zip.Length / 2).ToArray(), hook, refused), "not a zip");
+				StringAssert.Contains(Extract(new byte[0], hook, refused), "not a zip");
+				Assert.IsFalse(Directory.Exists(refused), "A zip cut short had something written.");
+			}
+			finally
+			{
+				foreach (var folder in new[] { store, refused })
+					if (Directory.Exists(folder))
+						Directory.Delete(folder, true);
+			}
+		}
+
+		[TestMethod, TestCategory("plugins")]
+		[Description("Install copies x360ce's copy of the mods, args.txt included, and the script into the game's folder, and is refused before anything is downloaded; x360ce's start moves nothing; Remove leaves the game's folder as it was, moves a mod the person put there into x360ce's copy rather than delete it, and Install puts everything back without a new download")]
+		public void Install_and_remove_round_trip_keeps_x360ces_copy()
 		{
 			Type();
 			var game = NewGameFolder("GTA5_Enhanced.exe");
-			var parked = Path.Combine(Path.GetTempPath(), "x360ce.WheelTelemetryParked." + Guid.NewGuid().ToString("N"));
+			var data = NewTempFolderPath("WheelTelemetryData");
 			try
 			{
 				var exe = Path.Combine(game, "GTA5_Enhanced.exe");
-				var paths = (string[])Internal("GameParking").GetMethod("Paths", Any).Invoke(null, new object[] { PluginTelemetryData.Current, Find(exe) });
-				CollectionAssert.AreEqual(EnhancedParkPaths, paths, "The files parked are the mods' files, loader included, and the installed files.");
-				// A mod's other files, which the data does not name, and another mod's script stay.
-				var others = new[] { "ScriptHookVDotNet3.dll", "ScriptHookVDotNet.ini", "scripts\\Other.cs" };
-				foreach (var file in paths.Concat(others))
-				{
-					Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(game, file)));
-					File.WriteAllText(Path.Combine(game, file), "game " + file);
-				}
-				CollectionAssert.AreEqual(new string[0], Park("Park", paths, game, parked), "A file was not parked.");
-				foreach (var file in paths)
-				{
-					Assert.IsFalse(File.Exists(Path.Combine(game, file)), file + " is still in the game's folder.");
-					Assert.AreEqual("game " + file, File.ReadAllText(Path.Combine(parked, file)), file + " was not parked whole.");
-				}
-				foreach (var file in others.Concat(new[] { "GTA5_Enhanced.exe" }))
-					Assert.IsTrue(File.Exists(Path.Combine(game, file)), file + ", which the data does not name, was moved.");
+				var store = ModStoreFolder(data, game);
+				StringAssert.StartsWith(store, Path.Combine(data, "Mods") + "\\", "x360ce's copy is not in the plugin's own folder.");
+				var hook = Mod(exe, 1);
+				var net = Mod(exe, 2);
+				var empty = Files(game);
+				Assert.AreEqual("Not downloaded.", ModState(hook, game, store));
+				Assert.AreEqual("Press Download first: Script Hook V is not downloaded.", Installer("Install", exe, 37150, store));
+				CollectionAssert.AreEquivalent(empty, Files(game), "A refused Install wrote something.");
 
-				// A newer copy put into the game's folder while the old one is parked stays on unpark, and replaces it on the next park.
-				File.WriteAllText(Path.Combine(game, "ScriptHookV.dll"), "newer");
-				CollectionAssert.AreEqual(new string[0], Park("Unpark", paths, game, parked), "A file was not put back.");
-				Assert.AreEqual("newer", File.ReadAllText(Path.Combine(game, "ScriptHookV.dll")), "Unpark replaced the newer copy.");
-				Assert.AreEqual("game xinput1_4.dll", File.ReadAllText(Path.Combine(game, "xinput1_4.dll")), "The loader did not come back whole.");
-				CollectionAssert.AreEqual(new string[0], Park("Park", paths, game, parked));
-				Assert.AreEqual("newer", File.ReadAllText(Path.Combine(parked, "ScriptHookV.dll")), "Park kept the older copy.");
-				Assert.IsFalse(Directory.GetFiles(parked, "*.x360ce-moving", SearchOption.AllDirectories).Any(), "A move left a file half way.");
+				// Script Hook V downloaded; Script Hook V .NET Enhanced unzipped into the game's folder by hand.
+				Assert.IsNull(Extract(Zip("bin/ScriptHookV.dll", "bin/xinput1_4.dll", "bin/dinput8.dll", "bin/args.txt", "bin/NativeTrainer.asi"), hook, store));
+				var byHand = ModStoreFiles(net);
+				foreach (var file in byHand)
+					File.WriteAllText(Path.Combine(game, file), "hand " + file);
+				var before = Files(game);
+				Assert.IsNull(Installer("Install", exe, 37150, store), "Install was refused.");
+				var installed = before.Concat(new[] { "ScriptHookV.dll", "xinput1_4.dll", "args.txt", "scripts\\" + ScriptFileName, "scripts\\" + SettingsFileName }
+					.Select(x => Path.Combine(game, x))).ToArray();
+				CollectionAssert.AreEquivalent(installed, Files(game), "Install copies Script Hook V's files, args.txt included, and the script: no trainer, no other edition's loader.");
+				Assert.AreEqual("zip bin/args.txt", File.ReadAllText(Path.Combine(game, "args.txt")), "args.txt, which switches BattlEye off, is Script Hook V's.");
+				StringAssert.StartsWith(ModState(hook, game, store), "Installed: ScriptHookV.dll");
+				StringAssert.Contains(ModState(hook, game, store), "xinput1_4.dll", "ModState must show the xinput1_4.dll loader.");
+				// Deleting the loader while ScriptHookV.dll stays must show it as missing, not fully installed.
+				var loaderPath = Path.Combine(game, "xinput1_4.dll");
+				var loaderContent = File.ReadAllText(loaderPath);
+				File.Delete(loaderPath);
+				StringAssert.Contains(ModState(hook, game, store), "Missing: xinput1_4.dll", "Missing xinput1_4.dll loader must be reported.");
+				File.WriteAllText(loaderPath, loaderContent);
 
-				// A file the game still holds open stays where it is, both copies whole, and moves once it is let go.
-				Park("Unpark", paths, game, parked);
-				File.WriteAllText(Path.Combine(parked, "ScriptHookV.dll"), "older");
-				var held = Path.Combine(game, "ScriptHookV.dll");
-				using (new FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-					CollectionAssert.AreEqual(new[] { "ScriptHookV.dll" }, Park("Park", paths, game, parked), "A file held open was reported moved.");
-				Assert.AreEqual("newer", File.ReadAllText(held), "The file held open was lost.");
-				Assert.AreEqual("older", File.ReadAllText(Path.Combine(parked, "ScriptHookV.dll")), "The parked copy was lost.");
-				Assert.IsFalse(File.Exists(Path.Combine(game, "xinput1_4.dll")), "The files not held were not parked.");
-				CollectionAssert.AreEqual(new string[0], Park("Park", paths, game, parked), "The file let go was not parked.");
-				Assert.AreEqual("newer", File.ReadAllText(Path.Combine(parked, "ScriptHookV.dll")));
+				// Nothing moves by itself: x360ce's start leaves the game's folder as Install left it.
+				var plugin = Type().NewInstance();
+				((IPluginGameStart)plugin).DataFolder = data;
+				plugin.GamePath = exe;
+				((IPluginGameStart)plugin).Start();
+				CollectionAssert.AreEquivalent(installed, Files(game), "x360ce's start moved the game's files.");
+
+				Assert.IsNull(Installer("Remove", exe, store), "Remove was refused.");
+				CollectionAssert.AreEquivalent(empty, Files(game), "Remove left x360ce's files, or the mod put there by hand.");
+				foreach (var file in byHand)
+					Assert.AreEqual("hand " + file, File.ReadAllText(Path.Combine(store, file)), file + ", of which x360ce had no copy, was lost.");
+				foreach (var file in new[] { "ScriptHookV.dll", "xinput1_4.dll", "args.txt" })
+					Assert.IsTrue(File.Exists(Path.Combine(store, file)), "x360ce's copy lost " + file + ".");
+				StringAssert.StartsWith(ModState(net, game, store), "Downloaded ScriptHookVDotNet.asi", "A mod Remove moved into x360ce's copy is not shown as kept there.");
+
+				// Install again puts everything back, with no new download.
+				Assert.IsNull(Installer("Install", exe, 37150, store));
+				foreach (var file in byHand)
+					Assert.AreEqual("hand " + file, File.ReadAllText(Path.Combine(game, file)), file + " did not come back.");
+				Assert.IsNull(Installer("Remove", exe, store));
+				CollectionAssert.AreEquivalent(empty, Files(game));
 			}
 			finally
 			{
 				Directory.Delete(game, true);
-				if (Directory.Exists(parked))
-					Directory.Delete(parked, true);
-			}
-		}
-
-		[TestMethod, TestCategory("plugins")]
-		[Description("As x360ce starts, the plugin parks the mods of a Steam copy of a game only once Install was pressed for it, never of a copy from another launcher, and Remove puts parked mods back")]
-		public void Start_parks_the_mods_only_after_install_in_a_steam_copy()
-		{
-			Type();
-			var mods = new[] { "GTA5_Enhanced.exe", "ScriptHookV.dll", "xinput1_4.dll", "ScriptHookVDotNet.asi" };
-			var library = NewSteamLibrary(Tuple.Create(3240220, "Grand Theft Auto V Enhanced", mods));
-			var other = NewGameFolder(mods);
-			var data = Path.Combine(Path.GetTempPath(), "x360ce.WheelTelemetryData." + Guid.NewGuid().ToString("N"));
-			try
-			{
-				var steam = Path.Combine(library, "steamapps", "common", "Grand Theft Auto V Enhanced");
-				Func<string, IPluginGame> start = gamePath =>
-				{
-					var game = Type().NewInstance();
-					Assert.IsInstanceOfType(game, typeof(IPluginGameStart), "The plugin does not put its games right at start.");
-					((IPluginGameStart)game).DataFolder = data;
-					game.GamePath = gamePath;
-					((IPluginGameStart)game).Start();
-					return game;
-				};
-				var steamExe = Path.Combine(steam, "GTA5_Enhanced.exe");
-				var otherExe = Path.Combine(other, "GTA5_Enhanced.exe");
-				var before = Files(steam);
-				start(steamExe);
-				CollectionAssert.AreEquivalent(before, Files(steam), "Mods were moved before Install was pressed.");
-				Assert.IsFalse(Directory.Exists(data), "Something was written into the plugin's folder before Install.");
-
-				Assert.IsNull(Installer("Install", steamExe, 37150));
-				Assert.IsNull(Installer("Install", otherExe, 37150));
-				start(steamExe);
-				start(otherExe);
-				CollectionAssert.AreEquivalent(new[] { steamExe }, Files(steam), "The Steam copy still has files of its mods, or lost its own.");
-				var parked = (string)Internal("GameParking").GetMethod("Folder", Any).Invoke(null, new object[] { data, steam });
-				StringAssert.StartsWith(parked, Path.Combine(data, "Parked"), "The mods are not parked in the plugin's own folder.");
-				Assert.AreEqual(EnhancedParkPaths.Length, Directory.GetFiles(parked, "*", SearchOption.AllDirectories).Length, "Not every named file was parked.");
-				Assert.AreEqual(mods.Length + 2, Files(other).Length, "A copy from another launcher, which Play story mode cannot start, had its mods moved.");
-
-				// Remove deletes x360ce's own files, parked too, and puts the mods back where the person put them.
-				Assert.IsNull(Installer("Remove", steamExe, parked));
-				CollectionAssert.AreEquivalent(before, Files(steam), "Remove did not put the mods back, or left x360ce's files.");
-				start(steamExe);
-				CollectionAssert.AreEquivalent(before, Files(steam), "Mods were parked after Remove.");
-			}
-			finally
-			{
-				Directory.Delete(library, true);
-				Directory.Delete(other, true);
 				if (Directory.Exists(data))
 					Directory.Delete(data, true);
 			}
 		}
 
-		[TestMethod, TestCategory("plugins")]
-		[Description("Play story mode starts each edition of GTA V through Steam with BattlEye off: the app id comes from Steam's record of the copy, and the arguments from the game's row; a copy Steam did not install has none")]
-		public void Play_story_mode_starts_each_edition_through_steam_with_battleye_off()
+		[TestMethod, TestCategory("plugins"), TestCategory("internet")]
+		[Description("Download gets Script Hook V from dev-c.com, Community Script Hook V .NET and Script Hook V .NET Enhanced from GitHub, each into x360ce's copy with every file Install copies; the Enhanced zip's SHA-256 is the digest GitHub publishes")]
+		public void Download_gets_the_mods_from_their_official_sources()
 		{
 			Type();
-			var library = NewSteamLibrary(
-				Tuple.Create(3240220, "Grand Theft Auto V Enhanced", new[] { "GTA5_Enhanced.exe" }),
-				Tuple.Create(271590, "Grand Theft Auto V", new[] { "GTA5.exe" }));
-			var other = NewGameFolder("GTA5_Enhanced.exe");
+			var legacy = NewTempFolderPath("WheelTelemetryStore");
+			var enhanced = NewTempFolderPath("WheelTelemetryStore");
 			try
 			{
-				var steam = Internal("SteamGame");
-				Func<string, string> url = gamePath =>
+				// Two stores, as two game folders have: both Script Hook V .NETs name their files alike.
+				var downloads = new[]
 				{
-					var id = (int)steam.GetMethod("AppId", Any).Invoke(null, new object[] { gamePath });
-					return (string)steam.GetMethod("RunUrl", Any).Invoke(null, new object[] { id, Find(gamePath).LaunchArguments });
+					Tuple.Create(Mod("GTA5.exe", 1), legacy),
+					Tuple.Create(Mod("GTA5.exe", 2), legacy),
+					Tuple.Create(Mod("GTA5_Enhanced.exe", 2), enhanced),
 				};
-				var common = Path.Combine(library, "steamapps", "common");
-				Assert.AreEqual("steam://run/3240220//-nobattleye/", url(Path.Combine(common, "Grand Theft Auto V Enhanced", "GTA5_Enhanced.exe")), "GTA V Enhanced.");
-				Assert.AreEqual("steam://run/271590//-nobattleye/", url(Path.Combine(common, "Grand Theft Auto V", "GTA5.exe")), "GTA V Legacy.");
-				Assert.AreEqual(0, (int)steam.GetMethod("AppId", Any).Invoke(null, new object[] { Path.Combine(other, "GTA5_Enhanced.exe") }), "A copy Steam did not install has a Steam app id.");
-				Assert.AreEqual("steam://run/1551360", (string)steam.GetMethod("RunUrl", Any).Invoke(null, new object[] { 1551360, "" }), "A game without arguments.");
-				var reason = (string)Internal("StoryMode").GetMethod("Unavailable", Any).Invoke(null, new object[] { PluginTelemetryData.Current, Find(Path.Combine(other, "GTA5_Enhanced.exe")), Path.Combine(other, "GTA5_Enhanced.exe"), "C:\\Data" });
-				StringAssert.Contains(reason, "Steam", "A copy Steam did not install does not say why Play story mode is greyed.");
+				var release = Internal("ModStore").GetMethod("Release", Any);
+				foreach (var download in downloads)
+				{
+					var mod = download.Item1;
+					var problem = (string)Downloader.GetMethod("Download", Any).Invoke(null, new object[] { mod, download.Item2 });
+					Assert.IsNull(problem, problem);
+					foreach (var file in ModStoreFiles(mod))
+						Assert.IsTrue(File.Exists(Path.Combine(download.Item2, file)), mod.Name + ": " + file + " was not downloaded.");
+					var name = (string)release.Invoke(null, new object[] { download.Item2, mod });
+					Assert.IsFalse(string.IsNullOrEmpty(name), mod.Name + ": no release recorded.");
+					Console.WriteLine(mod.Name + ": release " + name + ", " + File.ReadAllLines(Path.Combine(download.Item2, mod.Name + ".txt"))[1]);
+				}
+
+				var net = downloads[2].Item1;
+				var answer = (byte[])Downloader.GetMethod("Get", Any).Invoke(null, new object[] { "https://api.github.com/repos/Chiheb-Bacha/ScriptHookVDotNetEnhanced/releases/latest", null, "application/vnd.github+json" });
+				var published = Downloader.GetMethod("ParseRelease", Any).Invoke(null, new object[] { Encoding.UTF8.GetString(answer), net.DownloadFile });
+				var digest = (string)Field(published, "Digest");
+				Assert.IsNotNull(digest, "GitHub publishes no digest for " + net.Name + "'s zip any more.");
+				var sha256 = File.ReadAllLines(Path.Combine(enhanced, net.Name + ".txt")).Single(x => x.StartsWith("SHA256="));
+				Assert.AreEqual("SHA256=" + digest, sha256, "The zip downloaded is not the one GitHub publishes.");
+				Console.WriteLine(net.Name + ": GitHub's digest sha256:" + digest + " matches the zip downloaded.");
 			}
 			finally
 			{
-				Directory.Delete(library, true);
-				Directory.Delete(other, true);
+				foreach (var folder in new[] { legacy, enhanced })
+					if (Directory.Exists(folder))
+						Directory.Delete(folder, true);
 			}
 		}
 
@@ -910,19 +1038,26 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("plugins"), TestCategory("ui")]
-		[Description("One page made from a game's rows: the actions and the port across the top; GTA V puts its warnings before its steps and shows its mods, with the loader and Script Hook V .NET each edition needs, and Install; Forza Horizon 6 shows its steps with the port and no Install; every control is named and none hidden")]
+		[Description("One page made from a game's rows: the actions and the port across the top; GTA V puts its warnings before its steps and shows the mods each edition needs, installed or not downloaded, with Download, Install and Remove, Install greyed until every mod is downloaded or in the game's folder; Forza Horizon 6 shows its steps with the port and no Download or Install; every control is named and none hidden")]
 		public void The_page_is_made_from_the_games_rows()
 		{
 			Type();
-			var folder = NewGameFolder("GTA5.exe", "GTA5_Enhanced.exe", "ForzaHorizon6.exe", "ScriptHookV.dll", "ScriptHookVDotNet.asi", "ScriptHookVDotNet3.dll");
+			var folder = NewGameFolder(
+				"GTA5.exe", "GTA5_Enhanced.exe", "PlayGTAV.exe", "ForzaHorizon6.exe",
+				"ScriptHookV.dll", "dinput8.dll", "xinput1_4.dll", "args.txt",
+				"ScriptHookVDotNet.asi", "ScriptHookVDotNet.ini", "ScriptHookVDotNet2.dll", "ScriptHookVDotNet3.dll", "MinHook.x64.dll");
+			var empty = NewGameFolder("GTA5_Enhanced.exe");
+			var data = NewTempFolderPath("WheelTelemetryData");
 			try
 			{
 				Ui.OnUiThread(() =>
 				{
-					foreach (var exe in new[] { "GTA5.exe", "GTA5_Enhanced.exe", "ForzaHorizon6.exe" })
+					foreach (var path in new[] { "GTA5.exe", "GTA5_Enhanced.exe", "ForzaHorizon6.exe" }.Select(x => Path.Combine(folder, x)).Concat(new[] { Path.Combine(empty, "GTA5_Enhanced.exe") }))
 					{
+						var exe = Path.GetFileName(path);
 						var game = Type().NewInstance();
-						game.GamePath = Path.Combine(folder, exe);
+						((IPluginGameStart)game).DataFolder = data;
+						game.GamePath = path;
 						using (var form = new Form())
 						using (var page = (Control)Activator.CreateInstance(Type().ControlType, game))
 						{
@@ -954,7 +1089,8 @@ namespace x360ce.Tests
 								Assert.IsNull(named("Warning1Label"), "Forza Horizon 6 has no warnings.");
 								Assert.IsNull(named("InstallButton"), "Install shows only for a game whose rows name files.");
 								Assert.IsNull(named("Mod1ValueLabel"), "Forza Horizon 6 needs no mods.");
-							Assert.IsNull(named("PlayStoryModeButton"), "Play story mode shows only for a game with mods.");
+								Assert.IsNull(named("DownloadButton"), "Download shows only for a game with mods.");
+								Assert.IsNull(named("PlayButton"), "Play shows only for a game with custom launch.");
 								Assert.AreEqual("Set Data Out IP Port to 37150.", named("Step4Label").Text, "A step shows the port on the page.");
 								portBox.Value = 5301;
 								Application.DoEvents();
@@ -968,28 +1104,39 @@ namespace x360ce.Tests
 							var warnings = string.Join(" ", controls.Where(x => x.Name.StartsWith("Warning")).Select(x => x.Text));
 							foreach (var words in new[] { "Story mode only", "BattlEye", "GTA Online", "ban" })
 								StringAssert.Contains(warnings, words);
-							Assert.AreEqual("http://www.dev-c.com/gtav/scripthookv/", link("Mod1LinkLabel"));
-							Assert.IsNotNull(named("InstallButton"));
-							Assert.IsFalse(named("RemoveButton").Enabled, "Remove with nothing installed.");
-							var play = named("PlayStoryModeButton");
-							Assert.AreSame(actions, play.Parent, exe + ": Play story mode is with the actions.");
-							Assert.IsFalse(play.Enabled, exe + ": Play story mode for a copy Steam did not install.");
-							StringAssert.Contains(named("StoryModeValueLabel").Text, "Steam", exe + ": the page does not say why Play story mode is greyed.");
-							var loader = exe == "GTA5.exe" ? "dinput8.dll" : "xinput1_4.dll";
-							Assert.AreEqual("Not found: " + loader + ".", named("Mod2ValueLabel").Text,
-								exe + " loads Script Hook V with " + loader + ".");
-							StringAssert.StartsWith(named("Mod1ValueLabel").Text, "Found ScriptHookV.dll");
+							Assert.AreEqual("https://www.dev-c.com/gtav/scripthookv/", link("Mod1LinkLabel"));
+							Assert.IsNull(named("Mod3ValueLabel"), exe + ": two mods, Script Hook V and a Script Hook V .NET.");
+							Assert.IsNull(named("StoryModeValueLabel"), exe + ": no story mode row.");
+							var download = named("DownloadButton");
+							Assert.AreSame(actions, download.Parent, exe + ": Download is with the actions.");
+							Assert.IsTrue(download.Enabled, exe + ": Download greyed.");
+							var play = named("PlayButton");
+							Assert.IsNotNull(play, exe + ": custom launch button missing on page.");
+							Assert.AreSame(actions, play.Parent, exe + ": PlayButton is with the actions.");
+							Assert.AreEqual("Play Story Mode (no BattlEye)", play.Text, exe + ": PlayButton text.");
+							Assert.AreEqual(exe == "GTA5.exe"
+								? "https://github.com/scripthookvdotnet/scripthookvdotnet/releases"
+								: "https://github.com/Chiheb-Bacha/ScriptHookVDotNetEnhanced/releases", link("Mod2LinkLabel"));
+							if (path.StartsWith(empty))
+							{
+								Assert.AreEqual("Not downloaded.", named("Mod1ValueLabel").Text);
+								Assert.AreEqual("Not downloaded.", named("Mod2ValueLabel").Text);
+								Assert.IsFalse(named("InstallButton").Enabled, "Install before the mods are downloaded.");
+								Assert.IsFalse(named("RemoveButton").Enabled, "Remove with nothing in the game's folder.");
+								Assert.IsFalse(play.Enabled, "PlayButton must be disabled when PlayGTAV.exe is missing.");
+								continue;
+							}
+							Assert.IsTrue(play.Enabled, exe + ": PlayButton greyed, even though PlayGTAV.exe is in the folder.");
+							Assert.IsTrue(named("InstallButton").Enabled, exe + ": Install greyed, with every mod in the game's folder.");
+							Assert.IsTrue(named("RemoveButton").Enabled, exe + ": Remove greyed, with the mods' files in the game's folder.");
+							StringAssert.StartsWith(named("Mod1ValueLabel").Text, "Installed: ScriptHookV.dll");
+							StringAssert.Contains(named("Mod1ValueLabel").Text, exe == "GTA5.exe" ? "dinput8.dll" : "xinput1_4.dll",
+								exe + ": Script Hook V status must show the loader DLL.");
 							if (exe == "GTA5.exe")
-							{
-								Assert.AreEqual("https://github.com/scripthookvdotnet/scripthookvdotnet/releases", link("Mod3LinkLabel"));
-								StringAssert.StartsWith(named("Mod3ValueLabel").Text, "Found ScriptHookVDotNet3.dll");
-							}
+								StringAssert.StartsWith(named("Mod2ValueLabel").Text, "Installed: ScriptHookVDotNet3.dll");
 							else
-							{
-								Assert.AreEqual("https://www.gta5-mods.com/tools/script-hook-v-net-enhanced", link("Mod3LinkLabel"));
-								StringAssert.Contains(named("Mod3ValueLabel").Text, "which is not Script Hook V .NET Enhanced",
+								StringAssert.Contains(named("Mod2ValueLabel").Text, "which is not Script Hook V .NET Enhanced",
 									"A Script Hook V .NET that does not name itself Enhanced is the wrong one for GTA V Enhanced.");
-							}
 						}
 					}
 				});
@@ -997,6 +1144,139 @@ namespace x360ce.Tests
 			finally
 			{
 				Directory.Delete(folder, true);
+				Directory.Delete(empty, true);
+				if (Directory.Exists(data))
+					Directory.Delete(data, true);
+			}
+		}
+
+		[TestMethod, TestCategory("plugins"), TestCategory("ui"), TestCategory("languages")]
+		[Description("GTA V custom launch targets PlayGTAV.exe in the same folder with -nobattleye, and MainControl shows the launch button right after the Game dropdown and before Add Game... cleanly in every language")]
+		public void Custom_launch_targets_PlayGTAV_and_shows_on_game_bar_before_Add_Game()
+		{
+			var type = Type();
+			var manager = TestControllerDevice.Manager;
+			var withLauncher = NewGameFolder("GTA5_Enhanced.exe", "GTA5.exe", "PlayGTAV.exe", "ForzaHorizon6.exe", "F1_25.exe");
+			var withoutLauncher = NewGameFolder("GTA5_Enhanced.exe");
+			var oldManager = PluginManager.Current;
+			var oldCloud = Global.CloudClient;
+			var oldTheme = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Theme;
+			var oldLook = JocysCom.ClassLibrary.Controls.ControlsHelper.LookFromTheme;
+			try
+			{
+				// 1. Contract & target resolution: PlayGTAV.exe in the same folder, NOT GTA5_Enhanced.exe.
+				foreach (var exeName in new[] { "GTA5_Enhanced.exe", "GTA5.exe" })
+				{
+					var exePath = Path.Combine(withLauncher, exeName);
+					var launch = manager.GetGameLaunch(exePath);
+					Assert.IsNotNull(launch, exeName + " should offer custom launch.");
+					Assert.AreEqual(Path.Combine(withLauncher, "PlayGTAV.exe"), launch.FilePath, exeName + " must launch PlayGTAV.exe in the same folder.");
+					Assert.AreEqual("-nobattleye", launch.Arguments, exeName + " must pass -nobattleye.");
+					Assert.AreEqual(withLauncher, launch.WorkingDirectory, exeName + " working directory must be the game folder.");
+					Assert.AreEqual("Play Story Mode (no BattlEye)", launch.Label);
+					Assert.IsTrue(launch.Enabled, exeName + " launch should be enabled when PlayGTAV.exe exists.");
+				}
+				var missingLaunch = manager.GetGameLaunch(Path.Combine(withoutLauncher, "GTA5_Enhanced.exe"));
+				Assert.IsNotNull(missingLaunch, "Missing PlayGTAV.exe still declares the launch button.");
+				Assert.IsFalse(missingLaunch.Enabled, "Missing PlayGTAV.exe must disable the button.");
+				StringAssert.Contains(missingLaunch.Description, "PlayGTAV.exe");
+
+				Assert.IsNull(manager.GetGameLaunch(Path.Combine(withLauncher, "ForzaHorizon6.exe")), "Forza Horizon 6 needs no custom launch.");
+				Assert.IsNull(manager.GetGameLaunch(Path.Combine(withLauncher, "F1_25.exe")), "F1 25 needs no custom launch.");
+
+				// 2. Host Game bar placement, visibility, and layout across all 11 languages.
+				Ui.OnUiThread(() =>
+				{
+					if (Global.CloudClient == null)
+						Global.CloudClient = new CloudClient();
+					PluginManager.Current = manager;
+					JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light);
+					var problems = new List<string>();
+					using (var form = new BaseFormWithHeader())
+					using (var main = new MainControl { Dock = DockStyle.Fill })
+					{
+						form.Size = PadPageShortWindowTest.MinimumWindowSize();
+						form.Controls.Add(main);
+						form.Controls.SetChildIndex(main, 0);
+						var x360ceGame = new UserGame { FileName = "x360ce.exe", FileProductName = "X360CE", FullPath = Path.Combine(withLauncher, "x360ce.exe") };
+						var gtaGame = new UserGame { FileName = "GTA5_Enhanced.exe", FileProductName = "Grand Theft Auto V Enhanced", FullPath = Path.Combine(withLauncher, "GTA5_Enhanced.exe") };
+						var forzaGame = new UserGame { FileName = "ForzaHorizon6.exe", FileProductName = "Forza Horizon 6", FullPath = Path.Combine(withLauncher, "ForzaHorizon6.exe") };
+						main.GameToCustomizeComboBox.ComboBox.DisplayMember = nameof(UserGame.DisplayName);
+						main.GameToCustomizeComboBox.Items.Add(x360ceGame);
+						main.GameToCustomizeComboBox.Items.Add(gtaGame);
+						main.GameToCustomizeComboBox.Items.Add(forzaGame);
+						JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Apply(form);
+						JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.Register(main);
+						form.Show();
+						Application.DoEvents();
+
+						main.UpdateGameLaunchButton(x360ceGame);
+						Assert.IsFalse(main.LaunchGameButton.Visible, "x360ce.exe must not show LaunchGameButton.");
+
+						main.UpdateGameLaunchButton(forzaGame);
+						Assert.IsFalse(main.LaunchGameButton.Visible, "ForzaHorizon6.exe must not show LaunchGameButton.");
+
+						main.GameToCustomizeComboBox.SelectedItem = gtaGame;
+						main.UpdateGameLaunchButton(gtaGame);
+						Application.DoEvents();
+						Assert.IsTrue(main.LaunchGameButton.Visible, "GTA5_Enhanced.exe must show LaunchGameButton.");
+						Assert.IsTrue(main.LaunchGameButton.Enabled, "GTA5_Enhanced.exe LaunchGameButton must be enabled when PlayGTAV.exe exists.");
+						Assert.AreEqual("Play Story Mode (no BattlEye)", main.LaunchGameButton.Text);
+						Assert.IsTrue(main.LaunchGameButton.Bounds.Left >= main.GameToCustomizeComboBox.Bounds.Right,
+							"LaunchGameButton must sit to the right of GameToCustomizeComboBox.");
+						Assert.IsTrue(main.LaunchGameButton.Bounds.Right <= main.AddGameButton.Bounds.Left,
+							"LaunchGameButton must sit before AddGameButton.");
+
+						var bar = main.GamesToolStrip;
+						foreach (var language in AppLanguages.All)
+						{
+							AppLanguages.Use(language);
+							Application.DoEvents();
+							var visible = bar.Items.Cast<ToolStripItem>().Where(x => x.Available).ToList();
+							ToolStripItem prev = null;
+							foreach (var item in visible)
+							{
+								if (item.Placement != ToolStripItemPlacement.Main)
+									problems.Add(language.Culture + ": " + item.Name + " pushed off bar");
+								else if (item.Bounds.Width <= 0 || item.Bounds.Right > bar.ClientSize.Width + 1)
+									problems.Add(language.Culture + ": " + item.Name + " outside bar " + item.Bounds + " vs " + bar.ClientSize);
+								if (item != main.GameToCustomizeComboBox)
+								{
+									var preferred = item.GetPreferredSize(System.Drawing.Size.Empty).Width;
+									if (item.Bounds.Width < preferred - 1)
+										problems.Add(language.Culture + ": " + item.Name + " clipped (" + item.Bounds.Width + " < " + preferred + ")");
+								}
+								if (prev != null && item.Bounds.Left < prev.Bounds.Right)
+									problems.Add(language.Culture + ": " + item.Name + " overlaps " + prev.Name);
+								prev = item;
+							}
+							if (main.GameToCustomizeComboBox.Bounds.Width < 100)
+								problems.Add(language.Culture + ": GameToCustomizeComboBox too narrow (" + main.GameToCustomizeComboBox.Bounds.Width + "px)");
+						}
+						AppLanguages.Use(AppLanguages.All[0]);
+
+						// Disabling the plugin hides the launch button immediately.
+						manager.SetEnabled(PluginName, false);
+						Application.DoEvents();
+						Assert.IsFalse(main.LaunchGameButton.Visible, "Disabling the plugin must hide LaunchGameButton.");
+						manager.SetEnabled(PluginName, true);
+						Application.DoEvents();
+						Assert.IsTrue(main.LaunchGameButton.Visible, "Re-enabling the plugin must restore LaunchGameButton.");
+					}
+					Assert.AreEqual(0, problems.Count, string.Join(Environment.NewLine, problems));
+				});
+			}
+			finally
+			{
+				AppLanguages.Use(AppLanguages.All[0]);
+				if (!manager.GameTypes.Any(x => x.File.Name == PluginName))
+					manager.SetEnabled(PluginName, true);
+				PluginManager.Current = oldManager;
+				JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(oldTheme);
+				JocysCom.ClassLibrary.Controls.ControlsHelper.LookFromTheme = oldLook;
+				Global.CloudClient = oldCloud;
+				Directory.Delete(withLauncher, true);
+				Directory.Delete(withoutLauncher, true);
 			}
 		}
 

@@ -6,6 +6,8 @@ CREATE TABLE [x360ce].[TelemetryGameMod] (
     [DetectFile]         NVARCHAR (256)   CONSTRAINT [DF_TelemetryGameMod_DetectFile] DEFAULT ('') NOT NULL,
     [DetectProduct]      NVARCHAR (128)   CONSTRAINT [DF_TelemetryGameMod_DetectProduct] DEFAULT ('') NOT NULL,
     [Url]                NVARCHAR (512)   CONSTRAINT [DF_TelemetryGameMod_Url] DEFAULT ('') NOT NULL,
+    [DownloadFile]       NVARCHAR (256)   CONSTRAINT [DF_TelemetryGameMod_DownloadFile] DEFAULT ('') NOT NULL,
+    [InstallFiles]       NVARCHAR (1024)  CONSTRAINT [DF_TelemetryGameMod_InstallFiles] DEFAULT ('') NOT NULL,
     CONSTRAINT [PK_TelemetryGameMod] PRIMARY KEY CLUSTERED ([TelemetryGameModId] ASC),
     CONSTRAINT [FK_TelemetryGameMod_TelemetryGame] FOREIGN KEY ([TelemetryGameId]) REFERENCES [x360ce].[TelemetryGame] ([TelemetryGameId]) ON DELETE CASCADE
 );

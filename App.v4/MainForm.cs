@@ -166,7 +166,7 @@ namespace x360ce.App
 
 		private void Global_UpdateControlFromStates(object sender, EventArgs e)
 		{
-			var currentGameFileName = SettingsManager.CurrentGame?.FileName;
+			var currentGameFileName = SettingsManager.ActiveGame?.FileName;
 			var helper = Global.DHelper;
 			// Whether the states were read back from XInput on the last pass. Without that there is
 			// no evidence either way, and a light which says everything is well on no evidence is
@@ -174,7 +174,7 @@ namespace x360ce.App
 			// that requests it: the two part company whenever the XInput library is not loaded, and
 			// then nothing is read while the setting still says everything is being watched.
 			var checking = helper != null && helper.XiStatesRead;
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			var routing = x360ce.App.DInput.DeviceRouting.Current;
 			for (var i = 0; i < 4; i++)
 			{
@@ -588,6 +588,7 @@ namespace x360ce.App
 			Global.UpdateControlFromStates += Global_UpdateControlFromStates;
 			// Map event handler.
 			SettingsManager.CurrentGame_PropertyChanged += CurrentGame_PropertyChanged;
+			SettingsManager.ActiveGame_PropertyChanged += ActiveGame_PropertyChanged;
 			JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ThemeChanged += FormsTheme_ThemeChanged;
 			Main.OptionsPanel.MinimizeToTrayCheckBox.Checked = SettingsManager.Options.MinimizeToTray;
 			Main.OptionsPanel.MinimizeToTrayCheckBox.CheckedChanged += MinimizeToTrayCheckBox_CheckedChanged;
@@ -1699,6 +1700,7 @@ namespace x360ce.App
 				// Static events keep this window alive and call into its disposed controls, also when it
 				// is disposed without being closed.
 				SettingsManager.CurrentGame_PropertyChanged -= CurrentGame_PropertyChanged;
+				SettingsManager.ActiveGame_PropertyChanged -= ActiveGame_PropertyChanged;
 				JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ThemeChanged -= FormsTheme_ThemeChanged;
 				Global.UpdateControlFromStates -= Global_UpdateControlFromStates;
 				SettingsManager.Current.SettingChanged -= Current_SettingChanged;
@@ -1785,6 +1787,16 @@ namespace x360ce.App
 				Main.GameToCustomizeComboBox.ComboBox.SelectedItem = game;
 				Main.GameToCustomizeComboBox.SelectedIndexChanged += Main.GameToCustomizeComboBox_SelectedIndexChanged;
 			}
+			Main.UpdateGameLaunchButton(game);
+		}
+
+		/// <summary>Another game is emulated: the Game list says which.</summary>
+		private void ActiveGame_PropertyChanged(object sender, PropertyChangedEventArgs e)
+		{
+			// The event is static and can arrive while the window is going away; its controls are gone then.
+			if (e != null || Main == null || IsDisposed || Disposing)
+				return;
+			Main.ShowActiveGame();
 		}
 
 		/// <summary>
@@ -1800,6 +1812,7 @@ namespace x360ce.App
 		protected override void OnFormClosed(FormClosedEventArgs e)
 		{
 			SettingsManager.CurrentGame_PropertyChanged -= CurrentGame_PropertyChanged;
+			SettingsManager.ActiveGame_PropertyChanged -= ActiveGame_PropertyChanged;
 			JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ThemeChanged -= FormsTheme_ThemeChanged;
 			DeviceDetector.UnregisterDeviceInterface(_DeviceNotification);
 			_DeviceNotification = IntPtr.Zero;
@@ -1960,7 +1973,7 @@ namespace x360ce.App
 		{
 			if (Program.IsClosing || IsDisposed)
 				return;
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			var mapped = game == null ? new UserDevice[0] : SettingsManager.GetMappedDevices(game.FileName, true);
 			bool anyGone;
 			var note = DeviceChangeNote(_deviceOnline, SettingsManager.UserDevices.ItemsToArraySynchronized(), mapped, out anyGone);

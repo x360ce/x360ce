@@ -120,6 +120,20 @@ namespace x360ce.App.Plugins
 				type.Start(paths);
 		}
 
+		/// <summary>The custom launch button offered by the first loaded game plugin for this game, or null when none offers one.</summary>
+		public PluginGameLaunch GetGameLaunch(string gamePath)
+		{
+			if (string.IsNullOrEmpty(gamePath))
+				return null;
+			foreach (var type in _gameTypes)
+			{
+				var launch = type.GetLaunch(gamePath);
+				if (launch != null)
+					return launch;
+			}
+			return null;
+		}
+
 		/// <summary>The kind of device with this product GUID, or null when no loaded plugin adds it.</summary>
 		public PluginDeviceType FindDeviceType(Guid productGuid)
 		{
@@ -160,6 +174,10 @@ namespace x360ce.App.Plugins
 				_scanDebounce.Dispose();
 		}
 
+		/// <summary>Embedded plugin assemblies already loaded into this process, keyed by host assembly and resource name.</summary>
+		static readonly object EmbeddedAssembliesLock = new object();
+		static readonly Dictionary<string, Assembly> EmbeddedAssemblies = new Dictionary<string, Assembly>(StringComparer.Ordinal);
+
 		/// <summary>Loads the plugins embedded in this program. Called by <see cref="Start"/>; on its own, it loads no folder.</summary>
 		public void LoadEmbedded()
 		{
@@ -178,10 +196,38 @@ namespace x360ce.App.Plugins
 					Add(file);
 					continue;
 				}
-				var bytes = ReadEmbeddedBytes(name);
-				if (bytes != null)
-					Load(file, bytes, null);
+				LoadEmbeddedResource(file, true, false);
 			}
+		}
+
+		void LoadEmbeddedResource(PluginFile file, bool add, bool ticked)
+		{
+			if (_embedded == null)
+				return;
+			var key = _embedded.FullName + "|" + file.Source;
+			Assembly cached;
+			lock (EmbeddedAssembliesLock)
+				EmbeddedAssemblies.TryGetValue(key, out cached);
+			if (cached != null)
+			{
+				LoadAssembly(file, () => cached, add, ticked);
+				return;
+			}
+			var bytes = ReadEmbeddedBytes(file.Source);
+			if (bytes == null)
+				return;
+			LoadAssembly(file, () =>
+			{
+				lock (EmbeddedAssembliesLock)
+				{
+					Assembly existing;
+					if (EmbeddedAssemblies.TryGetValue(key, out existing))
+						return existing;
+					var loaded = Assembly.Load(bytes);
+					EmbeddedAssemblies[key] = loaded;
+					return loaded;
+				}
+			}, add, ticked);
 		}
 
 		byte[] ReadEmbeddedBytes(string resourceName)
@@ -307,9 +353,7 @@ namespace x360ce.App.Plugins
 			file.Enabled = true;
 			if (file.Embedded)
 			{
-				var bytes = ReadEmbeddedBytes(file.Source);
-				if (bytes != null)
-					Load(file, bytes, null, false, true);
+				LoadEmbeddedResource(file, false, true);
 				return;
 			}
 			if (Trust(file.Signer, OwnSigner, _allowThirdParty()) == PluginTrust.Refused)
@@ -372,9 +416,14 @@ namespace x360ce.App.Plugins
 		/// <param name="ticked">True when the person ticked the plugin just now, so it loads even when it is off by default.</param>
 		void Load(PluginFile file, byte[] bytes, byte[] symbols, bool add = true, bool ticked = false)
 		{
+			LoadAssembly(file, () => symbols == null ? Assembly.Load(bytes) : Assembly.Load(bytes, symbols), add, ticked);
+		}
+
+		void LoadAssembly(PluginFile file, Func<Assembly> loadAssembly, bool add, bool ticked)
+		{
 			try
 			{
-				file.Assembly = symbols == null ? Assembly.Load(bytes) : Assembly.Load(bytes, symbols);
+				file.Assembly = loadAssembly();
 				if (StaysOff(file, ticked))
 				{
 					file.Enabled = false;
@@ -799,6 +848,36 @@ namespace x360ce.App.Plugins
 			if (start != null && manager != null && !string.IsNullOrEmpty(manager.Folder))
 				start.DataFolder = Path.Combine(Path.GetDirectoryName(manager.Folder.TrimEnd('\\')), PluginManager.DataFolderName, File.Name);
 			return game;
+		}
+
+		/// <summary>The custom launch button this plugin offers for the game at <paramref name="gamePath"/>, or null when it offers none.</summary>
+		/// <remarks>An exception switches the plugin off until x360ce starts again, as one from any other member does.</remarks>
+		public PluginGameLaunch GetLaunch(string gamePath)
+		{
+			if (Faulted || !typeof(IPluginGameLaunch).IsAssignableFrom(Type) || string.IsNullOrEmpty(gamePath))
+				return null;
+			if (!IsFor(Path.GetFileName(gamePath)))
+				return null;
+			try
+			{
+				var game = NewInstance();
+				try
+				{
+					game.GamePath = gamePath;
+					return ((IPluginGameLaunch)game).GetLaunch();
+				}
+				finally
+				{
+					var disposable = game as IDisposable;
+					if (disposable != null)
+						disposable.Dispose();
+				}
+			}
+			catch (Exception ex)
+			{
+				Fault(ex);
+				return null;
+			}
 		}
 
 		/// <summary>Lets the plugin put each game it is for right as x360ce starts, when it implements <see cref="IPluginGameStart"/>.</summary>

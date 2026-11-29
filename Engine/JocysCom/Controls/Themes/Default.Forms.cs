@@ -113,26 +113,13 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			}
 			if (!changed && !themeChanged)
 				return;
-			// What is on each window shown is restyled unseen and drawn again once, whole, rather than control by control as
-			// each changes. A window itself keeps drawing: Windows stops drawing one by taking away its visibility.
-			var forms = Application.OpenForms.Cast<Form>().ToArray();
-			var shown = forms.Where(x => x.IsHandleCreated && x.Visible).ToArray();
-			var paused = shown.SelectMany(x => x.Controls.Cast<Control>()).Where(x => x.IsHandleCreated && x.Visible).ToArray();
-			foreach (var control in paused)
-				ControlsHelper.SuspendDrawing(control);
-			try
+			// What is on each window shown is restyled unseen and drawn again once, whole.
+			ControlsHelper.ChangeUnseen(() =>
 			{
-				foreach (var form in forms)
+				foreach (var form in Application.OpenForms.Cast<Form>().ToArray())
 					Apply(form);
 				ThemeChanged?.Invoke(null, EventArgs.Empty);
-			}
-			finally
-			{
-				foreach (var control in paused)
-					ControlsHelper.ResumeDrawing(control);
-				foreach (var form in shown)
-					form.Invalidate(false);
-			}
+			});
 		}
 
 		static void SystemEvents_UserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
@@ -2420,10 +2407,18 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		static readonly FieldInfo ArrowSizeField = DropDownLayoutType?.GetField("dropDownArrowSize", BindingFlags.Static | BindingFlags.NonPublic)
 			?? DropDownLayoutType?.GetField("s_dropDownArrowSize", BindingFlags.Static | BindingFlags.NonPublic);
 
+		/// <summary>
+		/// Lays a tool bar item's picture and text out again, a method of the layout's own: the layout keeps where it put them
+		/// until the item's bounds change, and a wider room round the arrow need not change them.
+		/// </summary>
+		static readonly MethodInfo ItemLayoutAgainMethod = DropDownLayoutType?.BaseType?.GetMethod("PerformLayout",
+			BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+
 		/// <summary>The layout of a drop-down button, or null where the runtime does not show it.</summary>
 		static object DropDownLayout(ToolStripItem item)
 		{
-			if (ItemLayoutProperty == null || ArrowPaddingField == null || ArrowSizeField == null || !(item is ToolStripDropDownButton))
+			if (ItemLayoutProperty == null || ArrowPaddingField == null || ArrowSizeField == null || ItemLayoutAgainMethod == null
+				|| !(item is ToolStripDropDownButton))
 				return null;
 			var layout = ItemLayoutProperty.GetValue(item, null);
 			return DropDownLayoutType.IsInstanceOfType(layout) ? layout : null;
@@ -2481,7 +2476,11 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				var room = Math.Max(0, Pixels(ComboBoxPadding * 2 + ComboBoxArrowColumn) - Pixels(ButtonPadding) - ((Size)ArrowSizeField.GetValue(null)).Width);
 				var arrowPadding = wpf && HasListArrow(item) ? new Padding(room / 2, 0, room - room / 2, 0) : own.ArrowPadding;
 				if ((Padding)ArrowPaddingField.GetValue(dropDown) != arrowPadding)
+				{
 					ArrowPaddingField.SetValue(dropDown, arrowPadding);
+					// A layout made again, as at a change of text, has placed the picture and text already, round the old room.
+					ItemLayoutAgainMethod.Invoke(dropDown, null);
+				}
 			}
 		}
 
@@ -2494,7 +2493,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		{
 			return item is ToolStripDropDownButton button && button.ShowDropDownArrow && !item.IsOnDropDown
 				&& item.RightToLeft != RightToLeft.Yes && item.TextDirection == ToolStripTextDirection.Horizontal
-				&& ItemLayoutProperty != null && ArrowPaddingField != null && ArrowSizeField != null;
+				&& ItemLayoutProperty != null && ArrowPaddingField != null && ArrowSizeField != null && ItemLayoutAgainMethod != null;
 		}
 
 		/// <summary>

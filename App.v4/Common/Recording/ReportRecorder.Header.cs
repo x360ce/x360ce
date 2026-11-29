@@ -83,7 +83,7 @@ namespace x360ce.App.Recording
 				text.Append(", unticked on the Devices page");
 			if (ud.IsHidden)
 				text.Append(", hidden by HID Hide");
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			if (game != null)
 			{
 				var tabs = SettingsManager.GetDeviceTabs(game.FileName, ud.InstanceGuid);
@@ -131,7 +131,7 @@ namespace x360ce.App.Recording
 			else
 				WriteLine("Raw Input: " + (engine.RawInputError == null ? "reading" : "not started: " + ShareSafe.Clean(engine.RawInputError.Message)));
 			WriteLine("Emulated controllers: " + (SettingsManager.Options.XInputEnabled ? "on" : "off (Enable XInput is unticked)"));
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			WriteLine("Game: " + (game == null ? "none selected" : ShareSafe.Clean(game.FileName) + ", emulation " + (EmulationType)game.EmulationType));
 			_programs = OtherControllerPrograms();
 			WriteLine("Other programs that read controllers: " + _programs);
@@ -467,7 +467,7 @@ namespace x360ce.App.Recording
 		/// <summary>Writes the controllers again when a row or a mapping changed. Writer thread.</summary>
 		void SampleSettings()
 		{
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			var key = SettingsKey(game);
 			if (key == _settingsKey)
 				return;

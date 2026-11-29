@@ -1,10 +1,15 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Net;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using x360ce.Plugins;
 
 namespace x360ce.Plugins.Samples
@@ -76,65 +81,114 @@ namespace x360ce.Plugins.Samples
 		}
 
 		/// <summary>
-		/// Whether a mod is in the game's folder or parked out of it: found or parked with its version, not found, or found but not
-		/// the one this game needs.
+		/// Whether a mod's files are in the game's folder (showing every file such as ScriptHookV.dll, xinput1_4.dll and
+		/// args.txt, or any missing file), or there but not the one this game needs; else whether x360ce's copy holds it,
+		/// with the release downloaded; else not downloaded.
 		/// </summary>
-		/// <param name="parked">The folder the game's mods are parked in, or null when the game has none.</param>
-		public static string ModState(ITelemetryGameMod mod, string folder, string parked)
+		/// <param name="store">x360ce's copy of the game's mods, see <see cref="ModStore.Folder"/>; null when x360ce gave the plugin no folder.</param>
+		public static string ModState(ITelemetryGameMod mod, string folder, string store)
 		{
-			var path = Path.Combine(folder, mod.DetectFile);
-			var where = "Found ";
-			if (!File.Exists(path) && parked != null && File.Exists(Path.Combine(parked, mod.DetectFile)))
+			var detectPath = Path.Combine(folder, mod.DetectFile);
+			if (File.Exists(detectPath))
 			{
-				path = Path.Combine(parked, mod.DetectFile);
-				where = "Parked ";
+				var product = (FileVersionInfo.GetVersionInfo(detectPath).ProductName ?? "").Trim();
+				if (!string.IsNullOrEmpty(mod.DetectProduct) && product.IndexOf(mod.DetectProduct, StringComparison.OrdinalIgnoreCase) < 0)
+					return product.Length == 0
+						? string.Format(PluginText.T("WheelTelemetry.Games.ModWrongFile", "Installed: {0}, which is not {1}. This game needs {1}."), mod.DetectFile, mod.Name)
+						: string.Format(PluginText.T("WheelTelemetry.Games.ModWrongProduct", "Installed: {0} of {1}, which is not {2}. This game needs {2}."), mod.DetectFile, product, mod.Name);
 			}
-			if (!File.Exists(path))
-				return "Not found: " + mod.DetectFile + ".";
-			var info = FileVersionInfo.GetVersionInfo(path);
-			var product = (info.ProductName ?? "").Trim();
-			if (!string.IsNullOrEmpty(mod.DetectProduct) && product.IndexOf(mod.DetectProduct, StringComparison.OrdinalIgnoreCase) < 0)
-				return where + mod.DetectFile + (product.Length == 0 ? "" : " of " + product) + ", which is not " + mod.Name + ". This game needs " + mod.Name + ".";
-			var version = (info.FileVersion ?? "").Trim();
-			return where + mod.DetectFile + (version.Length == 0 ? "" : " " + version) + ".";
+			var expected = ExpectedModFiles(mod);
+			var present = expected.Where(x => File.Exists(Path.Combine(folder, x))).ToArray();
+			if (present.Length > 0)
+			{
+				var missing = expected.Where(x => !File.Exists(Path.Combine(folder, x))).ToArray();
+				var shown = string.Join(", ", present.Select(x =>
+					Is(x, mod.DetectFile) ? FileAndVersion(Path.Combine(folder, x), x) : x));
+				if (missing.Length == 0)
+					return string.Format(PluginText.T("WheelTelemetry.Games.ModInstalled", "Installed: {0}."), shown);
+				return string.Format(PluginText.T("WheelTelemetry.Games.ModPartlyInstalled", "Partly installed: {0}. Missing: {1}."), shown, string.Join(", ", missing));
+			}
+			if (ModStore.Has(store, mod))
+			{
+				// A mod file Remove moved into the store, which no download recorded, is named by its file and version.
+				var release = ModStore.Release(store, mod) ?? FileAndVersion(ModStore.StoredPath(store, mod.DetectFile), mod.DetectFile);
+				return string.Format(PluginText.T("WheelTelemetry.Games.ModDownloaded", "Downloaded {0}. Press Install."), release);
+			}
+			return PluginText.T("WheelTelemetry.Games.ModNotDownloaded", "Not downloaded.");
+		}
+
+		/// <summary>The files a mod puts in the game's folder, with DetectFile first so its version leads the line.</summary>
+		public static string[] ExpectedModFiles(ITelemetryGameMod mod)
+		{
+			var files = ModStore.Files(mod);
+			if (files.Length == 0)
+				return string.IsNullOrEmpty(mod.DetectFile) ? new string[0] : new[] { mod.DetectFile };
+			if (string.IsNullOrEmpty(mod.DetectFile))
+				return files;
+			return new[] { mod.DetectFile }
+				.Concat(files.Where(x => !Is(x, mod.DetectFile)))
+				.ToArray();
+		}
+
+		/// <summary>A file's name and, when it has one, its version, such as ScriptHookV.dll 1.0.3889.0.</summary>
+		static string FileAndVersion(string path, string name)
+		{
+			var version = (FileVersionInfo.GetVersionInfo(path).FileVersion ?? "").Trim();
+			return version.Length == 0 ? name : name + " " + version;
+		}
+
+		/// <summary>
+		/// A copy of a mod's row, for a thread other than the interface's: x360ce's rows are read on the interface thread, and
+		/// a download runs on a thread of its own.
+		/// </summary>
+		public static ITelemetryGameMod Copy(ITelemetryGameMod mod)
+		{
+			return new ModCopy(mod);
+		}
+
+		sealed class ModCopy : ITelemetryGameMod
+		{
+			public ModCopy(ITelemetryGameMod mod)
+			{
+				TelemetryGameModId = mod.TelemetryGameModId;
+				TelemetryGameId = mod.TelemetryGameId;
+				ModOrder = mod.ModOrder;
+				Name = mod.Name;
+				DetectFile = mod.DetectFile;
+				DetectProduct = mod.DetectProduct;
+				Url = mod.Url;
+				DownloadFile = mod.DownloadFile;
+				InstallFiles = mod.InstallFiles;
+			}
+
+			public Guid TelemetryGameModId { get; private set; }
+			public Guid TelemetryGameId { get; private set; }
+			public int ModOrder { get; private set; }
+			public string Name { get; private set; }
+			public string DetectFile { get; private set; }
+			public string DetectProduct { get; private set; }
+			public string Url { get; private set; }
+			public string DownloadFile { get; private set; }
+			public string InstallFiles { get; private set; }
 		}
 	}
 
 	/// <summary>
-	/// Keeps a game's mods out of its folder while it is not played with them, and puts them back to play story mode: for a game
-	/// whose anti-cheat refuses mods, such as GTA V's BattlEye in GTA Online.
+	/// x360ce's copy of a game's mods: the files of each mod's download that the game needs, kept in the plugin's own folder
+	/// for one game folder. Install copies them into the game's folder, and Remove takes them out again, so x360ce never
+	/// needs a new download and never deletes the only copy of a mod.
 	/// </summary>
 	/// <remarks>
-	/// The files moved are those x360ce's data names: each mod's file, such as ScriptHookV.dll, its loader xinput1_4.dll and
-	/// ScriptHookVDotNet.asi for GTA V Enhanced, and the files Install writes. Without the loader the game loads no mod at all, so
-	/// a mod's other files, which the data does not name, stay where they are, untouched and unused.
-	///
-	/// They are parked in the plugin's own folder in x360ce's settings folder, outside the game's folder. BattlEye checks what
-	/// the game loads, and finds nothing there to load; Steam's Verify integrity of game files checks only the game's own
-	/// files, and never sees a file outside its folder. On another drive a move is a copy, then the original deleted.
-	///
-	/// A file is never lost: a move that Windows refuses, such as of a file the game still holds open, leaves it where it was,
-	/// and it is moved again later. Only file paths are used here, never x360ce's data, so the moves run on any thread.
+	/// Beside a mod's files, &lt;mod name&gt;.txt records the release downloaded, the zip's address and its SHA-256. The
+	/// folder is outside the game's folder, where neither the game nor Steam's Verify integrity of game files looks. Only
+	/// file paths and copies of rows are used here, so it runs on any thread.
 	/// </remarks>
-	internal static class GameParking
+	internal static class ModStore
 	{
-		/// <summary>The files moved, as paths in the game's folder: the mods' files, then the files Install writes.</summary>
-		public static string[] Paths(IPluginTelemetryData data, ITelemetryGame game)
-		{
-			return GameData.Mods(data, game).Select(x => x.DetectFile)
-				.Concat(GameData.Files(data, game).Select(x => x.TargetPath))
-				.Where(x => !string.IsNullOrEmpty(x))
-				.Distinct(StringComparer.OrdinalIgnoreCase)
-				.ToArray();
-		}
+		/// <summary>The line of a mod's record that names the release downloaded: a GitHub tag, or the zip's name without .zip.</summary>
+		const string ReleaseKey = "Release=";
 
-		/// <summary>The files Install writes, as paths in the game's folder.</summary>
-		public static string[] InstalledPaths(IPluginTelemetryData data, ITelemetryGame game)
-		{
-			return GameData.Files(data, game).Select(x => x.TargetPath).Where(x => !string.IsNullOrEmpty(x)).ToArray();
-		}
-
-		/// <summary>Where a game's files are parked: a folder for the game's folder in the plugin's own folder, or null when x360ce gave it none.</summary>
+		/// <summary>The store for a game's folder, in the plugin's own folder; null when x360ce gave the plugin none.</summary>
 		public static string Folder(string dataFolder, string gameFolder)
 		{
 			if (string.IsNullOrEmpty(dataFolder) || string.IsNullOrEmpty(gameFolder))
@@ -143,351 +197,334 @@ namespace x360ce.Plugins.Samples
 			// apart and the paths stay short: Grand Theft Auto V Enhanced 1A2B3C4D.
 			var full = Path.GetFullPath(gameFolder).TrimEnd('\\');
 			byte[] hash;
-			using (var md5 = System.Security.Cryptography.MD5.Create())
+			using (var md5 = MD5.Create())
 				hash = md5.ComputeHash(Encoding.UTF8.GetBytes(full.ToUpperInvariant()));
-			return Path.Combine(dataFolder, "Parked", Path.GetFileName(full) + " " + BitConverter.ToString(hash, 0, 4).Replace("-", ""));
+			return Path.Combine(dataFolder, "Mods", Path.GetFileName(full) + " " + BitConverter.ToString(hash, 0, 4).Replace("-", ""));
 		}
 
-		/// <summary>True when Install put x360ce's files there: in the game's folder, or parked.</summary>
-		public static bool WasInstalled(string[] installedPaths, string gameFolder, string parked)
+		/// <summary>The zip entries the game needs, from the mod's InstallFiles, such as bin/ScriptHookV.dll.</summary>
+		public static string[] Entries(ITelemetryGameMod mod)
 		{
-			return Count(gameFolder, installedPaths) > 0 || (parked != null && Count(parked, installedPaths) > 0);
+			return (mod.InstallFiles ?? "").Split(';').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
 		}
 
-		/// <summary>How many of the files are in the folder.</summary>
-		public static int Count(string folder, string[] paths)
+		/// <summary>The names the mod's files have in the store and in the game's folder: the entries' file names, such as ScriptHookV.dll.</summary>
+		public static string[] Files(ITelemetryGameMod mod)
 		{
-			return paths.Count(x =>
-			{
-				var path = FullPath(folder, x);
-				return path != null && File.Exists(path);
-			});
+			return Entries(mod).Select(x => Path.GetFileName(x.Replace('/', '\\'))).ToArray();
 		}
 
-		/// <summary>Moves the files from the game's folder into the parking folder; a copy parked before is replaced by the one from the game.</summary>
-		/// <returns>The files Windows did not let x360ce move, which stay in the game's folder; empty when every file moved.</returns>
-		public static string[] Park(string[] paths, string gameFolder, string parked)
+		/// <summary>Where a file of that name is in the store; null when there is no store.</summary>
+		public static string StoredPath(string store, string name)
 		{
-			return paths.Where(x => !Move(FullPath(gameFolder, x), FullPath(parked, x), true)).ToArray();
+			return string.IsNullOrEmpty(store) ? null : Path.Combine(store, Path.GetFileName(name));
 		}
 
-		/// <summary>Moves the parked files back into the game's folder; a file already there is newer, so it stays, and its parked copy waits to be replaced.</summary>
-		/// <returns>The files Windows did not let x360ce move, which stay parked; empty when every file moved.</returns>
-		public static string[] Unpark(string[] paths, string gameFolder, string parked)
+		/// <summary>True when the store holds every file of the mod.</summary>
+		public static bool Has(string store, ITelemetryGameMod mod)
 		{
-			return paths.Where(x => !Move(FullPath(parked, x), FullPath(gameFolder, x), false)).ToArray();
-		}
-
-		/// <summary>Moves one file, or leaves both places as they were.</summary>
-		/// <returns>True when the file moved, or there was nothing to move; false when Windows refused and the file stays where it was.</returns>
-		static bool Move(string source, string target, bool replace)
-		{
-			if (source == null || target == null || !File.Exists(source))
-				return true;
-			if (File.Exists(target) && !replace)
-				return true;
-			Directory.CreateDirectory(Path.GetDirectoryName(target));
-			// Moved beside the old copy first, so the old copy goes only once the new one is whole.
-			var moving = File.Exists(target) ? target + ".x360ce-moving" : target;
-			try
-			{
-				if (File.Exists(moving))
-					File.Delete(moving);
-				File.Move(source, moving);
-				if (File.Exists(source))
-				{
-					// Onto another drive Windows copies, then cannot delete a file held open: the original stays, and the copy goes.
-					File.Delete(moving);
-					return false;
-				}
-				if (moving != target)
-				{
-					File.Delete(target);
-					File.Move(moving, target);
-				}
-				return true;
-			}
-			catch (IOException)
-			{
+			if (string.IsNullOrEmpty(store))
 				return false;
-			}
-			catch (UnauthorizedAccessException)
-			{
-				return false;
-			}
+			var files = GameData.ExpectedModFiles(mod);
+			return files.Length > 0 && files.All(x => File.Exists(StoredPath(store, x)));
 		}
 
-		/// <summary>A path in a folder; null for a path that leaves it.</summary>
-		static string FullPath(string folder, string path)
+		/// <summary>The release downloaded into the store, such as v1.1.0.6; null when no download recorded one.</summary>
+		public static string Release(string store, ITelemetryGameMod mod)
 		{
-			if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(path) || Path.IsPathRooted(path))
+			var path = RecordPath(store, mod);
+			if (path == null || !File.Exists(path))
 				return null;
-			var root = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
-			var full = Path.GetFullPath(Path.Combine(root, path));
-			return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : null;
+			var line = File.ReadAllLines(path).FirstOrDefault(x => x.StartsWith(ReleaseKey, StringComparison.Ordinal));
+			return line == null ? null : line.Substring(ReleaseKey.Length).Trim();
 		}
 
-		/// <summary>True while a program with the game's file name runs.</summary>
-		public static bool IsRunning(string gamePath)
+		/// <summary>Writes the mod's record: the release, the zip's address and its SHA-256.</summary>
+		public static void Record(string store, ITelemetryGameMod mod, string release, string address, string sha256)
 		{
-			var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(gamePath ?? ""));
-			foreach (var process in processes)
-				process.Dispose();
-			return processes.Length > 0;
-		}
-	}
-
-	/// <summary>Steam's copy of a game: its app id, from Steam's own record in the library, and the address that starts it.</summary>
-	internal static class SteamGame
-	{
-		/// <summary>The Steam app id of the copy at this path, such as 3240220 for GTA V Enhanced; 0 when Steam did not install it.</summary>
-		/// <remarks>
-		/// Steam keeps a game in {library}\steamapps\common\{folder}, and records it in {library}\steamapps\appmanifest_{id}.acf,
-		/// whose installdir is the folder's name.
-		/// </remarks>
-		public static int AppId(string gamePath)
-		{
-			if (string.IsNullOrEmpty(gamePath))
-				return 0;
-			var folder = Path.GetDirectoryName(gamePath);
-			var common = Path.GetDirectoryName(folder ?? "");
-			var steamapps = string.IsNullOrEmpty(common) ? null : Path.GetDirectoryName(common);
-			if (string.IsNullOrEmpty(steamapps) || !Is(Path.GetFileName(common), "common") || !Is(Path.GetFileName(steamapps), "steamapps") || !Directory.Exists(steamapps))
-				return 0;
-			var name = Path.GetFileName(folder);
-			foreach (var manifest in Directory.GetFiles(steamapps, "appmanifest_*.acf"))
-			{
-				string text;
-				try
-				{
-					text = File.ReadAllText(manifest);
-				}
-				catch (IOException)
-				{
-					continue;
-				}
-				int id;
-				if (Is(Value(text, "installdir"), name) && int.TryParse(Value(text, "appid"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id))
-					return id;
-			}
-			return 0;
+			// The release and the address come from the source: a line break in either would make a line of its own.
+			var text = ReleaseKey + OneLine(release) + "\r\nUrl=" + OneLine(address) + "\r\nSHA256=" + sha256 + "\r\n";
+			File.WriteAllText(RecordPath(store, mod), text, new UTF8Encoding(false));
 		}
 
-		/// <summary>The address that has Steam start the game with the arguments, such as steam://run/3240220//-nobattleye/.</summary>
-		public static string RunUrl(int appId, string arguments)
+		/// <summary>The text with its control characters, line breaks among them, made spaces.</summary>
+		static string OneLine(string text)
 		{
-			var id = appId.ToString(CultureInfo.InvariantCulture);
-			return string.IsNullOrEmpty(arguments) ? "steam://run/" + id : "steam://run/" + id + "//" + Uri.EscapeDataString(arguments) + "/";
+			return new string((text ?? "").Select(x => char.IsControl(x) ? ' ' : x).ToArray());
 		}
 
-		/// <summary>A key's value in a Steam .acf file, such as "installdir"		"Grand Theft Auto V Enhanced"; empty when it has none.</summary>
-		static string Value(string acf, string key)
+		/// <summary>&lt;mod name&gt;.txt in the store; null when there is no store.</summary>
+		static string RecordPath(string store, ITelemetryGameMod mod)
 		{
-			var match = System.Text.RegularExpressions.Regex.Match(acf, "\"" + key + "\"\\s+\"([^\"]*)\"", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-			return match.Success ? match.Groups[1].Value : "";
-		}
-
-		static bool Is(string a, string b)
-		{
-			return string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+			if (string.IsNullOrEmpty(store))
+				return null;
+			var name = new string((mod.Name ?? "").Select(x => Path.GetInvalidFileNameChars().Contains(x) ? '_' : x).ToArray());
+			return Path.Combine(store, name + ".txt");
 		}
 	}
 
 	/// <summary>
-	/// Plays a game's story mode with its mods: puts them back, has Steam start the game with the game's launch arguments, waits
-	/// until the game has closed, and parks the mods again. The wait outlives the page, which another game selected disposes.
+	/// Downloads a mod's latest release from its official source, which its Url names, into x360ce's copy of the game's mods:
+	/// a GitHub project's releases page through GitHub's API, or the publisher's page that links the zip.
 	/// </summary>
-	internal static class StoryMode
+	/// <remarks>
+	/// The download is held in memory, checked against the SHA-256 the source publishes, when it publishes one, and only the
+	/// files the game needs are written, only once all of them are found in the zip. The source's own words, such as an
+	/// error from the internet or from GitHub, are shown only inside the plugin's sentence that names the mod.
+	/// </remarks>
+	internal static class ModDownloader
 	{
-		/// <summary>How long Steam may take to start the game: it can ask first, update the game, and start its launcher.</summary>
-		/// <remarks>Not longer: until it has passed, the mods are in the game's folder, where a game started from Steam as usual would find them.</remarks>
-		public static TimeSpan StartWait = TimeSpan.FromMinutes(5);
+		/// <summary>How long a request may take.</summary>
+		public const int TimeoutMs = 60000;
 
-		/// <summary>How often the wait looks whether the game runs, and how long it must stay closed before the mods are parked.</summary>
-		public static TimeSpan Poll = TimeSpan.FromSeconds(2);
+		/// <summary>The most an answer may hold, so a source can never fill x360ce's memory: a mod's zip is a few megabytes.</summary>
+		public const int MaxBytes = 64 * 1024 * 1024;
 
-		/// <summary>How many times a file Windows still holds after the game closed is tried again, a poll apart.</summary>
-		public static int ParkTries = 30;
+		/// <summary>What x360ce says it is in each request: GitHub's API answers no request without it, and it says nothing more.</summary>
+		const string UserAgent = "x360ce";
 
-		static readonly object Lock = new object();
+		/// <summary>The prefix GitHub gives an asset's SHA-256 in its digest.</summary>
+		const string DigestPrefix = "sha256:";
 
-		/// <summary>What happens to each game, by its file's path: the wait under way or what went wrong last.</summary>
-		static readonly Dictionary<string, string> States = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-		static readonly HashSet<string> Waiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		/// <summary>A GitHub project's releases page, its owner and its name: https://github.com/{owner}/{repo}/releases.</summary>
+		static readonly Regex GitHubReleases = new Regex(@"^https://github\.com/(?<owner>[^/]+)/(?<repo>[^/]+)/releases/?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-		/// <summary>Why the game's mods cannot be parked and put back for story mode, or null when they can.</summary>
-		/// <remarks>Only for a game with mods, in a copy Steam installed: x360ce starts story mode through Steam.</remarks>
-		public static string Unavailable(IPluginTelemetryData data, ITelemetryGame game, string gamePath, string dataFolder)
+		/// <summary>A link's address on a page, in double or single quotes.</summary>
+		static readonly Regex Href = new Regex("href\\s*=\\s*(?:\"(?<url>[^\"]*)\"|'(?<url>[^']*)')", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+		/// <summary>Downloads the mod into the store, replacing the files kept there before.</summary>
+		/// <returns>Null when downloaded, or why not, in the page's words. Runs on any thread, and throws for no failure of the source, the internet or the disk.</returns>
+		public static string Download(ITelemetryGameMod mod, string store)
 		{
-			if (!GameInstaller.IsGame(game, gamePath))
-				return PluginText.T("WheelTelemetry.Games.NoGameFolder", "No game folder.");
-			if (GameData.Mods(data, game).Length == 0)
-				return PluginText.T("WheelTelemetry.Games.NoMods", "The game needs no mods.");
-			if (SteamGame.AppId(gamePath) == 0)
-				return PluginText.T("WheelTelemetry.Games.NotSteam", "Only for a copy installed by Steam, and Steam has no record of this one. Start the game from its own launcher, as the warnings say.");
-			if (string.IsNullOrEmpty(dataFolder))
-				return PluginText.T("WheelTelemetry.Games.NoDataFolder", "x360ce gave the plugin no folder to park the mods in.");
+			if (string.IsNullOrEmpty(store))
+				return string.Format(PluginText.T("WheelTelemetry.Games.NoModsFolder", "Could not download {0}: x360ce gave the plugin no folder to keep the mods in."), mod.Name);
+			Uri source;
+			if (!Uri.TryCreate(mod.Url ?? "", UriKind.Absolute, out source) || source.Scheme != Uri.UriSchemeHttps)
+				return string.Format(PluginText.T("WheelTelemetry.Games.NotHttps", "Could not download {0}: its source, {1}, is not an https address."), mod.Name, mod.Url);
+			try
+			{
+				ModDownload download;
+				var github = GitHubReleases.Match(source.AbsoluteUri);
+				if (github.Success)
+				{
+					var api = "https://api.github.com/repos/" + github.Groups["owner"].Value + "/" + github.Groups["repo"].Value + "/releases/latest";
+					download = ParseRelease(Encoding.UTF8.GetString(Get(api, null, "application/vnd.github+json")), mod.DownloadFile);
+				}
+				else
+				{
+					var page = source.AbsoluteUri;
+					var link = FindLink(Encoding.UTF8.GetString(Get(page, null, "text/html")), page, mod.DownloadFile);
+					// The publisher's server sends its page again, not the zip, to a request that does not come from its page.
+					download = link == null ? null : new ModDownload { Release = ZipName(new Uri(link)), Url = link, Referer = page };
+				}
+				if (download == null)
+					return string.Format(PluginText.T("WheelTelemetry.Games.NoDownloadFile", "Could not download {0}: its source offers no file named as {1}."), mod.Name, mod.DownloadFile);
+				var zip = Get(download.Url, download.Referer, "application/octet-stream");
+				if (download.Digest != null && !string.Equals(download.Digest, Sha256(zip), StringComparison.OrdinalIgnoreCase))
+					return string.Format(PluginText.T("WheelTelemetry.Games.DigestMismatch", "Could not download {0}: the file is not the one its source published, as its SHA-256 shows. Nothing was written."), mod.Name);
+				return Extract(zip, mod, store, download.Release, download.Url);
+			}
+			catch (Exception ex) when (ex is WebException || ex is IOException || ex is UnauthorizedAccessException || ex is SerializationException || ex is ArgumentException)
+			{
+				// The internet's, GitHub's and Windows' own words, and a DownloadFile that is not a regular expression.
+				return string.Format(PluginText.T("WheelTelemetry.Games.DownloadFailed", "Could not download {0}: {1}."), mod.Name, ex.Message.TrimEnd('.', ' '));
+			}
+		}
+
+		/// <summary>The release GitHub's API names latest: its tag, and the first asset whose name matches the pattern; null when none does.</summary>
+		/// <param name="json">The answer of https://api.github.com/repos/{owner}/{repo}/releases/latest.</param>
+		/// <param name="pattern">The mod's DownloadFile: a regular expression for the zip's file name.</param>
+		public static ModDownload ParseRelease(string json, string pattern)
+		{
+			GitHubRelease release;
+			// JSON that is not a release throws a SerializationException or reads with no assets; the JSON null reads as null.
+			using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json ?? "")))
+				release = (GitHubRelease)new DataContractJsonSerializer(typeof(GitHubRelease)).ReadObject(stream);
+			if (release == null)
+				return null;
+			var name = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+			var asset = (release.Assets ?? new GitHubAsset[0])
+				.FirstOrDefault(x => x != null && !string.IsNullOrEmpty(x.Name) && name.IsMatch(x.Name) && WebAddress(x.Url) != null);
+			if (asset == null)
+				return null;
+			var digest = asset.Digest ?? "";
+			return new ModDownload
+			{
+				Release = string.IsNullOrEmpty(release.TagName) ? ZipName(WebAddress(asset.Url)) : release.TagName,
+				Url = asset.Url,
+				Digest = digest.StartsWith(DigestPrefix, StringComparison.OrdinalIgnoreCase) ? digest.Substring(DigestPrefix.Length) : null,
+			};
+		}
+
+		/// <summary>The first link on a page whose file name matches the pattern, made absolute against the page; null when none does.</summary>
+		/// <param name="html">The page.</param>
+		/// <param name="pageUrl">The page's address, which a link such as /files/ScriptHookV_3889.0_1158.13.zip is relative to.</param>
+		/// <param name="pattern">The mod's DownloadFile: a regular expression for the zip's file name.</param>
+		public static string FindLink(string html, string pageUrl, string pattern)
+		{
+			var name = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+			var page = new Uri(pageUrl);
+			foreach (Match match in Href.Matches(html ?? ""))
+			{
+				Uri link;
+				// A link that is no address, or not a web one, such as javascript: or file:, is passed over.
+				if (!Uri.TryCreate(page, WebUtility.HtmlDecode(match.Groups["url"].Value), out link) || WebAddress(link.AbsoluteUri) == null)
+					continue;
+				if (name.IsMatch(FileName(link)))
+					return link.AbsoluteUri;
+			}
 			return null;
 		}
 
-		/// <summary>Where the game's mods are parked, or null when they are not: see <see cref="Unavailable"/>.</summary>
-		public static string ParkingFolder(IPluginTelemetryData data, ITelemetryGame game, string gamePath, string dataFolder)
+		/// <summary>The address when it is an absolute http or https one, which the download may request; null for anything else a source sends.</summary>
+		static Uri WebAddress(string address)
 		{
-			return Unavailable(data, game, gamePath, dataFolder) != null ? null : GameParking.Folder(dataFolder, Path.GetDirectoryName(gamePath));
+			Uri uri;
+			return Uri.TryCreate(address ?? "", UriKind.Absolute, out uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? uri : null;
 		}
 
-		/// <summary>What happens to the game now, or null when nothing does.</summary>
-		public static string State(string gamePath)
+		/// <summary>Writes the files the mod's InstallFiles names from its zip into the store, each by its file name, then the mod's record.</summary>
+		/// <param name="zip">The zip, as downloaded.</param>
+		/// <param name="release">The release, recorded beside the files: a GitHub tag, or the zip's name without .zip.</param>
+		/// <param name="address">The zip's address, recorded beside the files.</param>
+		/// <returns>Null when written, or why not: nothing is written unless every file is found in the zip.</returns>
+		public static string Extract(byte[] zip, ITelemetryGameMod mod, string store, string release, string address)
 		{
-			lock (Lock)
-			{
-				string state;
-				return States.TryGetValue(gamePath ?? "", out state) ? state : null;
-			}
-		}
-
-		/// <summary>True while x360ce waits for the game to start or to close.</summary>
-		public static bool IsWaiting(string gamePath)
-		{
-			lock (Lock)
-				return Waiting.Contains(gamePath ?? "");
-		}
-
-		static void SetState(string gamePath, string state)
-		{
-			lock (Lock)
-			{
-				if (state == null)
-					States.Remove(gamePath);
-				else
-					States[gamePath] = state;
-			}
-		}
-
-		/// <summary>Parks the files now, and says what Windows did not let x360ce move.</summary>
-		public static void Park(string gamePath, string[] paths, string parked)
-		{
-			var left = GameParking.Park(paths, Path.GetDirectoryName(gamePath), parked);
-			SetState(gamePath, left.Length == 0 ? null : InUse(left));
-		}
-
-		/// <summary>
-		/// Puts the parked files back and starts the game; then, on a thread of its own, waits until it has closed and parks them
-		/// again. <see cref="State"/> says how it goes.
-		/// </summary>
-		/// <param name="start">Starts the game, such as by opening its Steam address; an exception from it says why it did not.</param>
-		public static void Play(string gamePath, string[] paths, string parked, Action start)
-		{
-			bool again;
-			lock (Lock)
-			{
-				again = Waiting.Contains(gamePath);
-				Waiting.Add(gamePath);
-			}
-			var folder = Path.GetDirectoryName(gamePath);
-			// Pressed again while the game has not started, such as after Steam's question was cancelled: the mods are back
-			// already, and the wait goes on.
-			if (!again)
-			{
-				var left = GameParking.Unpark(paths, folder, parked);
-				if (left.Length > 0)
-				{
-					// Back into the parking folder with what did move, so the game never starts with half of its mods.
-					GameParking.Park(paths, folder, parked);
-					Done(gamePath, InUse(left));
-					return;
-				}
-			}
+			var entries = ModStore.Entries(mod);
 			try
 			{
-				start();
-			}
-			catch (Exception ex)
-			{
-				var message = string.Format(PluginText.T("WheelTelemetry.Games.NotStarted", "The game was not started: {0}"), ex.Message);
-				if (!again)
+				using (var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read))
 				{
-					GameParking.Park(paths, folder, parked);
-					Done(gamePath, message);
+					// A zip made on Windows can separate folders with \, one made elsewhere with /.
+					var found = entries.Select(x => archive.Entries.FirstOrDefault(e => string.Equals(Entry(e.FullName), Entry(x), StringComparison.OrdinalIgnoreCase))).ToArray();
+					var missing = entries.Where((x, i) => found[i] == null).ToArray();
+					if (missing.Length > 0)
+						return string.Format(PluginText.T("WheelTelemetry.Games.NotInZip", "Could not download {0}: the zip holds no {1}. Nothing was written."), mod.Name, string.Join(", ", missing));
+					Directory.CreateDirectory(store);
+					for (var i = 0; i < entries.Length; i++)
+					{
+						using (var source = found[i].Open())
+						using (var target = File.Create(ModStore.StoredPath(store, entries[i].Replace('/', '\\'))))
+							source.CopyTo(target);
+					}
 				}
-				else
-					SetState(gamePath, message);
-				return;
 			}
-			if (again)
-				return;
-			SetState(gamePath, PluginText.T("WheelTelemetry.Games.WaitingForStart", "Waiting for the game to start. When Steam asks whether to launch it with custom arguments, press Continue."));
-			Wait(gamePath, paths, parked, true);
+			catch (InvalidDataException)
+			{
+				return string.Format(PluginText.T("WheelTelemetry.Games.NotAZip", "Could not download {0}: the file its source sent is not a zip. Nothing was written."), mod.Name);
+			}
+			ModStore.Record(store, mod, release, address, Sha256(zip));
+			return null;
 		}
 
-		/// <summary>Waits, on a thread of its own, until a game that runs now has closed, then parks the files.</summary>
-		public static void ParkAfterExit(string gamePath, string[] paths, string parked)
+		/// <summary>An entry's path with / between folders and none in front, as it is compared.</summary>
+		static string Entry(string path)
 		{
-			lock (Lock)
+			return path.Replace('\\', '/').TrimStart('/');
+		}
+
+		/// <summary>The SHA-256 of the bytes, in lower-case hexadecimal, as GitHub publishes it.</summary>
+		public static string Sha256(byte[] bytes)
+		{
+			using (var sha = SHA256.Create())
+				return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+		}
+
+		/// <summary>The last part of an address's path, such as ScriptHookV_3889.0_1158.13.zip.</summary>
+		static string FileName(Uri address)
+		{
+			var segments = address.Segments;
+			return segments.Length == 0 ? "" : Uri.UnescapeDataString(segments[segments.Length - 1]);
+		}
+
+		/// <summary>A zip's file name without .zip, such as ScriptHookV_3889.0_1158.13: the release of a page's download.</summary>
+		static string ZipName(Uri address)
+		{
+			var name = FileName(address);
+			return name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - 4) : name;
+		}
+
+		/// <summary>Gets an address whole into memory, over TLS 1.2, following redirects, as GitHub's downloads need.</summary>
+		/// <param name="referer">The page the request comes from, or null.</param>
+		/// <param name="accept">What the answer may be.</param>
+		/// <remarks>An error status arrives as a <see cref="WebException"/>.</remarks>
+		public static byte[] Get(string address, string referer, string accept)
+		{
+			// Windows 7 and 8.1 do not offer TLS 1.2 to .NET Framework unless asked, and GitHub accepts nothing older.
+			ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+			var request = (HttpWebRequest)WebRequest.Create(address);
+			request.Method = "GET";
+			request.UserAgent = UserAgent;
+			request.Accept = accept;
+			request.AllowAutoRedirect = true;
+			request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+			request.Timeout = TimeoutMs;
+			request.ReadWriteTimeout = TimeoutMs;
+			if (referer != null)
+				request.Referer = referer;
+			using (var response = (HttpWebResponse)request.GetResponse())
+			using (var stream = response.GetResponseStream())
+			using (var memory = new MemoryStream())
 			{
-				if (Waiting.Contains(gamePath))
-					return;
-				Waiting.Add(gamePath);
+				var buffer = new byte[81920];
+				int read;
+				while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+				{
+					memory.Write(buffer, 0, read);
+					if (memory.Length > MaxBytes)
+						throw new WebException(string.Format(CultureInfo.InvariantCulture, "{0} sent more than {1} MB", request.RequestUri.Host, MaxBytes / 1024 / 1024),
+							WebExceptionStatus.MessageLengthLimitExceeded);
+				}
+				return memory.ToArray();
 			}
-			Wait(gamePath, paths, parked, false);
 		}
 
-		static void Wait(string gamePath, string[] paths, string parked, bool starting)
+		/// <summary>The part of GitHub's latest release that a download reads.</summary>
+		[DataContract]
+		sealed class GitHubRelease
 		{
-			var thread = new System.Threading.Thread(() =>
-			{
-				if (starting)
-				{
-					var until = DateTime.UtcNow + StartWait;
-					while (!GameParking.IsRunning(gamePath) && DateTime.UtcNow < until)
-						System.Threading.Thread.Sleep(Poll);
-				}
-				if (GameParking.IsRunning(gamePath))
-					SetState(gamePath, PluginText.T("WheelTelemetry.Games.Running", "The game runs with its mods. x360ce takes them out of its folder when it closes."));
-				// Closed, and still closed a poll later: a launcher can start the game again at once.
-				while (true)
-				{
-					while (GameParking.IsRunning(gamePath))
-						System.Threading.Thread.Sleep(Poll);
-					System.Threading.Thread.Sleep(Poll);
-					if (!GameParking.IsRunning(gamePath))
-						break;
-				}
-				var folder = Path.GetDirectoryName(gamePath);
-				var left = GameParking.Park(paths, folder, parked);
-				for (var i = 0; left.Length > 0 && i < ParkTries; i++)
-				{
-					System.Threading.Thread.Sleep(Poll);
-					left = GameParking.Park(paths, folder, parked);
-				}
-				Done(gamePath, left.Length == 0 ? null : InUse(left));
-			})
-			{
-				IsBackground = true,
-				Name = "WheelTelemetry.Games story mode",
-			};
-			thread.Start();
+			[DataMember(Name = "tag_name")]
+			public string TagName = null;
+
+			[DataMember(Name = "assets")]
+			public GitHubAsset[] Assets = null;
 		}
 
-		static void Done(string gamePath, string state)
+		/// <summary>A file of a GitHub release.</summary>
+		[DataContract]
+		sealed class GitHubAsset
 		{
-			lock (Lock)
-			{
-				Waiting.Remove(gamePath);
-				if (state == null)
-					States.Remove(gamePath);
-				else
-					States[gamePath] = state;
-			}
-		}
+			[DataMember(Name = "name")]
+			public string Name = null;
 
-		static string InUse(string[] left)
-		{
-			return string.Format(PluginText.T("WheelTelemetry.Games.FilesInUse", "Windows did not let x360ce move {0}. A program may still hold it open: x360ce tries again when it starts next."), string.Join(", ", left));
+			[DataMember(Name = "browser_download_url")]
+			public string Url = null;
+
+			/// <summary>Such as sha256:f10da881..., or null for a file uploaded before GitHub published digests.</summary>
+			[DataMember(Name = "digest")]
+			public string Digest = null;
 		}
 	}
 
-	/// <summary>Installs and removes a game's files, touching nothing else: only the files its rows name.</summary>
+	/// <summary>The zip a source offers for a mod: its release, its address, and the SHA-256 the source publishes for it.</summary>
+	internal sealed class ModDownload
+	{
+		/// <summary>A GitHub tag, such as v1.1.0.6, or the zip's name without .zip.</summary>
+		public string Release;
+
+		public string Url;
+
+		/// <summary>The page the zip is linked from, sent as the request's Referer; null for a GitHub download.</summary>
+		public string Referer;
+
+		/// <summary>The SHA-256 in lower-case hexadecimal; null when the source publishes none.</summary>
+		public string Digest;
+	}
+
+	/// <summary>
+	/// Installs and removes a game's files, touching nothing else: the files its rows name, and x360ce's copy of its mods.
+	/// Nothing moves unless the person presses Install or Remove.
+	/// </summary>
 	internal static class GameInstaller
 	{
 		/// <summary>Where a file goes; null for a path that leaves the game's folder.</summary>
@@ -506,54 +543,115 @@ namespace x360ce.Plugins.Samples
 			return game != null && File.Exists(gamePath) && string.Equals(game.FileName, Path.GetFileName(gamePath), StringComparison.OrdinalIgnoreCase);
 		}
 
-		/// <summary>Writes the game's files into its folder, the port put in where a file asks for it.</summary>
-		/// <returns>Null when written, or why the game was refused. Windows' refusals, such as a folder that needs administrator rights, are thrown.</returns>
-		public static string Install(IPluginTelemetryData data, ITelemetryGame game, string gamePath, int port)
+		/// <summary>The first mod that neither x360ce's copy holds nor the game's folder has, which Install refuses; null when there is none.</summary>
+		public static ITelemetryGameMod Missing(ITelemetryGameMod[] mods, string folder, string store)
 		{
-			if (!IsGame(game, gamePath))
-				return "No " + (game == null ? "game x360ce knows" : game.FileName) + " at " + gamePath + ".";
-			var folder = Path.GetDirectoryName(gamePath);
-			var files = GameData.Files(data, game);
-			// Every file checked before any is written, so a refusal writes nothing.
-			foreach (var file in files)
-			{
-				if (FullPath(folder, file) == null)
-					return file.TargetPath + " is not in the game’s folder.";
-				if (GameData.ResourceText(file.ResourceName) == null)
-					return "The plugin does not carry " + file.ResourceName + ".";
-			}
-			foreach (var file in files)
-			{
-				var path = FullPath(folder, file);
-				Directory.CreateDirectory(Path.GetDirectoryName(path));
-				var text = GameData.ResourceText(file.ResourceName).Replace(GameData.PortText, port.ToString(CultureInfo.InvariantCulture));
-				File.WriteAllText(path, text, new UTF8Encoding(false));
-			}
-			return null;
+			return mods.FirstOrDefault(x => !ModStore.Has(store, x) && !File.Exists(Path.Combine(folder, x.DetectFile)));
+		}
+
+		/// <summary>How many of the mods' files are in the game's folder.</summary>
+		public static int ModFiles(ITelemetryGameMod[] mods, string folder)
+		{
+			return mods.SelectMany(ModStore.Files).Count(x => File.Exists(Path.Combine(folder, x)));
 		}
 
 		/// <summary>
-		/// Deletes the game's files from its folder and from where they are parked, and nothing else; parked mods go back into the
-		/// game's folder, where the person put them.
+		/// Copies x360ce's copy of every mod into the game's folder, replacing what is there, then writes the game's files, the
+		/// port put in where a file asks for it.
 		/// </summary>
-		/// <param name="parked">The folder the game's files are parked in, or null when the game has none.</param>
-		/// <returns>Null when removed or not there, or why the game was refused.</returns>
-		public static string Remove(IPluginTelemetryData data, ITelemetryGame game, string gamePath, string parked)
+		/// <param name="store">x360ce's copy of the game's mods, see <see cref="ModStore.Folder"/>; null when x360ce gave the plugin no folder.</param>
+		/// <returns>Null when installed, or why the game was refused. Windows' refusals, such as a folder that needs administrator rights, are thrown.</returns>
+		public static string Install(IPluginTelemetryData data, ITelemetryGame game, string gamePath, int port, string store)
+		{
+			var refused = Check(data, game, gamePath);
+			if (refused != null)
+				return refused;
+			var folder = Path.GetDirectoryName(gamePath);
+			var mods = GameData.Mods(data, game);
+			var missing = Missing(mods, folder, store);
+			if (missing != null)
+				return string.Format(PluginText.T("WheelTelemetry.Games.PressDownload", "Press Download first: {0} is not downloaded."), missing.Name);
+			foreach (var name in mods.SelectMany(ModStore.Files))
+			{
+				var stored = ModStore.StoredPath(store, name);
+				if (stored != null && File.Exists(stored))
+					File.Copy(stored, Path.Combine(folder, name), true);
+			}
+			Write(data, game, folder, port);
+			return null;
+		}
+
+		/// <summary>Writes the game's files again with another port, and nothing else.</summary>
+		/// <returns>Null when written, or why the game was refused. Windows' refusals are thrown.</returns>
+		public static string WritePort(IPluginTelemetryData data, ITelemetryGame game, string gamePath, int port)
+		{
+			var refused = Check(data, game, gamePath);
+			if (refused != null)
+				return refused;
+			Write(data, game, Path.GetDirectoryName(gamePath), port);
+			return null;
+		}
+
+		/// <summary>Why the game's files cannot be written, or null when they can: every file is checked before any is written, so a refusal writes nothing.</summary>
+		static string Check(IPluginTelemetryData data, ITelemetryGame game, string gamePath)
 		{
 			if (!IsGame(game, gamePath))
 				return "No " + (game == null ? "game x360ce knows" : game.FileName) + " at " + gamePath + ".";
 			var folder = Path.GetDirectoryName(gamePath);
 			foreach (var file in GameData.Files(data, game))
 			{
-				foreach (var path in new[] { FullPath(folder, file), parked == null ? null : FullPath(parked, file) })
-					if (path != null && File.Exists(path))
-						File.Delete(path);
+				if (FullPath(folder, file) == null)
+					return file.TargetPath + " is not in the game’s folder.";
+				if (GameData.ResourceText(file.ResourceName) == null)
+					return "The plugin does not carry " + file.ResourceName + ".";
 			}
-			if (parked != null)
+			return null;
+		}
+
+		/// <summary>Writes the game's files into its folder, the port put in where a file asks for it.</summary>
+		static void Write(IPluginTelemetryData data, ITelemetryGame game, string folder, int port)
+		{
+			foreach (var file in GameData.Files(data, game))
 			{
-				var left = GameParking.Unpark(GameParking.Paths(data, game), folder, parked);
-				if (left.Length > 0)
-					return string.Format(PluginText.T("WheelTelemetry.Games.NotMovedBack", "Windows did not let x360ce move {0} back into the game’s folder. It is in {1}."), string.Join(", ", left), parked);
+				var path = FullPath(folder, file);
+				Directory.CreateDirectory(Path.GetDirectoryName(path));
+				var text = GameData.ResourceText(file.ResourceName).Replace(GameData.PortText, port.ToString(CultureInfo.InvariantCulture));
+				File.WriteAllText(path, text, new UTF8Encoding(false));
+			}
+		}
+
+		/// <summary>
+		/// Deletes the game's files from its folder, and the mods' files where x360ce's copy holds a file of that name; a mod
+		/// file it has none of, such as one the person unzipped there, moves into its copy instead. Nothing else is touched.
+		/// </summary>
+		/// <param name="store">x360ce's copy of the game's mods; null when x360ce gave the plugin no folder, and then the mods' files stay.</param>
+		/// <returns>Null when removed or not there, or why the game was refused. Windows' refusals, such as of a file the game holds open, are thrown.</returns>
+		public static string Remove(IPluginTelemetryData data, ITelemetryGame game, string gamePath, string store)
+		{
+			if (!IsGame(game, gamePath))
+				return "No " + (game == null ? "game x360ce knows" : game.FileName) + " at " + gamePath + ".";
+			var folder = Path.GetDirectoryName(gamePath);
+			foreach (var file in GameData.Files(data, game))
+			{
+				var path = FullPath(folder, file);
+				if (path != null && File.Exists(path))
+					File.Delete(path);
+			}
+			if (string.IsNullOrEmpty(store))
+				return null;
+			foreach (var name in GameData.Mods(data, game).SelectMany(ModStore.Files))
+			{
+				var path = Path.Combine(folder, name);
+				if (!File.Exists(path))
+					continue;
+				var stored = ModStore.StoredPath(store, name);
+				if (File.Exists(stored))
+					File.Delete(path);
+				else
+				{
+					Directory.CreateDirectory(store);
+					File.Move(path, stored);
+				}
 			}
 			return null;
 		}
@@ -569,14 +667,11 @@ namespace x360ce.Plugins.Samples
 		}
 
 		/// <summary>The port the installed files send to: the number where a file the plugin carries has the port; the default when none says.</summary>
-		/// <param name="parked">The folder the game's files are parked in, read when a file is not in the game's folder; null when the game has none.</param>
-		public static int ReadPort(IPluginTelemetryData data, ITelemetryGame game, string folder, string parked)
+		public static int ReadPort(IPluginTelemetryData data, ITelemetryGame game, string folder)
 		{
 			foreach (var file in GameData.Files(data, game))
 			{
 				var path = FullPath(folder, file);
-				if (path != null && !File.Exists(path) && parked != null)
-					path = FullPath(parked, file);
 				var template = GameData.ResourceText(file.ResourceName);
 				if (path == null || template == null || !File.Exists(path))
 					continue;
@@ -594,6 +689,112 @@ namespace x360ce.Plugins.Samples
 				}
 			}
 			return GameData.DefaultPort;
+		}
+	}
+
+	/// <summary>
+	/// Builds and runs a game's custom launch button from its catalogue row, such as starting PlayGTAV.exe with -nobattleye
+	/// from the same folder as GTA5_Enhanced.exe or GTA5.exe.
+	/// </summary>
+	internal static class GameLauncher
+	{
+		/// <summary>The built-in English label for GTA V's BattlEye-free story-mode launch, matched so x360ce translates it.</summary>
+		public const string StoryModeLabel = "Play Story Mode (no BattlEye)";
+
+		/// <summary>True when the game's catalogue row declares a custom launch file or launch arguments.</summary>
+		public static bool HasCustomLaunch(ITelemetryGame game)
+		{
+			return game != null
+				&& (!string.IsNullOrWhiteSpace(game.LaunchFileName) || !string.IsNullOrWhiteSpace(game.LaunchArguments));
+		}
+
+		/// <summary>The English button name for accessibility and screen readers.</summary>
+		public static string EnglishLabel(ITelemetryGame game)
+		{
+			var raw = (game == null ? "" : (game.LaunchLabel ?? "")).Trim();
+			if (raw.Length > 0)
+				return raw;
+			var args = (game == null ? "" : (game.LaunchArguments ?? "")).Trim();
+			return args.Length > 0 ? "Play (" + args + ")" : "Play";
+		}
+
+		/// <summary>The custom launch button for the game at <paramref name="gamePath"/>, or null when the game needs none.</summary>
+		public static PluginGameLaunch GetLaunch(IPluginTelemetryData data, string gamePath)
+		{
+			return GetLaunch(GameData.Find(data, gamePath), gamePath);
+		}
+
+		/// <summary>The custom launch button for <paramref name="game"/> at <paramref name="gamePath"/>, or null when it needs none.</summary>
+		public static PluginGameLaunch GetLaunch(ITelemetryGame game, string gamePath)
+		{
+			if (!HasCustomLaunch(game))
+				return null;
+			var folder = string.IsNullOrEmpty(gamePath) ? "" : (Path.GetDirectoryName(gamePath) ?? "");
+			var targetName = string.IsNullOrWhiteSpace(game.LaunchFileName)
+				? Path.GetFileName(gamePath ?? "")
+				: Path.GetFileName(game.LaunchFileName.Trim());
+			var targetPath = string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(targetName)
+				? ""
+				: Path.Combine(folder, targetName);
+			var args = (game.LaunchArguments ?? "").Trim();
+			var label = Label(game, args);
+			var accessibleName = EnglishLabel(game);
+			var exists = !string.IsNullOrEmpty(targetPath) && File.Exists(targetPath);
+			string description;
+			if (!exists)
+			{
+				description = string.IsNullOrEmpty(folder)
+					? string.Format(PluginText.T("WheelTelemetry.Games.LaunchFolderMissing", "Set the game’s path first to start {0}."), targetName)
+					: string.Format(PluginText.T("WheelTelemetry.Games.LaunchFileMissing", "{0} was not found in {1}."), targetName, folder);
+			}
+			else if (args.Length > 0)
+			{
+				description = string.Format(PluginText.T("WheelTelemetry.Games.LaunchWithArgs", "Starts {0} with {1} in the game’s folder."), targetName, args);
+			}
+			else
+			{
+				description = string.Format(PluginText.T("WheelTelemetry.Games.LaunchFile", "Starts {0} in the game’s folder."), targetName);
+			}
+			return new PluginGameLaunch
+			{
+				Label = label,
+				AccessibleName = accessibleName,
+				Description = description,
+				FilePath = targetPath,
+				Arguments = args,
+				WorkingDirectory = folder,
+				Enabled = exists,
+			};
+		}
+
+		/// <summary>Starts the program described by <paramref name="launch"/>; returns null on success or why it could not start.</summary>
+		public static string Start(PluginGameLaunch launch)
+		{
+			if (launch == null || string.IsNullOrEmpty(launch.FilePath) || !File.Exists(launch.FilePath))
+				return launch == null
+					? PluginText.T("WheelTelemetry.Games.LaunchUnavailable", "Custom launch is not available for this game.")
+					: launch.Description;
+			var info = new ProcessStartInfo(launch.FilePath, launch.Arguments ?? "")
+			{
+				WorkingDirectory = string.IsNullOrEmpty(launch.WorkingDirectory)
+					? Path.GetDirectoryName(launch.FilePath)
+					: launch.WorkingDirectory,
+				UseShellExecute = true,
+			};
+			Process.Start(info);
+			return null;
+		}
+
+		static string Label(ITelemetryGame game, string args)
+		{
+			var raw = (game.LaunchLabel ?? "").Trim();
+			if (string.Equals(raw, StoryModeLabel, StringComparison.OrdinalIgnoreCase))
+				return PluginText.T("WheelTelemetry.Games.PlayStoryMode", StoryModeLabel);
+			if (raw.Length > 0)
+				return raw;
+			return args.Length > 0
+				? string.Format(PluginText.T("WheelTelemetry.Games.PlayWithArgs", "Play ({0})"), args)
+				: PluginText.T("WheelTelemetry.Games.Play", "Play");
 		}
 	}
 }

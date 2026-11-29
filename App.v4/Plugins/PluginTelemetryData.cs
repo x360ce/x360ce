@@ -66,7 +66,9 @@ namespace x360ce.App.Plugins
 			public string GameName { get { return _item.GameName; } }
 			public string TelemetryFormatId { get { return _item.TelemetryFormatId; } }
 			public string Edition { get { return _item.Edition; } }
+			public string LaunchFileName { get { return _item.LaunchFileName; } }
 			public string LaunchArguments { get { return _item.LaunchArguments; } }
+			public string LaunchLabel { get { return _item.LaunchLabel; } }
 			public string Comment { get { return _item.Comment; } }
 			public bool IsEnabled { get { return _item.IsEnabled; } }
 		}
@@ -93,6 +95,8 @@ namespace x360ce.App.Plugins
 			public string DetectFile { get { return _item.DetectFile; } }
 			public string DetectProduct { get { return _item.DetectProduct; } }
 			public string Url { get { return _item.Url; } }
+			public string DownloadFile { get { return _item.DownloadFile; } }
+			public string InstallFiles { get { return _item.InstallFiles; } }
 		}
 
 		sealed class GameFile : ITelemetryGameFile

@@ -19,12 +19,12 @@ Tests/
     AgentInstructionsTest.cs   the AI instruction files against the tree they describe
     AppUiTest.cs               launch smoke for App.v3 and App.v4
     BuildOutputTest.cs         which build output each application embeds
+    ControllerArtTest.cs       the controller picture's vector art, its pointer and its paint cost
     CrashReportTest.cs         crash reporting and Release symbols
     DocumentTest.cs            the shipped documents and the changelog heading
     EngineTest.cs              mapping value parser
     ErrorReportTest.cs         the body the error report window sends
     MemoryLeakTest.cs          disposal and the memory ceiling
-    NavImageTest.cs            the navigation glyphs and their scaling
     OptionsLayoutTest.cs       controls on the Options page that paint over each other
     PadGeometryTest.cs         the redrawn controller picture
     StartupInputTest.cs        keys pressed before the window has finished building

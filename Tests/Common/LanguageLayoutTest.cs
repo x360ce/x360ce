@@ -163,8 +163,8 @@ namespace x360ce.Tests
 		/// <summary>Where the picture draws: its middle, as wide as the artwork at its scale.</summary>
 		static Rectangle Shrink(Rectangle bounds, XboxImageUserControl picture)
 		{
-			var scale = Math.Min(bounds.Width / (float)XboxImageUserControl.CanvasWidth, bounds.Height / (float)XboxImageUserControl.CanvasHeight);
-			var width = (int)Math.Round(XboxImageUserControl.CanvasWidth * scale);
+			var scale = Math.Min(bounds.Width / ControllerArt.CanvasWidth, bounds.Height / ControllerArt.CanvasHeight);
+			var width = (int)Math.Round(ControllerArt.CanvasWidth * scale);
 			return new Rectangle(bounds.X + (bounds.Width - width) / 2, bounds.Y, width, bounds.Height);
 		}
 

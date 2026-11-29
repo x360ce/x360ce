@@ -29,7 +29,7 @@ namespace x360ce.App.Controls
 				return;
 			Refresh_Click(null, null);
 			SettingsManager.UserSettings.Items.ListChanged += UserSettings_ListChanged;
-			SettingsManager.CurrentGame_PropertyChanged += CurrentGame_PropertyChanged;
+			SettingsManager.ActiveGame_PropertyChanged += ActiveGame_PropertyChanged;
 			SettingsManager.Options.PropertyChanged += Options_PropertyChanged;
 			EventHandler languageChanged = (sender, e) => ShowMapped();
 			UiLanguage.Changed += languageChanged;
@@ -37,7 +37,7 @@ namespace x360ce.App.Controls
 			Disposed += (sender, e) =>
 			{
 				SettingsManager.UserSettings.Items.ListChanged -= UserSettings_ListChanged;
-				SettingsManager.CurrentGame_PropertyChanged -= CurrentGame_PropertyChanged;
+				SettingsManager.ActiveGame_PropertyChanged -= ActiveGame_PropertyChanged;
 				SettingsManager.Options.PropertyChanged -= Options_PropertyChanged;
 				UiLanguage.Changed -= languageChanged;
 			};
@@ -71,8 +71,8 @@ namespace x360ce.App.Controls
 			}
 		}
 
-		/// <summary>The game, or which tabs it emulates, changed, so which tabs are waiting is worked out again.</summary>
-		void CurrentGame_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+		/// <summary>The game emulated, or which tabs it emulates, changed, so which tabs are waiting is worked out again.</summary>
+		void ActiveGame_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
 		{
 			var property = e?.PropertyName;
 			if (property == null || property == nameof(Engine.Data.UserGame.EnableMask)

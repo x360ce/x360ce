@@ -18,6 +18,8 @@ const FORM = /filesubmission/i;
 // How the fields are named on the page. One place to correct when Microsoft moves
 // something, rather than a selector buried in each step.
 const FIELD = {
+  developer: '#SelectSoftwareDeveloper',
+  continueButton: '#btnTypeSelectedContinue',
   product: '#comboMsProduct',
   company: '#CompanyName',
   file: 'input[type=file]',
@@ -35,16 +37,35 @@ async function findPage(browser) {
   return pages.find((p) => FORM.test(p.url()));
 }
 
-// The form only exists once Microsoft knows who you are, so its appearance is the
-// signal that signing in finished. Waiting for a field beats waiting for a URL:
-// the address is the same before and after.
+// The page first asks who is submitting, and a developer's form sits behind that
+// choice. Continue stays disabled until one of the buttons is pressed.
+async function chooseDeveloper(page) {
+  const developer = page.locator(FIELD.developer);
+  if (!(await developer.isVisible().catch(() => false))) return false;
+  await developer.click();
+  const next = page.locator(FIELD.continueButton);
+  if (!(await next.isEnabled().catch(() => false))) return false;
+  await next.click();
+  return true;
+}
+
+// The form only exists once Microsoft knows who you are and that you submit as a
+// developer, so its appearance is the signal that both are done. Waiting for a
+// field beats waiting for a URL: the address is the same before and after.
 async function waitForSignIn(browser, minutes) {
   const deadline = Date.now() + minutes * 60000;
   let announced = false;
+  let chosen = false;
   while (Date.now() < deadline) {
     const page = await findPage(browser);
     // Visible, not merely present: the page carries the field hidden before the sign-in.
     if (page && (await page.locator(FIELD.detection).first().isVisible().catch(() => false))) return page;
+    // Once only: a form that fails to open after Continue is the person's to look at,
+    // not something to press again every two seconds.
+    if (page && !chosen && (await chooseDeveloper(page))) {
+      console.log('  submitting as    : software developer');
+      chosen = true;
+    }
     if (!announced) {
       console.log('  waiting for the sign-in to finish in the browser window...');
       announced = true;
@@ -60,18 +81,25 @@ async function waitForSignIn(browser, minutes) {
 async function chooseProduct(page, wanted) {
   const box = page.locator(FIELD.product);
   if ((await box.count()) === 0) return 'no product box on the page';
-  await box.click();
-  await page.waitForTimeout(500);
-  const options = page.locator('[role=option], li[role=option], ul li');
-  const count = await options.count();
-  for (let i = 0; i < count; i++) {
-    const text = ((await options.nth(i).innerText()) || '').trim();
-    if (wanted.test(text)) {
-      await options.nth(i).click();
-      return text;
+  // The list opens only once the page's script has wired the box up, which can be a
+  // moment after the form shows, so it is opened again when nothing appeared.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await box.click();
+    await page.waitForTimeout(500);
+    const options = page.locator('[role=option], li[role=option], ul li');
+    const count = await options.count();
+    for (let i = 0; i < count; i++) {
+      const option = options.nth(i);
+      // The page keeps a list for each kind of submitter and hides the others.
+      if (!(await option.isVisible())) continue;
+      const text = ((await option.innerText()) || '').trim();
+      if (wanted.test(text)) {
+        await option.click();
+        return text;
+      }
     }
+    await page.keyboard.press('Escape');
   }
-  await page.keyboard.press('Escape');
   return 'no entry matched, so it was left alone';
 }
 
@@ -99,11 +127,24 @@ async function chooseRadio(page, selector, labelText) {
   const browser = await chromium.connectOverCDP(report.debuggerUrl || 'http://127.0.0.1:9222');
   const page = await waitForSignIn(browser, report.signInMinutes || 10);
   if (!page) {
-    console.error('FAILED: the form did not appear. Sign in, then run this again.');
+    console.error('FAILED: the form did not appear. Look at the browser window: sign in, or open the form ' +
+      'as a software developer, then run this again.');
     await browser.close();
     process.exit(1);
   }
   await page.bringToFront();
+
+  // The page cuts a comment past the field's limit without a word, mid-sentence. The
+  // report script writes the text to fit, and this checks it against the page itself
+  // before anything is filled, so a text that does not fit is never half entered.
+  const comments = (report.comments || '').replace(/\r\n/g, '\n');
+  const limit = parseInt((await page.getAttribute(FIELD.comments, 'maxlength')) || '0', 10);
+  if (limit && comments.length > limit) {
+    console.error(`FAILED: the explanation is ${comments.length} characters and the form takes ${limit}. ` +
+      'Nothing was filled.');
+    await browser.close();
+    process.exit(1);
+  }
 
   const chosen = await chooseProduct(page, /defender antivirus/i);
   console.log('  product          : ' + chosen);
@@ -145,16 +186,24 @@ async function chooseRadio(page, selector, labelText) {
     console.log('  definition       : ' + report.definitionVersion);
   }
 
-  await page.fill(FIELD.comments, report.comments || '');
+  await page.fill(FIELD.comments, comments);
   // Nudge the field with real keystrokes afterwards. Filling sets the value and
   // raises an input event, but a page that counts characters on key presses has
   // not noticed, and one keeping its own copy of the field would post an empty
-  // comment while the screen shows a full one.
+  // comment while the screen shows a full one. The last character is removed and
+  // typed again, which works at the limit too, where a typed extra one is refused.
   await page.focus(FIELD.comments);
-  await page.keyboard.press('End');
-  await page.keyboard.type(' ');
+  await page.keyboard.press('Control+End');
   await page.keyboard.press('Backspace');
-  console.log('  explanation      : ' + (report.comments || '').split('\n')[0] + ' ...');
+  await page.keyboard.type(comments.slice(-1));
+  const entered = (await page.inputValue(FIELD.comments)).replace(/\r\n/g, '\n');
+  if (entered !== comments) {
+    console.error(`FAILED: the comment field holds ${entered.length} characters, not the ${comments.length} ` +
+      'written. Check it before sending.');
+    await browser.close();
+    process.exit(1);
+  }
+  console.log(`  explanation      : ${comments.length} of ${limit || 'unlimited'} characters, entered whole`);
 
   if (report.screenshot) {
     await page.screenshot({ path: report.screenshot, fullPage: true });

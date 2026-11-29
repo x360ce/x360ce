@@ -15,9 +15,9 @@ namespace x360ce.App
 		/// name it. Naming here keeps every mapping control described the same way without a
 		/// second table to keep in step with this one.
 		/// </remarks>
-		public void Add(int image, MapCode code, double x, double y, Control label, Control control, GamepadButtonFlags button = GamepadButtonFlags.None)
+		public void Add(MapCode code, Control label, Control control, GamepadButtonFlags button = GamepadButtonFlags.None)
 		{
-			var info = new ImageInfo(image, code, x, y, label, control, button);
+			var info = new ImageInfo(code, label, control, button);
 			if (control != null)
 				control.AccessibleName = info.Name;
 			Add(info);

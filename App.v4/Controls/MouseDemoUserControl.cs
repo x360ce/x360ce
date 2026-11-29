@@ -546,8 +546,9 @@ namespace x360ce.App.Controls
 				g.DrawEllipse(line, stick);
 				var cx = stick.X + stick.Width / 2;
 				var cy = stick.Y + stick.Height / 2;
-				g.DrawLine(line, cx - unit, cy, cx + unit, cy);
-				g.DrawLine(line, cx, cy - unit, cx, cy + unit);
+				var cross = CentreCross * unit;
+				g.DrawLine(line, cx - cross, cy, cx + cross, cy);
+				g.DrawLine(line, cx, cy - cross, cx, cy + cross);
 				var dot = stick.Width * 0.18f;
 				var reach = (stick.Width - dot) / 2;
 				var dx = cx + (float)((_run.StickX - 32767.5) / 32767.5) * reach;
@@ -590,6 +591,8 @@ namespace x360ce.App.Controls
 		const float PictureWidth = 2f;
 		/// <summary>The gap between the mouse and the arrow beside it, and the arrow's length, in the picture's units.</summary>
 		const float ArrowGap = 0.5f, ArrowLength = 3;
+		/// <summary>Half-length of the pad and stick centre crosshairs, in picture units: small enough to sit cleanly under the centred stick dot.</summary>
+		const float CentreCross = 0.7f;
 
 		/// <summary>The pad, or in Screen the screen's area, on the left of a picture so high: square, a unit in from its edges.</summary>
 		static RectangleF PadOf(float side, out float unit)
@@ -622,8 +625,9 @@ namespace x360ce.App.Controls
 			var travel = Travel(unit);
 			// Where the mouse started, so it is seen to rest away from there.
 			var from = OnPad(pad, travel, _run.Script.StartX, _run.Script.StartY);
-			g.DrawLine(line, from.X - unit, from.Y, from.X + unit, from.Y);
-			g.DrawLine(line, from.X, from.Y - unit, from.X, from.Y + unit);
+			var cross = CentreCross * unit;
+			g.DrawLine(line, from.X - cross, from.Y, from.X + cross, from.Y);
+			g.DrawLine(line, from.X, from.Y - cross, from.X, from.Y + cross);
 			var at = OnPad(pad, travel, _run.MouseX, _run.MouseY);
 			DrawRodent(g, at, unit, lit);
 			// While the mouse moves, an arrow beside it the way it goes.
@@ -646,14 +650,35 @@ namespace x360ce.App.Controls
 			}
 		}
 
-		/// <summary>A line from one point to another with its head at the second.</summary>
+		/// <summary>An arrow from one point to another with a filled triangular head at the second.</summary>
 		static void DrawArrow(Graphics g, Pen pen, PointF from, PointF to, float unit)
 		{
-			g.DrawLine(pen, from, to);
-			var angle = Math.Atan2(to.Y - from.Y, to.X - from.X);
-			var head = 2 * unit;
-			foreach (var side in new[] { -0.6, 0.6 })
-				g.DrawLine(pen, to, new PointF(to.X - head * (float)Math.Cos(angle + side), to.Y - head * (float)Math.Sin(angle + side)));
+			var dx = to.X - from.X;
+			var dy = to.Y - from.Y;
+			var length = (float)Math.Sqrt(dx * dx + dy * dy);
+			if (length < 1e-4f)
+				return;
+			var ux = dx / length;
+			var uy = dy / length;
+			var px = -uy;
+			var py = ux;
+			var headLength = Math.Min(1.8f * unit, length * 0.55f);
+			var halfHead = Math.Max(headLength * 0.55f, pen.Width);
+			var halfShaft = pen.Width * 0.5f;
+			var baseX = to.X - ux * headLength;
+			var baseY = to.Y - uy * headLength;
+			var shape = new[]
+			{
+				new PointF(from.X + px * halfShaft, from.Y + py * halfShaft),
+				new PointF(baseX + px * halfShaft, baseY + py * halfShaft),
+				new PointF(baseX + px * halfHead, baseY + py * halfHead),
+				to,
+				new PointF(baseX - px * halfHead, baseY - py * halfHead),
+				new PointF(baseX - px * halfShaft, baseY - py * halfShaft),
+				new PointF(from.X - px * halfShaft, from.Y - py * halfShaft),
+			};
+			using (var brush = new SolidBrush(pen.Color))
+				g.FillPolygon(brush, shape);
 		}
 
 		#endregion

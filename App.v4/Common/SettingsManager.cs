@@ -29,6 +29,8 @@ namespace x360ce.App
 		//  [PadSetting] ←  [Setting] → [Games] → (export) → [Programs]
 		//
 
+		/// <summary>The game the window shows and sets up: the one picked in the Game list, which every controller page shows.</summary>
+		/// <remarks>Changed only by a pick, and at the start (<see cref="Global.SelectOpenGame"/>); the engine emulates <see cref="ActiveGame"/>.</remarks>
 		public static UserGame CurrentGame;
 		public static object CurrentGameLock = new object();
 
@@ -36,10 +38,46 @@ namespace x360ce.App
 
 		public static event PropertyChangedEventHandler CurrentGame_PropertyChanged;
 
+		/// <summary>
+		/// The game the engine emulates now: the game in front, as another window comes to the front, or the one picked in the
+		/// Game list (<see cref="Global.SelectOpenGame"/>). The list marks it "(Active)".
+		/// </summary>
+		public static UserGame ActiveGame { get { return _ActiveGame; } }
+		static volatile UserGame _ActiveGame;
+
+		/// <summary>Raised with no arguments when another game is emulated, and with its own when a property of the game emulated changes.</summary>
+		public static event PropertyChangedEventHandler ActiveGame_PropertyChanged;
+
+		/// <summary>Emulates a game: the engine reads its mappings from its next pass. Interface thread.</summary>
+		public static void UpdateActiveGame(UserGame game)
+		{
+			lock (CurrentGameLock)
+			{
+				var old = _ActiveGame;
+				if (Equals(game, old))
+					return;
+				if (old != null)
+					old.PropertyChanged -= ActiveGameItem_PropertyChanged;
+				if (game != null)
+					game.PropertyChanged += ActiveGameItem_PropertyChanged;
+				_ActiveGame = game;
+				DInput.DeviceRouting.Refresh();
+				ActiveGame_PropertyChanged?.Invoke(null, null);
+			}
+		}
+
+		static void ActiveGameItem_PropertyChanged(object sender, PropertyChangedEventArgs e)
+		{
+			ActiveGame_PropertyChanged?.Invoke(sender, e);
+		}
+
+		/// <summary>Shows a game in the window and emulates it, as a pick in the Game list does: until another window comes to the front.</summary>
 		public static void UpdateCurrentGame(UserGame game)
 		{
 			lock (CurrentGameLock)
 			{
+				// The game being set up is the one tried out on the controller pages.
+				UpdateActiveGame(game);
 				// If nothing changed then...
 				if (Equals(game, CurrentGame))
 					return;
@@ -51,8 +89,6 @@ namespace x360ce.App
 					game.PropertyChanged += CurrentGame_PropertyChanged;
 				// Assing new game.
 				CurrentGame = game;
-				// The engine reads the new game's mappings from its next pass.
-				DInput.DeviceRouting.Refresh();
 				// Nobody may be listening: the main window lets go of this event while it closes, and
 				// the foreground window keeps changing after that.
 				CurrentGame_PropertyChanged?.Invoke(null, null);
@@ -103,16 +139,21 @@ namespace x360ce.App
 
 		public static Options Options { get { return OptionsData.Items[0]; } }
 
+		internal static object AiOptionsLock = new object();
+
 		/// <summary>The AI settings, in their own file: AI assistant access and the tunnel for ChatGPT on the web.</summary>
 		public static XSettingsData<AiOptions> AiOptionsData
 		{
 			get
 			{
-				lock (OptionsLock)
+				var data = _AiOptionsData;
+				if (data != null)
+					return data;
+				lock (AiOptionsLock)
 				{
 					if (_AiOptionsData == null)
 					{
-						var data = new XSettingsData<AiOptions>("AI.xml", "x360ce AI settings: AI assistant access, and the tunnel for ChatGPT on the web.");
+						data = new XSettingsData<AiOptions>("AI.xml", "x360ce AI settings: AI assistant access, and the tunnel for ChatGPT on the web.");
 						data.Load();
 						if (data.Items.Count == 0)
 							data.Items.Add(new AiOptions());
@@ -122,7 +163,7 @@ namespace x360ce.App
 				}
 			}
 		}
-		static XSettingsData<AiOptions> _AiOptionsData;
+		static volatile XSettingsData<AiOptions> _AiOptionsData;
 
 		public static AiOptions AiOptions { get { return AiOptionsData.Items[0]; } }
 
@@ -149,7 +190,7 @@ namespace x360ce.App
 		/// <summary>Games x360ce helps send telemetry to its Wheel Telemetry plugin: each game's warnings and steps, the mods it needs and the files a plugin installs.</summary>
 		public static XSettingsData<Engine.Data.TelemetryGame> TelemetryGames = new XSettingsData<Engine.Data.TelemetryGame>("TelemetryGames.xml", "Games x360ce helps send telemetry to its Wheel Telemetry plugin.");
 		public static XSettingsData<Engine.Data.TelemetryGameStep> TelemetryGameSteps = new XSettingsData<Engine.Data.TelemetryGameStep>("TelemetryGameSteps.xml", "The warnings and the steps on each game's page. {Port} is the port on the page.");
-		public static XSettingsData<Engine.Data.TelemetryGameMod> TelemetryGameMods = new XSettingsData<Engine.Data.TelemetryGameMod>("TelemetryGameMods.xml", "The mods each game needs, from their official pages: x360ce neither includes nor downloads them.");
+		public static XSettingsData<Engine.Data.TelemetryGameMod> TelemetryGameMods = new XSettingsData<Engine.Data.TelemetryGameMod>("TelemetryGameMods.xml", "The mods each game needs, which x360ce downloads from their official sources and copies into the game's folder.");
 		public static XSettingsData<Engine.Data.TelemetryGameFile> TelemetryGameFiles = new XSettingsData<Engine.Data.TelemetryGameFile>("TelemetryGameFiles.xml", "The files the Wheel Telemetry Games plugin installs into a game's folder. {Port} in a file is the port on the page.");
 
 		// User settings.

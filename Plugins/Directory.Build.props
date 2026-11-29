@@ -30,6 +30,10 @@
     <Reference Include="System.Windows.Forms" />
     <!-- [Range], which limits a number setting. -->
     <Reference Include="System.ComponentModel.DataAnnotations" />
+    <!-- ZipArchive, which opens a zip a plugin downloads. -->
+    <Reference Include="System.IO.Compression" />
+    <!-- DataContractJsonSerializer, which reads a web service's JSON answer. -->
+    <Reference Include="System.Runtime.Serialization" />
     <Reference Include="x360ce.Plugins">
       <HintPath>$(X360cePluginsDll)</HintPath>
       <!-- x360ce provides it; the plugin's output does not carry a copy. -->

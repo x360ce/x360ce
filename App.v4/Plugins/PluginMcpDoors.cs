@@ -116,7 +116,7 @@ namespace x360ce.App.Plugins
 		{
 			get
 			{
-				var game = SettingsManager.CurrentGame;
+				var game = SettingsManager.ActiveGame;
 				if (game == null)
 					return 0;
 				var place = DInput.DeviceRouting.GetDeviceNumbers(game, SettingsManager.UserSettings.ItemsToArraySynchronized())

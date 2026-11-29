@@ -30,6 +30,21 @@ namespace x360ce.App.Plugins
 			return manager;
 		}
 
+		/// <summary>Lists the skill's references for the embedded plugins by resource name alone, without loading their assemblies until one is read.</summary>
+		public static void UpdateReferencesFromEmbeddedNames()
+		{
+			_manager = null;
+			var references = new Dictionary<string, string>(Mcp.McpTools.SkillReferences, StringComparer.OrdinalIgnoreCase);
+			foreach (var name in typeof(PluginDocs).Assembly.GetManifestResourceNames())
+			{
+				if (!name.StartsWith(PluginManager.EmbeddedPrefix, StringComparison.Ordinal) || !name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+					continue;
+				var pluginName = new PluginFile(name, true).Name;
+				references[Folder + pluginName + ".md"] = ResourcePrefix + pluginName;
+			}
+			AiSkill.References = references;
+		}
+
 		/// <summary>Lists the skill's references again: the program's own, and one for each plugin the manager knows.</summary>
 		/// <remarks>Replaced whole, so an install under way on another thread reads the old list or the new one.</remarks>
 		public static void UpdateReferences(PluginManager manager)
@@ -48,7 +63,12 @@ namespace x360ce.App.Plugins
 			if (!name.StartsWith(ResourcePrefix, StringComparison.Ordinal))
 				return AppHelper.ReadHelp(name);
 			var manager = _manager;
-			var file = manager == null ? null : manager.Files.FirstOrDefault(x => x.Name == name.Substring(ResourcePrefix.Length));
+			if (manager == null)
+			{
+				manager = EmbeddedManager();
+				_manager = manager;
+			}
+			var file = manager.Files.FirstOrDefault(x => x.Name == name.Substring(ResourcePrefix.Length));
 			return file == null ? "" : Markdown(file);
 		}
 
@@ -97,6 +117,8 @@ namespace x360ce.App.Plugins
 					.Append(fileNames.Length == 0 ? "" : ": " + string.Join(", ", fileNames)).Append(".\n");
 				if (type.ControlType != null)
 					sb.Append("- Its page: ").Append(type.ControlType.Name).Append(", then Help with the text below.\n");
+				if (typeof(x360ce.Plugins.IPluginGameLaunch).IsAssignableFrom(type.Type))
+					sb.Append("- Custom launch: implements `IPluginGameLaunch`, showing a launch button beside the Game list at the top while a game that needs it is selected.\n");
 				if (type.Faulted)
 					sb.Append("- Switched off after it failed, until x360ce starts again: ").Append(type.FaultReason).Append('\n');
 				if (!string.IsNullOrWhiteSpace(type.Description))

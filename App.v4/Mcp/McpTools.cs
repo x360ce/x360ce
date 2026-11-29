@@ -109,9 +109,9 @@ namespace x360ce.App.Mcp
 			AiSkill.References = SkillReferences;
 			// Embedded documents, and each plugin's, made from what the plugin manager knows (Plugins.PluginDocs).
 			AiSkill.ReadResource = Plugins.PluginDocs.Read;
-			// The plugins inside this program, so the skill is the same wherever it is written; the plugins folder's own
-			// are added once the program loads them.
-			Plugins.PluginDocs.UpdateReferences(Plugins.PluginDocs.EmbeddedManager());
+			// The plugins inside this program, listed by resource name so startup does not load them twice;
+			// the plugins folder's own are added once the program loads them, and reading one before that loads on demand.
+			Plugins.PluginDocs.UpdateReferencesFromEmbeddedNames();
 			AiSkill.ReferenceSuffix = "-v4";
 			AiSkill.OwnTree = "references/ui-tree-v4";
 			AiSkill.HelpPrefix = "references/help-";

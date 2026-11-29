@@ -63,8 +63,12 @@ namespace x360ce.Plugins
 		string TelemetryFormatId { get; }
 		/// <summary>The edition this program file is, such as Legacy, or empty.</summary>
 		string Edition { get; }
-		/// <summary>What the game is started with so that its mods load, such as -nobattleye for GTA V, or empty.</summary>
+		/// <summary>The program file in the game's folder started for custom launch, such as PlayGTAV.exe, or empty.</summary>
+		string LaunchFileName { get; }
+		/// <summary>The command-line arguments passed for custom launch, such as -nobattleye, or empty.</summary>
 		string LaunchArguments { get; }
+		/// <summary>The custom launch button's label, such as Play Story Mode (no BattlEye), or empty.</summary>
+		string LaunchLabel { get; }
 		string Comment { get; }
 		bool IsEnabled { get; }
 	}
@@ -92,7 +96,12 @@ namespace x360ce.Plugins
 		string DetectFile { get; }
 		/// <summary>What that file's product name must contain, or empty when any will do.</summary>
 		string DetectProduct { get; }
+		/// <summary>Its official source: a GitHub project's releases page, or the publisher's page that links the zip.</summary>
 		string Url { get; }
+		/// <summary>A regular expression for the zip's file name at the source, such as ^ScriptHookVDotNet\.zip$.</summary>
+		string DownloadFile { get; }
+		/// <summary>The zip's entries Install copies, separated by ;, each copied into the game's folder by its file name.</summary>
+		string InstallFiles { get; }
 	}
 
 	/// <summary>A file a plugin installs into a game's folder. Key: TelemetryGameId and <see cref="TargetPath"/>.</summary>

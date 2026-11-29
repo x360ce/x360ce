@@ -1,13 +1,19 @@
 ﻿using JocysCom.ClassLibrary.Controls;
+using JocysCom.ClassLibrary.Controls.UiTree;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using x360ce.App.Controls;
+using x360ce.App.Plugins;
 using x360ce.App.Properties;
 using x360ce.Engine;
 using x360ce.Engine.Data;
+using x360ce.Plugins;
 
 namespace x360ce.App
 {
@@ -46,6 +52,24 @@ namespace x360ce.App
 			Pad3TabPage.Text = "Controller 3";
 			Pad4TabPage.Text = "Controller 4";
 			AppLanguages.FillMenu(LanguageButton, ChooseLanguage);
+			// The plugin provides LaunchGameButton's text in the chosen language, so UiLanguage leaves it to the plugin.
+			UiLanguage.Keep(LaunchGameButton);
+			// The list's "(Active)" and any plugin launch button follow the language shown.
+			EventHandler languageChanged = (sender, e) =>
+			{
+				ShowActiveGame();
+				UpdateGameLaunchButton();
+			};
+			UiLanguage.Changed += languageChanged;
+			Disposed += (sender, e) => UiLanguage.Changed -= languageChanged;
+			HandleCreated += (sender, e) =>
+			{
+				AttachPluginManager(PluginManager.Current);
+				UpdateGameLaunchButton();
+			};
+			HandleDestroyed += (sender, e) => AttachPluginManager(null);
+			if (IsHandleCreated)
+				AttachPluginManager(PluginManager.Current);
 			LayoutGamesToolStrip();
 			ControlsHelper.ApplyBorderStyle(GamesToolStrip);
 			// Other option.
@@ -265,19 +289,60 @@ namespace x360ce.App
 			GameToCustomizeComboBox.SelectedIndexChanged += GameToCustomizeComboBox_SelectedIndexChanged;
 			// Select game by manually trigger event.
 			Global.SelectOpenGame();
+			UpdateGameLaunchButton();
 		}
 
+		/// <summary>Names a game in the list, and the game emulated now "(Active)".</summary>
 		private void GameToCustomizeComboBox_Format(object sender, ListControlConvertEventArgs e)
 		{
 			var game = e.ListItem as UserGame;
-			if (game != null)
-				e.Value = SettingsManager.DisplayNameInList(game);
+			if (game == null)
+				return;
+			var name = SettingsManager.DisplayNameInList(game);
+			e.Value = game == SettingsManager.ActiveGame
+				? string.Format(JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.T("MainControl.ActiveGame", "{0} (Active)"), name)
+				: name;
 		}
 
 		internal void GameToCustomizeComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			var game = (UserGame)GameToCustomizeComboBox.ComboBox.SelectedItem;
 			SettingsManager.UpdateCurrentGame(game);
+			UpdateGameLaunchButton(game);
+		}
+
+		/// <summary>Writes an entry of the list again, a method of the list's own: a list filled from data has its entries written by the list.</summary>
+		static readonly MethodInfo RefreshItemMethod = typeof(ComboBox).GetMethod("RefreshItem",
+			BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(int) }, null);
+
+		/// <summary>The game the list last named as the one emulated.</summary>
+		UserGame _ActiveNamed;
+
+		/// <summary>
+		/// Makes the list say which game is emulated now, in the language shown: the entries of the game it named before and of
+		/// the one now are written again. The game shown stays: an entry written again is selected again without it being a pick.
+		/// </summary>
+		internal void ShowActiveGame()
+		{
+			var combo = GameToCustomizeComboBox.ComboBox;
+			if (combo == null || RefreshItemMethod == null)
+				return;
+			var games = new[] { _ActiveNamed, SettingsManager.ActiveGame }.Where(x => x != null).Distinct().ToArray();
+			_ActiveNamed = SettingsManager.ActiveGame;
+			GameToCustomizeComboBox.SelectedIndexChanged -= GameToCustomizeComboBox_SelectedIndexChanged;
+			try
+			{
+				foreach (var game in games)
+				{
+					var index = combo.Items.IndexOf(game);
+					if (index >= 0)
+						RefreshItemMethod.Invoke(combo, new object[] { index });
+				}
+			}
+			finally
+			{
+				GameToCustomizeComboBox.SelectedIndexChanged += GameToCustomizeComboBox_SelectedIndexChanged;
+			}
 		}
 
 		/// <summary>
@@ -289,7 +354,7 @@ namespace x360ce.App
 		{
 			var table = (TableLayoutSettings)GamesToolStrip.LayoutSettings;
 			table.RowCount = 1;
-			table.ColumnCount = 6;
+			table.ColumnCount = 7;
 			table.RowStyles.Clear();
 			table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 			table.ColumnStyles.Clear();
@@ -299,12 +364,103 @@ namespace x360ce.App
 			table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 			table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 			table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+			table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 			table.SetCellPosition(MappedDevicesLabel, new TableLayoutPanelCellPosition(0, 0));
 			table.SetCellPosition(GameToCustomizeComboBox, new TableLayoutPanelCellPosition(1, 0));
-			table.SetCellPosition(AddGameButton, new TableLayoutPanelCellPosition(2, 0));
-			table.SetCellPosition(TestButton, new TableLayoutPanelCellPosition(3, 0));
-			table.SetCellPosition(SaveAllButton, new TableLayoutPanelCellPosition(4, 0));
-			table.SetCellPosition(LanguageButton, new TableLayoutPanelCellPosition(5, 0));
+			table.SetCellPosition(LaunchGameButton, new TableLayoutPanelCellPosition(2, 0));
+			table.SetCellPosition(AddGameButton, new TableLayoutPanelCellPosition(3, 0));
+			table.SetCellPosition(TestButton, new TableLayoutPanelCellPosition(4, 0));
+			table.SetCellPosition(SaveAllButton, new TableLayoutPanelCellPosition(5, 0));
+			table.SetCellPosition(LanguageButton, new TableLayoutPanelCellPosition(6, 0));
+		}
+
+		PluginManager _PluginManager;
+		PluginGameLaunch _GameLaunch;
+
+		void AttachPluginManager(PluginManager manager)
+		{
+			if (ReferenceEquals(_PluginManager, manager))
+				return;
+			if (_PluginManager != null)
+				_PluginManager.Changed -= PluginManager_Changed;
+			_PluginManager = manager;
+			if (_PluginManager != null)
+				_PluginManager.Changed += PluginManager_Changed;
+		}
+
+		void PluginManager_Changed(object sender, EventArgs e)
+		{
+			if (IsDisposed)
+				return;
+			if (InvokeRequired)
+			{
+				if (IsHandleCreated)
+					BeginInvoke((Action)(() => UpdateGameLaunchButton()));
+				return;
+			}
+			UpdateGameLaunchButton();
+		}
+
+		/// <summary>Shows or hides the custom game-launch button beside the Game list for the selected game.</summary>
+		internal void UpdateGameLaunchButton(UserGame game = null)
+		{
+			if (IsDisposed)
+				return;
+			if (game == null)
+				game = (GameToCustomizeComboBox.ComboBox?.SelectedItem as UserGame) ?? SettingsManager.CurrentGame;
+			var manager = PluginManager.Current;
+			var path = game == null ? null : (string.IsNullOrEmpty(game.FullPath) ? game.FileName : game.FullPath);
+			var launch = manager == null || string.IsNullOrEmpty(path) ? null : manager.GetGameLaunch(path);
+			_GameLaunch = launch;
+			if (launch == null)
+			{
+				LaunchGameButton.Visible = false;
+				return;
+			}
+			var label = string.IsNullOrWhiteSpace(launch.Label) ? UiLanguage.T("MainControl.LaunchGame", "Launch Game") : launch.Label;
+			LaunchGameButton.Text = label;
+			LaunchGameButton.AccessibleName = string.IsNullOrWhiteSpace(launch.AccessibleName) ? label : launch.AccessibleName;
+			LaunchGameButton.AccessibleDescription = launch.Description ?? "";
+			LaunchGameButton.ToolTipText = string.IsNullOrEmpty(launch.Description) ? label : launch.Description;
+			LaunchGameButton.Enabled = launch.Enabled;
+			LaunchGameButton.Visible = true;
+		}
+
+		private void LaunchGameButton_Click(object sender, EventArgs e)
+		{
+			UpdateGameLaunchButton();
+			var launch = _GameLaunch;
+			if (launch == null)
+				return;
+			var title = string.IsNullOrWhiteSpace(launch.Label)
+				? UiLanguage.T("MainControl.LaunchGame", "Launch Game")
+				: launch.Label;
+			if (!launch.Enabled || string.IsNullOrEmpty(launch.FilePath) || !File.Exists(launch.FilePath))
+			{
+				MessageBoxForm.Show(
+					string.IsNullOrEmpty(launch.Description)
+						? UiLanguage.T("MainControl.LaunchGameMissing", "The game’s launcher file was not found.")
+						: launch.Description,
+					title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+				return;
+			}
+			try
+			{
+				var info = new ProcessStartInfo(launch.FilePath, launch.Arguments ?? "")
+				{
+					WorkingDirectory = string.IsNullOrEmpty(launch.WorkingDirectory)
+						? Path.GetDirectoryName(launch.FilePath)
+						: launch.WorkingDirectory,
+					UseShellExecute = true,
+				};
+				Process.Start(info);
+			}
+			catch (Exception ex)
+			{
+				MessageBoxForm.Show(
+					string.Format(UiLanguage.T("MainControl.LaunchGameFailed", "Could not start {0}: {1}"), Path.GetFileName(launch.FilePath), ex.Message),
+					title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+			}
 		}
 
 		private void SaveAllButton_Click(object sender, EventArgs e)

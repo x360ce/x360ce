@@ -460,14 +460,18 @@ namespace x360ce.App
 				UnInitializeHidHide();
 				return;
 			}
+			var candidates = SettingsManager.UserDevices.ItemsToArraySynchronized()
+				.Where(x => !x.IsKeyboard && !x.IsMouse)
+				.SelectMany(VirtualDriverInstaller.GetHidHidePaths)
+				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.ToArray();
+			if (candidates.Length == 0)
+				return;
 			var state = VirtualDriverInstaller.GetHidHideState(true);
 			if (!state.Installed || !state.Answered || !state.CloakOn)
 				return;
-			var hidden = SettingsManager.UserDevices.ItemsToArraySynchronized()
-				.Where(x => !x.IsKeyboard && !x.IsMouse)
-				.SelectMany(VirtualDriverInstaller.GetHidHidePaths)
+			var hidden = candidates
 				.Where(state.IsHidden)
-				.Distinct(StringComparer.OrdinalIgnoreCase)
 				.ToArray();
 			if (hidden.Length == 0)
 				return;
@@ -487,7 +491,7 @@ namespace x360ce.App
 		{
 			if (SettingsManager.Options.HidHideConfigureAutomatically)
 			{
-				SettingsManager.AutoHideShowMappedDevices(SettingsManager.CurrentGame);
+				SettingsManager.AutoHideShowMappedDevices(SettingsManager.ActiveGame);
 				SynchronizeToHidHide();
 				return;
 			}
@@ -639,7 +643,7 @@ namespace x360ce.App
 			var waiting = new List<int>();
 			var notKnown = false;
 			var helper = Global.DHelper;
-			var game = SettingsManager.CurrentGame;
+			var game = SettingsManager.ActiveGame;
 			var fileName = game?.FileName;
 			var client = Nefarius.ViGEm.Client.ViGEmClient.Current;
 			if (helper != null && fileName != null)
@@ -1081,11 +1085,21 @@ namespace x360ce.App
 		/// for a single paint is never given back.
 		/// </remarks>
 		/// <param name="connectionClass">The device class of the port, or empty when it is not known.</param>
+		static readonly Dictionary<Guid, Bitmap> ConnectionClassIcons = new Dictionary<Guid, Bitmap>();
+
 		public static Bitmap GetConnectionClassIcon(Guid connectionClass)
 		{
 			if (connectionClass == Guid.Empty)
 				return BlankIcon;
-			return JocysCom.ClassLibrary.IO.DeviceDetector.GetClassIcon(connectionClass, BlankIcon.Width)?.ToBitmap() ?? BlankIcon;
+			lock (ConnectionClassIcons)
+			{
+				Bitmap kept;
+				if (ConnectionClassIcons.TryGetValue(connectionClass, out kept))
+					return kept;
+				var made = JocysCom.ClassLibrary.IO.DeviceDetector.GetClassIcon(connectionClass, BlankIcon.Width)?.ToBitmap() ?? BlankIcon;
+				ConnectionClassIcons[connectionClass] = made;
+				return made;
+			}
 		}
 
 		private static readonly Bitmap BlankIcon = new Bitmap(

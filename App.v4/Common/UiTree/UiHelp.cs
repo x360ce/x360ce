@@ -55,6 +55,26 @@ namespace x360ce.App.UiTree
 				form.ShowHelp(UiLanguage.HelpOf(element, "AccessibleName", name), UiLanguage.HelpOf(element, "AccessibleDescription", purpose));
 		}
 
+		/// <summary>
+		/// Shows what the mouse is over inside a control that draws its parts itself, in place of the control's own help.
+		/// The texts are given in the language chosen.
+		/// </summary>
+		public static void ShowPart(Control control, string name, string purpose)
+		{
+			var form = HeaderOf(control);
+			if (form != null)
+				form.ShowHelp(name, purpose);
+		}
+
+		/// <summary>Gives a control its own help back after <see cref="ShowPart"/>, as when the mouse first came onto it.</summary>
+		public static void ShowOwn(Control control)
+		{
+			if (string.IsNullOrEmpty(control.AccessibleDescription))
+				Clear(control);
+			else
+				Show(control, control, control.AccessibleName, control.AccessibleDescription);
+		}
+
 		static void Clear(Control control)
 		{
 			var form = HeaderOf(control);

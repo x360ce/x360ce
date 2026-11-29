@@ -286,21 +286,10 @@ namespace JocysCom.ClassLibrary.Runtime
 			return sb.ToString();
 		}
 
-		static object XmlSerializersLock = new object();
-		static Dictionary<Type, XmlSerializer> XmlSerializers;
+		static readonly ConcurrentDictionary<Type, XmlSerializer> XmlSerializers = new ConcurrentDictionary<Type, XmlSerializer>();
 		public static XmlSerializer GetXmlSerializer(Type type)
 		{
-			lock (XmlSerializersLock)
-			{
-				if (XmlSerializers is null)
-					XmlSerializers = new Dictionary<Type, XmlSerializer>();
-				if (!XmlSerializers.ContainsKey(type))
-				{
-					var extraTypes = new Type[] { typeof(string) };
-					XmlSerializers.Add(type, new XmlSerializer(type, extraTypes));
-				}
-			}
-			return XmlSerializers[type];
+			return XmlSerializers.GetOrAdd(type, t => new XmlSerializer(t, new Type[] { typeof(string) }));
 		}
 
 		#endregion

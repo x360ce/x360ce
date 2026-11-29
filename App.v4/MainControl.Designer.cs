@@ -64,6 +64,7 @@ namespace x360ce.App
 			this.TestButton = new System.Windows.Forms.ToolStripButton();
 			this.MappedDevicesLabel = new System.Windows.Forms.ToolStripLabel();
 			this.GameToCustomizeComboBox = new System.Windows.Forms.ToolStripComboBox();
+			this.LaunchGameButton = new System.Windows.Forms.ToolStripButton();
 			this.AddGameButton = new System.Windows.Forms.ToolStripButton();
 			this.LanguageButton = new System.Windows.Forms.ToolStripDropDownButton();
 			this.panel1 = new System.Windows.Forms.Panel();
@@ -429,6 +430,7 @@ namespace x360ce.App
 			this.GamesToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.MappedDevicesLabel,
             this.GameToCustomizeComboBox,
+            this.LaunchGameButton,
             this.AddGameButton,
             this.TestButton,
             this.SaveAllButton,
@@ -481,6 +483,20 @@ namespace x360ce.App
 			this.GameToCustomizeComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
 			this.GameToCustomizeComboBox.Name = "GameToCustomizeComboBox";
 			this.GameToCustomizeComboBox.Size = new System.Drawing.Size(360, 24);
+			// 
+			// LaunchGameButton
+			// 
+			this.LaunchGameButton.Image = global::x360ce.App.Properties.Resources.launch_32x32;
+			this.LaunchGameButton.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.LaunchGameButton.ImageScaling = System.Windows.Forms.ToolStripItemImageScaling.None;
+			this.LaunchGameButton.ImageTransparentColor = System.Drawing.Color.Magenta;
+			this.LaunchGameButton.Margin = new System.Windows.Forms.Padding(1);
+			this.LaunchGameButton.Name = "LaunchGameButton";
+			this.LaunchGameButton.Padding = new System.Windows.Forms.Padding(0, 0, 0, 2);
+			this.LaunchGameButton.Size = new System.Drawing.Size(56, 22);
+			this.LaunchGameButton.Text = "Play";
+			this.LaunchGameButton.Visible = false;
+			this.LaunchGameButton.Click += new System.EventHandler(this.LaunchGameButton_Click);
 			// 
 			// AddGameButton
 			// 
@@ -603,6 +619,7 @@ namespace x360ce.App
 		internal JocysCom.ClassLibrary.Controls.IssuesControl.IssuesUserControl IssuesPanel;
 		public x360ce.App.Controls.RecorderUserControl RecorderPanel;
 		internal ToolStripButton TestButton;
+		internal ToolStripButton LaunchGameButton;
 		internal ToolStripButton AddGameButton;
 		internal ToolStripDropDownButton LanguageButton;
 		internal Panel panel1;

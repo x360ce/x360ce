@@ -174,6 +174,53 @@ namespace JocysCom.ClassLibrary.Controls
 			RedrawWindow(control.Handle, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 		}
 
+		/// <summary>
+		/// Makes a change to what the windows show unseen, then lays out each panel of the open windows once and draws each
+		/// shown window again once, whole, rather than control by control as each changes, which is seen as the window
+		/// flickering and its controls moving, and costs a layout of every panel round a control at each change.
+		/// </summary>
+		/// <remarks>
+		/// What is on each window is held, not the window itself: Windows stops drawing a window by taking away its
+		/// visibility. The panels are let go innermost first, so each takes the sizes of the panels inside it as they end.
+		/// </remarks>
+		public static void ChangeUnseen(Action change)
+		{
+			var forms = Application.OpenForms.Cast<Form>().ToArray();
+			var shown = forms.Where(x => x.IsHandleCreated && x.Visible).ToArray();
+			var held = shown.SelectMany(x => x.Controls.Cast<Control>()).Where(x => x.IsHandleCreated && x.Visible).ToArray();
+			var panels = new List<Control>();
+			foreach (var form in forms)
+				AddPanels(form, panels);
+			foreach (var control in held)
+				SuspendDrawing(control);
+			foreach (var panel in panels)
+				panel.SuspendLayout();
+			try
+			{
+				change();
+			}
+			finally
+			{
+				for (var i = panels.Count - 1; i >= 0; i--)
+					if (!panels[i].IsDisposed)
+						panels[i].ResumeLayout();
+				foreach (var control in held)
+					ResumeDrawing(control);
+				foreach (var form in shown)
+					form.Invalidate(false);
+			}
+		}
+
+		/// <summary>Adds a control and every control inside it that lays others out, each before those inside it.</summary>
+		static void AddPanels(Control control, List<Control> panels)
+		{
+			if (control.Controls.Count == 0 && !(control is ToolStrip))
+				return;
+			panels.Add(control);
+			foreach (Control child in control.Controls)
+				AddPanels(child, panels);
+		}
+
 		private const int RDW_INVALIDATE = 0x0001;
 		private const int RDW_ERASE = 0x0004;
 		private const int RDW_ALLCHILDREN = 0x0080;
@@ -525,15 +572,16 @@ namespace JocysCom.ClassLibrary.Controls
 
 		internal const int STATE_VISIBLE = 0x00000002;
 		internal const int STATE_ENABLED = 0x00000004;
-		private static MethodInfo _GetState;
+		private static readonly Func<Control, int, bool> _GetControlState =
+			(Func<Control, int, bool>)Delegate.CreateDelegate(
+				typeof(Func<Control, int, bool>),
+				typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic));
 
 		// Check control.Visible state.
 		public static bool IsVisible(Control control)
 		{
-			_GetState = _GetState ?? typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic);
 			// Can't check property directly, because it will return false if parent is not visible.
-			var stateValue = (bool)_GetState.Invoke(control, new object[] { STATE_VISIBLE });
-			return stateValue;
+			return _GetControlState(control, STATE_VISIBLE);
 		}
 
 		public static void SetVisible(Control control, bool visible)
@@ -565,11 +613,22 @@ namespace JocysCom.ClassLibrary.Controls
 		{
 			if (control is null)
 				throw new ArgumentNullException(nameof(control));
-			_GetState = _GetState ?? typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic);
 			// Can't check property directly, because it will return false if parent is not enabled.
-			var stateValue = (bool)_GetState.Invoke(control, new object[] { STATE_ENABLED });
+			var stateValue = _GetControlState(control, STATE_ENABLED);
 			if (stateValue != enabled)
 				control.Enabled = enabled;
+		}
+
+		/// <summary>
+		/// Change value if it is different only.
+		/// This helps not to trigger control events when doing frequent events.
+		/// </summary>
+		public static void SetText(Control control, string text)
+		{
+			if (control is null)
+				throw new ArgumentNullException(nameof(control));
+			if (control.Text != text)
+				control.Text = text;
 		}
 
 		/// <summary>
@@ -580,9 +639,21 @@ namespace JocysCom.ClassLibrary.Controls
 		{
 			if (control is null)
 				throw new ArgumentNullException(nameof(control));
-			var text = (args is null)
+			var text = (args is null || args.Length == 0)
 				? format
 				: string.Format(format, args);
+			if (control.Text != text)
+				control.Text = text;
+		}
+
+		/// <summary>
+		/// Change value if it is different only.
+		/// This helps not to trigger control events when doing frequent events.
+		/// </summary>
+		public static void SetText(ToolStripItem control, string text)
+		{
+			if (control is null)
+				throw new ArgumentNullException(nameof(control));
 			if (control.Text != text)
 				control.Text = text;
 		}
@@ -595,7 +666,7 @@ namespace JocysCom.ClassLibrary.Controls
 		{
 			if (control is null)
 				throw new ArgumentNullException(nameof(control));
-			var text = (args is null)
+			var text = (args is null || args.Length == 0)
 				? format
 				: string.Format(format, args);
 			if (control.Text != text)
