@@ -118,6 +118,22 @@ DInput.dll Plugin (required for some games):
 
 The 32-bit and 64-bit plugin is built from `Native/dinput8` and embedded in `x360ce.exe`. It is no longer kept as a committed binary, so there is no separate file to download for it.
 
+## Defender
+
+Sometimes a new release is getting blocked by Defender when you try to download it. In this case, we report a false positive to Microsoft. It can take up to a day for Microsoft to clear it, and the block goes away when Defender next updates, which it does on its own. Microsoft gave us these two steps to clear it. Open PowerShell as an administrator and run:
+
+```powershell
+# Clears the cached detections Defender received from Microsoft's cloud, so it can receive the latest ones.
+& "C:\Program Files\Windows Defender\MpCmdRun.exe" -RemoveDefinitions -DynamicSignatures
+
+# Downloads the latest definitions from Microsoft.
+& "C:\Program Files\Windows Defender\MpCmdRun.exe" -SignatureUpdate
+```
+
+Then download x360ce again from the release page.
+
+Please don't turn off Microsoft Defender or add an exclusion for x360ce.
+
 # Reporting Issues
 
 **!!! Denuvo protected games are not supported !!!**
