@@ -1227,6 +1227,7 @@
             this.RemapAllButton.TabIndex = 0;
             this.RemapAllButton.Text = "Remap All";
             this.RemapAllButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.RemapAllButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.RemapAllButton.UseVisualStyleBackColor = true;
             this.RemapAllButton.Click += new System.EventHandler(this.RemapAllButton_Click);
             // 
@@ -1929,6 +1930,7 @@
             this.SavePresetButton.TabIndex = 69;
             this.SavePresetButton.Text = "Save Preset...";
             this.SavePresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.SavePresetButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.SavePresetButton.UseVisualStyleBackColor = true;
             this.SavePresetButton.Click += new System.EventHandler(this.SavePresetButton_Click);
             // 
@@ -1944,6 +1946,7 @@
             this.ResetPresetButton.TabIndex = 66;
             this.ResetPresetButton.Text = "&Reset";
             this.ResetPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.ResetPresetButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.ResetPresetButton.UseVisualStyleBackColor = true;
             this.ResetPresetButton.Click += new System.EventHandler(this.ResetPresetButton_Click);
             // 
@@ -3566,6 +3569,7 @@
             this.PastePresetButton.TabIndex = 73;
             this.PastePresetButton.Text = "Paste Preset";
             this.PastePresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.PastePresetButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.MainToolTip.SetToolTip(this.PastePresetButton, "Paste Preset");
             this.PastePresetButton.UseVisualStyleBackColor = true;
             this.PastePresetButton.Click += new System.EventHandler(this.PastePresetButton_Click);
@@ -3582,6 +3586,7 @@
             this.CopyPresetButton.TabIndex = 71;
             this.CopyPresetButton.Text = "Copy Preset";
             this.CopyPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.CopyPresetButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.MainToolTip.SetToolTip(this.CopyPresetButton, "Copy Preset");
             this.CopyPresetButton.UseVisualStyleBackColor = true;
             this.CopyPresetButton.Click += new System.EventHandler(this.CopyPresetButton_Click);
@@ -3612,6 +3617,7 @@
             this.ClearPresetButton.TabIndex = 66;
             this.ClearPresetButton.Text = "&Clear";
             this.ClearPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.ClearPresetButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.ClearPresetButton.UseVisualStyleBackColor = true;
             this.ClearPresetButton.Click += new System.EventHandler(this.ClearPresetButton_Click);
             // 
@@ -3627,6 +3633,7 @@
             this.GameControllersButton.TabIndex = 66;
             this.GameControllersButton.Text = "&Game Controllers...";
             this.GameControllersButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.GameControllersButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.GameControllersButton.UseVisualStyleBackColor = true;
             this.GameControllersButton.Click += new System.EventHandler(this.GameControllersButton_Click);
             // 
@@ -3642,6 +3649,7 @@
             this.AutoPresetButton.TabIndex = 66;
             this.AutoPresetButton.Text = "&Auto Preset";
             this.AutoPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.AutoPresetButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.AutoPresetButton.UseVisualStyleBackColor = true;
             this.AutoPresetButton.Click += new System.EventHandler(this.AutoPresetButton_Click);
             // 
@@ -3688,6 +3696,7 @@
             this.DxTweakButton.TabIndex = 70;
             this.DxTweakButton.Text = "&DX Tweak...";
             this.DxTweakButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.DxTweakButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.DxTweakButton.UseVisualStyleBackColor = true;
             this.DxTweakButton.Click += new System.EventHandler(this.CalibrateButton_Click);
             // 
@@ -3724,6 +3733,7 @@
             this.LoadPresetButton.TabIndex = 66;
             this.LoadPresetButton.Text = "&Load Preset...";
             this.LoadPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.LoadPresetButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.LoadPresetButton.UseVisualStyleBackColor = true;
             this.LoadPresetButton.Click += new System.EventHandler(this.LoadPresetButton_Click);
             // 
@@ -3968,6 +3978,7 @@
             this.AddMapButton.TabIndex = 0;
             this.AddMapButton.Text = "Add...";
             this.AddMapButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.AddMapButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.AddMapButton.UseVisualStyleBackColor = true;
             this.AddMapButton.Click += new System.EventHandler(this.AddMapButton_Click);
             //
@@ -3982,6 +3993,7 @@
             this.RemoveMapButton.TabIndex = 1;
             this.RemoveMapButton.Text = "&Remove";
             this.RemoveMapButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.RemoveMapButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.RemoveMapButton.UseVisualStyleBackColor = true;
             this.RemoveMapButton.Click += new System.EventHandler(this.RemoveMapButton_Click);
             //

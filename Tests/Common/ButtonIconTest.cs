@@ -349,5 +349,36 @@ namespace x360ce.Tests
 					yield return grandchild;
 			}
 		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("A button with a picture keeps 4 device-independent pixels of padding on its left and right: 4 screen pixels at 100%, 6 at 150%")]
+		public void Buttons_with_a_picture_keep_four_scaled_pixels_each_side()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false, Width = 900, Height = 700 })
+				using (var pad = new PadControl(MapTo.Controller1) { Dock = DockStyle.Fill })
+				{
+					form.Controls.Add(pad);
+					var buttons = new List<Button>();
+					var stack = new Stack<Control>();
+					stack.Push(pad);
+					while (stack.Count > 0)
+					{
+						var c = stack.Pop();
+						foreach (Control child in c.Controls)
+							stack.Push(child);
+						if (c is Button b && b.Image != null && b.TextImageRelation == TextImageRelation.ImageBeforeText)
+							buttons.Add(b);
+					}
+					Assert.IsTrue(buttons.Count >= 7, "Fewer buttons with a picture than expected: " + buttons.Count);
+					foreach (var b in buttons)
+						Assert.AreEqual(new Padding(4, 0, 4, 0).Horizontal, b.Padding.Horizontal, b.Name + " does not keep 4 pixels each side at 100%.");
+					pad.Scale(new SizeF(1.5f, 1.5f));
+					foreach (var b in buttons)
+						Assert.AreEqual(12, b.Padding.Horizontal, b.Name + " does not keep 6 pixels each side at 150%.");
+				}
+			});
+		}
 	}
 }

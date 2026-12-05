@@ -299,7 +299,7 @@ namespace x360ce.App
 			get
 			{
 				return UiLanguage.T("MainForm.EmulationSwitchedOff", "Emulation is switched off, so no virtual controller is made and a game sees " +
-					"only real controllers. Turn on Enable XInput on the Options page, in the tray menu, or with the hotkey.");
+					"only real controllers. Turn on Enable Emulation on the Options page or in the tray menu, click Emulation: OFF in the status bar, or use the hotkey.");
 			}
 		}
 
@@ -473,6 +473,7 @@ namespace x360ce.App
 		{
 			if (IsDesignMode)
 				return;
+			InitEmulationStatus();
 			Program.StartupTrace.Mark("MainForm_Load: start");
 			// Nothing is on the window yet for the header to name.
 			SetHeaderSubject("");
@@ -2434,6 +2435,8 @@ namespace x360ce.App
 		/// </summary>
 		void FormsTheme_ThemeChanged(object sender, EventArgs e)
 		{
+			if (EmulationStatusLabel != null)
+				UpdateEmulationStatus();
 			UpdateStatusErrorsLabel();
 			Main.FillBuletImageList();
 			if (Resources.ResourceManager is JocysCom.ClassLibrary.Controls.Themes.ThemeResourceManager manager)

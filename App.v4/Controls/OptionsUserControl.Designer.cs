@@ -287,7 +287,7 @@
 			this.XInputEnableCheckBox.Name = "XInputEnableCheckBox";
 			this.XInputEnableCheckBox.Size = new System.Drawing.Size(93, 17);
 			this.XInputEnableCheckBox.TabIndex = 0;
-			this.XInputEnableCheckBox.Text = "Enable XInput";
+			this.XInputEnableCheckBox.Text = "Enable Emulation";
 			this.XInputEnableCheckBox.UseVisualStyleBackColor = true;
 			//
 			// OperationGroupBox

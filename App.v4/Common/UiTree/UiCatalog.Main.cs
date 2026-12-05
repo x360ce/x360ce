@@ -142,7 +142,7 @@ namespace x360ce.App.UiTree
 				"Reached by right-clicking the icon in the notification area.");
 			d[nameof(MainForm) + "." + nameof(MainForm.OpenApplicationToolStripMenuItem)] = new Text("Open Application",
 				"Brings the window back from the notification area.");
-			d[nameof(MainForm) + "." + nameof(MainForm.EmulationToolStripMenuItem)] = new Text("Enable XInput",
+			d[nameof(MainForm) + "." + nameof(MainForm.EmulationToolStripMenuItem)] = new Text("Enable Emulation",
 				"Turns the emulated controllers on or off without opening the window.");
 			d[nameof(MainForm) + "." + nameof(MainForm.ExitToolStripMenuItem)] = new Text("Exit",
 				"Closes the program and stops the emulated controllers.");

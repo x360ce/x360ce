@@ -100,6 +100,50 @@ namespace x360ce.App
 			SettingsManager.Options.XInputEnabled = EmulationToolStripMenuItem.Checked;
 		}
 
+		#region Emulation status
+
+		ToolStripStatusLabel EmulationStatusLabel;
+
+		/// <summary>Adds the clickable "Emulation: ON | OFF" label to the status bar. It follows the same switch as the tray item and the Options page.</summary>
+		void InitEmulationStatus()
+		{
+			if (EmulationStatusLabel != null)
+				return;
+			EmulationStatusLabel = new ToolStripStatusLabel
+			{
+				Name = nameof(EmulationStatusLabel),
+				IsLink = false,
+				BorderSides = ToolStripStatusLabelBorderSides.Left,
+				Padding = new Padding(4, 0, 4, 0),
+			};
+			EmulationStatusLabel.Click += (s, e) =>
+				SettingsManager.Options.XInputEnabled = !SettingsManager.Options.XInputEnabled;
+			MainStatusStrip.Items.Add(EmulationStatusLabel);
+			SettingsManager.Options.PropertyChanged += (s, e) =>
+			{
+				if (e.PropertyName != nameof(Options.XInputEnabled))
+					return;
+				if (InvokeRequired)
+					BeginInvoke(new Action(UpdateEmulationStatus));
+				else
+					UpdateEmulationStatus();
+			};
+			UpdateEmulationStatus();
+		}
+
+		/// <summary>Green ON or red OFF, in the theme's chart colours, which both themes keep readable.</summary>
+		void UpdateEmulationStatus()
+		{
+			var on = SettingsManager.Options.XInputEnabled;
+			EmulationStatusLabel.Text = on
+				? UiLanguage.T("MainForm.EmulationStatusOn", "Emulation: ON")
+				: UiLanguage.T("MainForm.EmulationStatusOff", "Emulation: OFF");
+			EmulationStatusLabel.ForeColor = on ? AppHelper.ChartReadingColor : AppHelper.ChartCurveColor;
+			EmulationStatusLabel.ToolTipText = UiLanguage.T("MainForm.EmulationStatusTip", "Click to switch the emulated controllers on or off.");
+		}
+
+		#endregion
+
 
 		#region Minimize / Restore
 

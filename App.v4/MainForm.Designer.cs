@@ -193,7 +193,7 @@ namespace x360ce.App
 			this.EmulationToolStripMenuItem.CheckOnClick = true;
 			this.EmulationToolStripMenuItem.Name = "EmulationToolStripMenuItem";
 			this.EmulationToolStripMenuItem.Size = new System.Drawing.Size(173, 26);
-			this.EmulationToolStripMenuItem.Text = "Enable XInput";
+			this.EmulationToolStripMenuItem.Text = "Enable Emulation";
 			this.EmulationToolStripMenuItem.Click += new System.EventHandler(this.EmulationToolStripMenuItem_Click);
 			// 
 			// ExitToolStripMenuItem
