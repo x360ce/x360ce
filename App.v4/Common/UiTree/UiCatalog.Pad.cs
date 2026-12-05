@@ -238,9 +238,10 @@ namespace x360ce.App.UiTree
 				"Not available yet, so greyed out: the program does not map devices by itself. Add maps a device.");
 			d[nameof(PadControl) + "." + nameof(PadControl.EnableButton)] = new Text("Enable",
 				"Turns this controller on or off for the selected game.");
-			d[nameof(PadControl) + "." + nameof(PadControl.GetXInputStatesCheckBox)] = new Text("Show XInput State",
-				"Shows on the General page the values read back from XInput - what the game actually receives - instead "
-				+ "of the values worked out from your devices. A trigger’s or stick’s chart always shows the selected device’s "
+			d[nameof(PadControl) + "." + nameof(PadControl.ShowStateComboBox)] = new Text("State shown on the General page",
+				"Chooses what the picture and the numbers on the General page show: the values worked out from all checked "
+				+ "devices combined, or the values read back from XInput, from the real or the virtual controller - "
+				+ "what the game actually receives. A trigger’s or stick’s chart always shows the selected device’s "
 				+ "reading and what its mapping makes of it. The emulated controller works either way.");
 			d[nameof(PadControl) + "." + nameof(PadControl.GameControllersButton)] = new Text("Game Controllers...",
 				"Opens the Windows game controller panel for the selected device.");

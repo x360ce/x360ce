@@ -562,7 +562,7 @@ namespace x360ce.Tests
 		/// <summary>Looks at the colours one control draws its own text in.</summary>
 		static int CheckControl(Control control, string where, List<string> faults)
 		{
-			var name = where + " " + ButtonIconTest.Path(control);
+			var name = where + " " + ButtonIconTest.Path(control) + (control.Enabled ? "" : " [disabled]") + (control is Label ? " [label ctrlHandle=" + control.IsHandleCreated + "]" : "");
 			var back = Behind(control);
 			var counted = 0;
 			if (control is LinkLabel link)

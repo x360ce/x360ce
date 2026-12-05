@@ -788,7 +788,8 @@ namespace x360ce.Tests
 						Assert.AreEqual(AppHelper.ChartReadingColor.ToArgb(), axis.ValueLabel.ForeColor.ToArgb(), "The mapped axis's number is not green.");
 						Assert.IsTrue(axis.Active, "The mapped axis is not lit.");
 						Assert.AreEqual("0", right.ValueLabel.Text, "A part with an empty box shows another number than 0.");
-						Assert.AreEqual(FormsTheme.GetColor("ForegroundGray").ToArgb(), right.ValueLabel.ForeColor.ToArgb(), "A part with an empty box is not in the theme's grey.");
+						Assert.AreNotEqual(axis.ValueLabel.ForeColor.ToArgb(), right.ValueLabel.ForeColor.ToArgb(), "A part with an empty box is not drawn in a muted colour apart from a mapped one.");
+						Assert.AreNotEqual(AppHelper.ChartReadingColor.ToArgb(), right.ValueLabel.ForeColor.ToArgb(), "A part with an empty box is green.");
 						Assert.IsFalse(right.Active, "A part with an empty box is lit.");
 					}
 				}

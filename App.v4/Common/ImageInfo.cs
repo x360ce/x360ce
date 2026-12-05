@@ -118,7 +118,21 @@ namespace x360ce.App
 			if (ValueLabel == null || !force && mapped == _ShownMapped)
 				return;
 			_ShownMapped = mapped;
-			ValueLabel.ForeColor = mapped ? AppHelper.ChartReadingColor : FormsTheme.GetColor("ForegroundGray");
+			ValueLabel.ForeColor = mapped ? AppHelper.ChartReadingColor : MutedColor(ValueLabel);
+		}
+
+		/// <summary>The text colour of the control's surroundings, faded two thirds towards what it stands on: grey in either theme, and readable on it.</summary>
+		static System.Drawing.Color MutedColor(System.Windows.Forms.Control control)
+		{
+			var back = System.Drawing.Color.Empty;
+			for (var c = control.Parent; c != null && back.IsEmpty; c = c.Parent)
+				if (c.BackColor.A == 255)
+					back = c.BackColor;
+			var fore = control.Parent == null ? control.ForeColor : control.Parent.ForeColor;
+			if (back.IsEmpty)
+				back = System.Drawing.SystemColors.Control;
+			Func<int, int, int> mix = (f, b) => (f * 2 + b) / 3;
+			return System.Drawing.Color.FromArgb(mix(fore.R, back.R), mix(fore.G, back.G), mix(fore.B, back.B));
 		}
 
 		/// <summary>The value the label shows, which is 0 until the first other value arrives.</summary>

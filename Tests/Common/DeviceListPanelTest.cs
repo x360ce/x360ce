@@ -190,10 +190,10 @@ namespace x360ce.Tests
 				var option = SettingsManager.Options.GetXInputStates;
 				try
 				{
-					pad.GetXInputStatesCheckBox.Checked = !option;
+					pad.ShowStateComboBox.SelectedIndex = option ? 0 : 1;
 					Assert.AreEqual(!option, SettingsManager.Options.GetXInputStates, "Ticking Show XInput State changed no option.");
 					SettingsManager.Options.GetXInputStates = option;
-					Assert.AreEqual(option, pad.GetXInputStatesCheckBox.Checked, "The option does not show in the box.");
+					Assert.AreEqual(option ? 1 : 0, pad.ShowStateComboBox.SelectedIndex, "The option does not show in the box.");
 				}
 				finally
 				{
@@ -225,7 +225,7 @@ namespace x360ce.Tests
 					var remove = at(page.RemoveMapButton);
 					var list = at(page.MappedDevicesDataGridView);
 					var auto = at(page.AutoMapButton);
-					var xinput = at(page.GetXInputStatesCheckBox);
+					var xinput = at(page.ShowStateComboBox);
 					var enable = at(page.EnableButton);
 					var details = at(page.DeviceDetailsDataGridView);
 					var wanted = (int)Math.Round(280 * zoom);
@@ -282,6 +282,43 @@ namespace x360ce.Tests
 				}
 			});
 			Assert.AreEqual(0, faults.Count, faults.Count + " fault(s):" + Environment.NewLine + string.Join(Environment.NewLine, faults));
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("Every entry of the list that picks what the General page shows, in every language, fits the list's width without being cut")]
+		public void The_state_list_entries_fit_in_every_language()
+		{
+			var faults = new List<string>();
+			Ui.OnUiThread(() =>
+			{
+				using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false, Width = 1100, Height = 800 })
+				using (var pad = new PadControl(MapTo.Controller1) { Dock = DockStyle.Fill })
+				{
+					form.Controls.Add(pad);
+					form.Show();
+					pad.InitPadControl();
+					pad.UpdateGetXInputStatesWithNoEvents();
+					Application.DoEvents();
+					var box = pad.ShowStateComboBox;
+					var room = box.Width - SystemInformation.VerticalScrollBarWidth - 8;
+					Assert.AreEqual(2, box.Items.Count, "The list does not hold the two entries.");
+					var folder = System.IO.Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Languages");
+					foreach (var file in System.IO.Directory.GetFiles(folder, "*.json").Where(f => !f.EndsWith(".todo.json")))
+					{
+						var text = System.IO.File.ReadAllText(file, System.Text.Encoding.UTF8);
+						foreach (var key in new[] { "ShowStateCombined", "ShowStateXInput" })
+						{
+							var m = System.Text.RegularExpressions.Regex.Match(text, "\"Key\": \"PadControl\\." + key + "\", \"Source\": \"[^\"]*\", \"Text\": \"([^\"]*)\"");
+							if (!m.Success)
+								continue;
+							var width = TextRenderer.MeasureText(m.Groups[1].Value, box.Font).Width;
+							if (width > room)
+								faults.Add(System.IO.Path.GetFileName(file) + " " + key + ": " + width + " px in " + room + " px.");
+						}
+					}
+				}
+			});
+			Assert.AreEqual(0, faults.Count, string.Join(Environment.NewLine, faults));
 		}
 	}
 }

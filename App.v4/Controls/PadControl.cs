@@ -136,6 +136,7 @@ namespace x360ce.App.Controls
 				MappedDevicesDataGridView.Invalidate();
 				// The pages and the buttons below them ask for other heights in other words: the device list takes what is left again.
 				PadTableLayoutPanel.PerformLayout();
+				UpdateGetXInputStatesWithNoEvents();
 			};
 			UiLanguage.Changed += languageChanged;
 			Disposed += (s, e) => UiLanguage.Changed -= languageChanged;
@@ -929,25 +930,33 @@ namespace x360ce.App.Controls
 			}
 		}
 
-		object GetXInputStatesCheckBoxLock = new object();
+		object ShowStateComboBoxLock = new object();
 
 		public void UpdateGetXInputStatesWithNoEvents()
 		{
-			lock (GetXInputStatesCheckBoxLock)
+			lock (ShowStateComboBoxLock)
 			{
 				// Disable events.
-				GetXInputStatesCheckBox.CheckedChanged -= GetXInputStatesCheckBox_CheckedChanged;
+				ShowStateComboBox.SelectedIndexChanged -= ShowStateComboBox_SelectedIndexChanged;
+				{
+					ShowStateComboBox.Items.Clear();
+					ShowStateComboBox.Items.Add(UiLanguage.T("PadControl.ShowStateCombined", "Show: Combined devices (calculated)"));
+					ShowStateComboBox.Items.Add(UiLanguage.T("PadControl.ShowStateXInput", "Show: XInput controller (real or virtual)"));
+				}
 				var o = SettingsManager.Options;
-				ControlsHelper.SetChecked(GetXInputStatesCheckBox, o.GetXInputStates);
+				ShowStateComboBox.SelectedIndex = o.GetXInputStates ? 1 : 0;
 				// Enable events.
-				GetXInputStatesCheckBox.CheckedChanged += GetXInputStatesCheckBox_CheckedChanged;
+				ShowStateComboBox.SelectedIndexChanged += ShowStateComboBox_SelectedIndexChanged;
 			}
 		}
 
 		// Must trigger only by the user input.
-		private void GetXInputStatesCheckBox_CheckedChanged(object sender, EventArgs e)
+		private void ShowStateComboBox_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			SettingsManager.Options.GetXInputStates = GetXInputStatesCheckBox.Checked;
+			var index = ShowStateComboBox.SelectedIndex;
+			if (index < 0)
+				return;
+			SettingsManager.Options.GetXInputStates = index == 1;
 		}
 
 		public void InitPadData()
@@ -1537,8 +1546,12 @@ namespace x360ce.App.Controls
 			ShareAdvancedCaptions();
 			EventHandler themeChanged = (sender, e) =>
 			{
-				SetValueColors();
 				ShowDetailColors();
+				// The theme recolours the page's controls after it announces the change, so the numbers are coloured once it is done.
+				if (IsHandleCreated)
+					BeginInvoke(new Action(SetValueColors));
+				else
+					SetValueColors();
 			};
 			JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ThemeChanged += themeChanged;
 			Disposed += (sender, e) => JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ThemeChanged -= themeChanged;

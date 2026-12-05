@@ -1,4 +1,4 @@
-﻿## [4.33.36.0] - 2026-12-05
+﻿## [4.33.37.0] - 2026-12-05
 
 - Fixed: Ticking Centering spring no longer stops the wheel responding.
 - Fixed: A wheel driver that stops answering no longer stops other controllers.
@@ -13,6 +13,7 @@
 - Changed: A part with nothing mapped shows a grey zero.
 - Added: A clickable Emulation: ON or OFF label in the status bar.
 - Changed: Enable XInput is now called Enable Emulation.
+- Changed: Show XInput State is a list: combined devices or the XInput controller.
 - Changed: Slider tracks are lighter and a grabbed thumb is blue.
 - Changed: Preset, Game Controllers, DX Tweak and language buttons have new icons.
 - Changed: The Map % column is now called Mapped %.

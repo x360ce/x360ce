@@ -311,7 +311,7 @@
             this.AddMapButton = new System.Windows.Forms.Button();
             this.AutoMapButton = new System.Windows.Forms.CheckBox();
             this.EnableButton = new System.Windows.Forms.CheckBox();
-            this.GetXInputStatesCheckBox = new System.Windows.Forms.CheckBox();
+            this.ShowStateComboBox = new System.Windows.Forms.ComboBox();
             this.DeviceDetailsDataGridView = new System.Windows.Forms.DataGridView();
             this.DetailNameColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.DetailValueColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -3938,7 +3938,7 @@
             this.DeviceListPanel.Controls.Add(this.DeviceActionsPanel, 0, 0);
             this.DeviceListPanel.Controls.Add(this.MappedDevicesDataGridView, 0, 1);
             this.DeviceListPanel.Controls.Add(this.AutoMapButton, 0, 2);
-            this.DeviceListPanel.Controls.Add(this.GetXInputStatesCheckBox, 0, 3);
+            this.DeviceListPanel.Controls.Add(this.ShowStateComboBox, 0, 3);
             this.DeviceListPanel.Controls.Add(this.EnableButton, 0, 4);
             this.DeviceListPanel.Controls.Add(this.DeviceDetailsDataGridView, 0, 5);
             this.DeviceListPanel.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -4010,17 +4010,16 @@
             this.MainToolTip.SetToolTip(this.AutoMapButton, "Not available yet: x360ce does not map devices by itself. Use Add to map a device.");
             this.AutoMapButton.UseVisualStyleBackColor = true;
             //
-            // GetXInputStatesCheckBox
+            // ShowStateComboBox
             //
-            this.GetXInputStatesCheckBox.AutoSize = true;
-            this.GetXInputStatesCheckBox.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.GetXInputStatesCheckBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-            this.GetXInputStatesCheckBox.Name = "GetXInputStatesCheckBox";
-            this.GetXInputStatesCheckBox.Size = new System.Drawing.Size(272, 17);
-            this.GetXInputStatesCheckBox.TabIndex = 4;
-            this.GetXInputStatesCheckBox.Text = "&Show XInput State";
-            this.MainToolTip.SetToolTip(this.GetXInputStatesCheckBox, "Load XInput DLL and query actual state");
-            this.GetXInputStatesCheckBox.UseVisualStyleBackColor = true;
+            this.ShowStateComboBox.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.ShowStateComboBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+            this.ShowStateComboBox.Name = "ShowStateComboBox";
+            this.ShowStateComboBox.Size = new System.Drawing.Size(272, 17);
+            this.ShowStateComboBox.TabIndex = 4;
+            this.MainToolTip.SetToolTip(this.ShowStateComboBox, "What the General page shows: calculated values or the actual XInput state");
+            this.ShowStateComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.ShowStateComboBox.FormattingEnabled = true;
             //
             // EnableButton
             //
@@ -4502,7 +4501,7 @@
 		internal System.Windows.Forms.TabPage DPadTabPage;
 		private System.Windows.Forms.Panel DPadPanel;
 		internal System.Windows.Forms.ComboBox MapNameComboBox;
-		internal System.Windows.Forms.CheckBox GetXInputStatesCheckBox;
+		internal System.Windows.Forms.ComboBox ShowStateComboBox;
 		private System.Windows.Forms.Label label1;
 		internal System.Windows.Forms.Label EffectDescriptionLabel;
         internal System.Windows.Forms.TextBox InforTextBox;

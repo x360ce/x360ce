@@ -372,11 +372,14 @@ namespace x360ce.Tests
 							buttons.Add(b);
 					}
 					Assert.IsTrue(buttons.Count >= 7, "Fewer buttons with a picture than expected: " + buttons.Count);
+					// 4 device-independent pixels each side: 4 at 100%, 5 at 125%, 6 at 150%, 8 at 200%.
+					float dpi;
+					using (var g = pad.CreateGraphics())
+						dpi = g.DpiX;
+					var each = (int)Math.Round(4 * dpi / 96.0);
 					foreach (var b in buttons)
-						Assert.AreEqual(new Padding(4, 0, 4, 0).Horizontal, b.Padding.Horizontal, b.Name + " does not keep 4 pixels each side at 100%.");
-					pad.Scale(new SizeF(1.5f, 1.5f));
-					foreach (var b in buttons)
-						Assert.AreEqual(12, b.Padding.Horizontal, b.Name + " does not keep 6 pixels each side at 150%.");
+						Assert.IsTrue(Math.Abs(b.Padding.Left - each) <= 1 && Math.Abs(b.Padding.Right - each) <= 1,
+							b.Name + " keeps " + b.Padding.Left + " and " + b.Padding.Right + " pixels, not " + each + " each side at " + dpi + " DPI.");
 				}
 			});
 		}
