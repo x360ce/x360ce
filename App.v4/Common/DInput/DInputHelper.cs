@@ -443,6 +443,9 @@ namespace x360ce.App.DInput
 			XInputPlaces.ReadWhenStale();
 			var game = SettingsManager.ActiveGame;
 			var testing = _testing;
+			// Keyboards and mice are read only for the mapped rows of a game, and not while a device is under test.
+			if (testing != null || game == null)
+				StopKeyMouse();
 			// A device test pauses the normal work and reads only its device.
 			if (testing != null)
 				TestPass(manager, window, testing);
@@ -735,6 +738,8 @@ namespace x360ce.App.DInput
 				// each wheel its own centering back, and each device let go of gets its driver's own centering back, as it was
 				// before the spring turned it off, so none is left without it once the program has closed.
 				if (stopped)
+				{
+					var giving = new System.Collections.Generic.List<x360ce.Engine.Data.UserDevice>();
 					lock (SettingsManager.UserDevices.SyncRoot)
 						foreach (var ud in SettingsManager.UserDevices.Items)
 						{
@@ -743,16 +748,15 @@ namespace x360ce.App.DInput
 							var device = ud.Device == null ? null : ud.Device.Joystick;
 							if (device == null || !ud.AutoCenterSet)
 								continue;
-							try
-							{
-								device.Unacquire();
-								RestoreAutoCenter(ud, device);
-							}
-							catch (SharpDX.SharpDXException)
-							{
-								// A device unplugged since keeps nothing to give back.
-							}
+							Hold.RequestRelease(ud, IntPtr.Zero, null);
+							giving.Add(ud);
 						}
+					// Given up on the hold worker, waited for a little: a driver that does not answer is left, and closing goes on.
+					var giveUp = System.Diagnostics.Stopwatch.StartNew();
+					while (giveUp.ElapsedMilliseconds < HoldWorker.CloseWaitMs && giving.Exists(x => x.HoldState != HoldWorker.Idle))
+						System.Threading.Thread.Sleep(5);
+					Hold.Stop();
+				}
 				// The hub outlives every stop of the update thread, and goes with the helper.
 				StopRawInputHub();
 				Program.StartupTrace.Mark("closing: Raw Input stopped");

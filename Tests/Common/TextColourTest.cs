@@ -418,42 +418,26 @@ namespace x360ce.Tests
 			{ "SolidColorBrush_000D", new[] { "App.v4/Forms/TestDeviceViews.cs" } },
 			// A link.
 			{ "ForegroundLink", new[] { "Engine/JocysCom/Controls/Themes/Default.Forms.cs", "Engine/Common/MarkdownRtf.cs" } },
-			// What a controller does now: a pressed control's name, a value read from it, a chart's line at the reading.
+			// What a controller does now, in v3: a pressed control's name, a value read from it, a chart's line at the reading.
+			// v4 draws these in the General tab's green, AppHelper.ChartReadingColor.
 			{ "ForegroundActive", new[]
 			{
-				"App.v4/Controls/PadControl.cs",
-				"App.v4/Controls/PadTabPages/General/PadControlImager.cs",
-				"App.v4/Controls/AxisToButtonUserControl.cs",
-				"App.v4/Common/AppHelper.cs", // a chart's reading, for the charts
-				"App.v4/Controls/AxisMapUserControl.cs",
-				"App.v4/Controls/PadTabPages/WheelChartUserControl.cs",
-				"App.v4/Forms/TestDeviceViews.cs",
 				"App.v3/Controls/PadControl.cs",
 				"App.v3/Controls/AxisToButtonUserControl.cs",
 				"App.v3/Controls/ThumbUserControl.cs",
 			} },
-			// What a chart's curve gives for the reading, and the line at it.
-			{ "ForegroundOutput", new[]
-			{
-				"App.v4/Controls/AxisMapUserControl.cs",
-				"App.v4/Controls/PadTabPages/WheelChartUserControl.cs",
-				"App.v3/Controls/ThumbUserControl.cs",
-			} },
+			// What a chart's curve gives for the reading, and the line at it, in v3; v4's is AppHelper.ChartOutputColor.
+			{ "ForegroundOutput", new[] { "App.v3/Controls/ThumbUserControl.cs" } },
 			// A value as it is typed, and the name of a button to use, in a help document.
 			{ "ForegroundCode", new[] { "Engine/Common/MarkdownRtf.cs" } },
 			{ "ForegroundCommand", new[] { "Engine/Common/MarkdownRtf.cs" } },
-			// A chart's curve.
-			{ "ColorCurve", new[]
-			{
-				"App.v4/Common/AppHelper.cs", // for the charts
-				"App.v4/Controls/AxisMapUserControl.cs",
-				"App.v4/Controls/PadTabPages/WheelChartUserControl.cs",
-				"App.v3/Controls/ThumbUserControl.cs",
-			} },
-			// A control at rest and a control in use, as the controller picture marks them, as does the Mouse page's demo, its
-			// stick's dot and a held button's ear; and progress made.
-			{ "ColorNormal", new[] { "App.v4/Controls/PadTabPages/AxisToDPadChart.cs", "App.v4/Controls/PadTabPages/General/PadControlImager.cs" } },
-			{ "ColorActive", new[] { "App.v4/Controls/PadTabPages/AxisToDPadChart.cs", "App.v4/Controls/MouseDemoUserControl.cs", "App.v4/Controls/PadTabPages/General/PadControlImager.cs", "Engine/JocysCom/Controls/Themes/Default.Forms.cs" } },
+			// A chart's curve, in v3; v4's is AppHelper.ChartCurveColor.
+			{ "ColorCurve", new[] { "App.v3/Controls/ThumbUserControl.cs" } },
+			// A control at rest and a control in use, as the controller picture marks them: PadControlImager.LightColor is the one
+			// place of the program that names them, and the D-Pad chart and the Mouse page's demo take them from it; and progress
+			// made.
+			{ "ColorNormal", new[] { "App.v4/Controls/PadTabPages/General/PadControlImager.cs" } },
+			{ "ColorActive", new[] { "App.v4/Controls/PadTabPages/General/PadControlImager.cs", "Engine/JocysCom/Controls/Themes/Default.Forms.cs" } },
 			// A mapping under the pointer and a mapping being recorded, on its box and on its mark on the controller picture.
 			{ "ColorOver", new[] { "App.v4/Controls/PadTabPages/General/PadControlImager.cs" } },
 			{ "ColorRecord", new[] { "App.v4/Controls/PadTabPages/General/PadControlImager.cs" } },

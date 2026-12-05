@@ -23,20 +23,17 @@ namespace x360ce.App.Controls
 	public class XboxImageUserControl : UserControl
 	{
 
-		/// <summary>The picture's width in pixels at 100 %; it grows with the screen's scale.</summary>
-		public const int DisplayWidth = 256;
+		/// <summary>The picture's width in pixels at 100 %, as wide as the art is when it is as tall as the General page's boxes and their group gaps are; it grows with the screen's scale.</summary>
+		public const int DisplayWidth = 320;
 
 		// Opacities: a shown mark, opaque as the art is, and a recording mark on the dark half of its blink, which stays
 		// faintly visible so the target does not vanish.
 		const float ShownOpacity = 1f;
 		const float RecordIdleOpacity = 0.2f;
 
-		/// <summary>How far round its marks a group still shows them to the pointer, in millimetres of the art.</summary>
-		public const float HoverMargin = 151f;
-
 		/// <summary>
-		/// How far from a mark's middle a click still lands on it, in millimetres: 18 pixels at 100 %, where a D-pad mark is
-		/// only 71 mm across, 8 pixels. It takes in the whole of the largest mark, and where two marks' circles meet, the
+		/// How far from a mark's middle a click still lands on it, in millimetres: 25 pixels at 100 %, where a D-pad mark is
+		/// only 71 mm across, 12 pixels. It takes in the whole of the largest mark, and where two marks' circles meet, the
 		/// nearer middle wins.
 		/// </summary>
 		public const float HitRadius = 150f;
@@ -53,6 +50,8 @@ namespace x360ce.App.Controls
 				| ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 			Size = new Size(DisplayWidth, (int)Math.Round(DisplayWidth * ControllerArt.CanvasHeight / ControllerArt.CanvasWidth));
 			BackColor = SystemColors.Control;
+			// A chip dragged from the Source Input panel lands on a mark as it lands on the mark's box.
+			AllowDrop = true;
 			_Designing = ControlsHelper.IsDesignMode(this);
 		}
 
@@ -65,7 +64,6 @@ namespace x360ce.App.Controls
 		bool _Enabled = true;
 
 		readonly Dictionary<MapCode, MarkState> _States = new Dictionary<MapCode, MarkState>();
-		readonly Dictionary<string, RectangleF> _Groups = new Dictionary<string, RectangleF>();
 
 		struct MarkState
 		{
@@ -89,52 +87,7 @@ namespace x360ce.App.Controls
 			_States.Clear();
 			foreach (var info in imageInfos)
 				_States[info.Code] = new MarkState { Type = NavImageType.Normal, Show = false };
-			BuildGroups();
 			Invalidate();
-		}
-
-		/// <summary>
-		/// Work out the area each hover group covers, in millimetres, from the marks that belong to it.
-		/// </summary>
-		/// <remarks>
-		/// Derived rather than written down, so a mark moved in the art moves the area that reveals it.
-		/// </remarks>
-		void BuildGroups()
-		{
-			_Groups.Clear();
-			AddGroup(nameof(SettingsConverter.LeftThumbCodes), SettingsConverter.LeftThumbCodes);
-			AddGroup(nameof(SettingsConverter.RightThumbCodes), SettingsConverter.RightThumbCodes);
-			AddGroup(nameof(SettingsConverter.DPadCodes), SettingsConverter.DPadCodes);
-			AddGroup(nameof(SettingsConverter.MainButtonCodes), SettingsConverter.MainButtonCodes);
-			AddGroup(nameof(SettingsConverter.MenuButtonCodes), SettingsConverter.MenuButtonCodes);
-			AddGroup(nameof(SettingsConverter.TriggerButtonCodes), SettingsConverter.TriggerButtonCodes);
-			AddGroup(nameof(SettingsConverter.ShoulderButtonCodes), SettingsConverter.ShoulderButtonCodes);
-		}
-
-		/// <summary>
-		/// A group's area: each of its marks with <see cref="HoverMargin"/> round it, and for a trigger the whole travel of
-		/// its dot, so the pointer anywhere on a trigger shows the trigger marks.
-		/// </summary>
-		void AddGroup(string name, List<MapCode> codes)
-		{
-			RectangleF? area = null;
-			foreach (var info in _Infos.Where(x => codes.Contains(x.Code)))
-			{
-				var bounds = ControllerArt.MarkBounds(ControllerArt.GetNameCode(info.Code));
-				if (bounds.IsEmpty)
-					continue;
-				bounds.Inflate(HoverMargin, HoverMargin);
-				area = area.HasValue ? RectangleF.Union(area.Value, bounds) : bounds;
-				PointF rest;
-				float radius;
-				if ((info.Code == MapCode.LeftTrigger || info.Code == MapCode.RightTrigger) && ControllerArt.TryGetAxisDot(info.Code, out rest, out radius))
-				{
-					var top = TriggerDotPoint(rest, 1f);
-					area = RectangleF.Union(area.Value, RectangleF.FromLTRB(rest.X - radius, top.Y - radius, rest.X + radius, rest.Y + radius));
-				}
-			}
-			if (area.HasValue)
-				_Groups[name] = area.Value;
 		}
 
 		#endregion
@@ -333,8 +286,7 @@ namespace x360ce.App.Controls
 				if (_Infos != null)
 					foreach (var info in _Infos)
 						DrawMark(e.Graphics, info, shown);
-				if (shown)
-					DrawIndicators(e.Graphics);
+				DrawIndicators(e.Graphics, shown);
 				e.Graphics.Restore(saved);
 
 				DrawHelpText(e.Graphics);
@@ -384,11 +336,15 @@ namespace x360ce.App.Controls
 				g.FillPath(brush, symbol);
 		}
 
-		void DrawIndicators(Graphics g)
+		/// <summary>
+		/// The axis dots, always drawn and always in the art's yellow; with the picture switched off they are faded as the body is.
+		/// </summary>
+		void DrawIndicators(Graphics g, bool shown)
 		{
 			if (_Infos == null)
 				return;
-			using (var brush = new SolidBrush(ControllerArt.AxisColor))
+			var alpha = shown ? 255 : (int)Math.Round(EngineHelper.DisabledOpacity * 255);
+			using (var brush = new SolidBrush(Color.FromArgb(alpha, ControllerArt.AxisColor)))
 			{
 				DrawThumb(g, brush, MapCode.LeftThumbButton, _LeftThumb);
 				DrawThumb(g, brush, MapCode.RightThumbButton, _RightThumb);
@@ -467,21 +423,16 @@ namespace x360ce.App.Controls
 		protected override void OnMouseMove(MouseEventArgs e)
 		{
 			base.OnMouseMove(e);
-			if (_Imager == null || ControlsHelper.IsDesignMode(this))
+			if (_Imager == null || _Designing)
 				return;
-			var point = ToCanvas(e.Location);
-			var before = HoverSignature();
-			_Imager.ShowLeftThumbButtons = InGroup(nameof(SettingsConverter.LeftThumbCodes), point);
-			_Imager.ShowRightThumbButtons = InGroup(nameof(SettingsConverter.RightThumbCodes), point);
-			_Imager.ShowDPadButtons = InGroup(nameof(SettingsConverter.DPadCodes), point);
-			_Imager.ShowMainButtons = InGroup(nameof(SettingsConverter.MainButtonCodes), point);
-			_Imager.ShowMenuButtons = InGroup(nameof(SettingsConverter.MenuButtonCodes), point);
-			_Imager.ShowTriggerButtons = InGroup(nameof(SettingsConverter.TriggerButtonCodes), point);
-			_Imager.ShowShoulderButtons = InGroup(nameof(SettingsConverter.ShoulderButtonCodes), point);
+			var overlays = _Imager.OverlaysShown;
+			var pointedMark = _Imager.PointedMark;
+			// The pointer anywhere on the picture shows every mark at once.
+			_Imager.OverlaysShown = BodyBounds.Contains(e.Location);
 			// The mark a click records is the one the pointer is on, and it lights its box.
 			_Pointed = _Infos == null ? null : HitTest(e.Location);
 			_Imager.PointedMark = _Pointed == null ? (MapCode?)null : ControllerArt.GetNameCode(_Pointed.Code);
-			if (HoverSignature() != before)
+			if (_Imager.OverlaysShown != overlays || _Imager.PointedMark != pointedMark)
 				_Imager.UpdateLights();
 			ShowPointedHelp();
 		}
@@ -528,22 +479,6 @@ namespace x360ce.App.Controls
 				box == null ? null : UiLanguage.HelpOf(box, "AccessibleDescription", box.AccessibleDescription));
 		}
 
-		string HoverSignature()
-		{
-			if (_Imager == null)
-				return "";
-			return string.Concat(
-				_Imager.ShowLeftThumbButtons, _Imager.ShowRightThumbButtons, _Imager.ShowDPadButtons,
-				_Imager.ShowMainButtons, _Imager.ShowMenuButtons, _Imager.ShowTriggerButtons,
-				_Imager.ShowShoulderButtons, _Imager.PointedMark);
-		}
-
-		bool InGroup(string name, PointF canvasPoint)
-		{
-			RectangleF bounds;
-			return _Groups.TryGetValue(name, out bounds) && bounds.Contains(canvasPoint);
-		}
-
 		protected override void OnMouseLeave(EventArgs e)
 		{
 			base.OnMouseLeave(e);
@@ -554,13 +489,7 @@ namespace x360ce.App.Controls
 			Cursor = Cursors.Default;
 			if (_Imager == null)
 				return;
-			_Imager.ShowLeftThumbButtons = false;
-			_Imager.ShowRightThumbButtons = false;
-			_Imager.ShowDPadButtons = false;
-			_Imager.ShowMainButtons = false;
-			_Imager.ShowMenuButtons = false;
-			_Imager.ShowTriggerButtons = false;
-			_Imager.ShowShoulderButtons = false;
+			_Imager.OverlaysShown = false;
 			_Imager.PointedMark = null;
 			_Imager.UpdateLights();
 		}
@@ -620,6 +549,74 @@ namespace x360ce.App.Controls
 				best = info;
 			}
 			return best;
+		}
+
+		#endregion
+
+		#region Drop
+
+		/// <summary>
+		/// The mapping a chip dropped at a point of the control goes to: the one the nearest mark stands for, within
+		/// <see cref="HitRadius"/> (<see cref="HitTest"/>), as its box takes it (<see cref="PadControlImager.DropCode"/>).
+		/// </summary>
+		/// <param name="location">A point of the control.</param>
+		/// <param name="payload">What the chip maps: "Button 6", "Axis 1", "POV 1".</param>
+		/// <returns>The mapping, or null where the nearest mark does not take the payload, or there is no mark.</returns>
+		internal MapCode? DropCodeAt(Point location, string payload)
+		{
+			var info = _Imager == null ? null : HitTest(location);
+			return info == null ? null : _Imager.DropCode(ControllerArt.GetNameCode(info.Code), payload);
+		}
+
+		/// <summary>
+		/// Whether the mark at a point of the screen takes a chip: true on a mark that does, false on a mark that does not,
+		/// null where there is no mark.
+		/// </summary>
+		internal bool? TakesAt(Point screen, string payload)
+		{
+			var location = PointToClient(screen);
+			if (!Visible || !ClientRectangle.Contains(location))
+				return null;
+			if (DropCodeAt(location, payload).HasValue)
+				return true;
+			return HitTest(location) == null ? (bool?)null : false;
+		}
+
+		/// <summary>Puts a dragged chip over the mark at a point of the screen and says whether the mark takes it.</summary>
+		bool DragOverAt(DragEventArgs e)
+		{
+			if (_Imager == null)
+				return false;
+			var payload = PadControlImager.DroppedText(e.Data);
+			return _Imager.DragOver(DropCodeAt(PointToClient(new Point(e.X, e.Y)), payload), payload);
+		}
+
+		protected override void OnDragEnter(DragEventArgs e)
+		{
+			base.OnDragEnter(e);
+			e.Effect = DragOverAt(e) ? DragDropEffects.Copy : DragDropEffects.None;
+		}
+
+		protected override void OnDragOver(DragEventArgs e)
+		{
+			base.OnDragOver(e);
+			e.Effect = DragOverAt(e) ? DragDropEffects.Copy : DragDropEffects.None;
+		}
+
+		protected override void OnDragLeave(EventArgs e)
+		{
+			base.OnDragLeave(e);
+			if (_Imager != null)
+				_Imager.DragOver(null, null);
+		}
+
+		protected override void OnDragDrop(DragEventArgs e)
+		{
+			base.OnDragDrop(e);
+			if (_Imager == null)
+				return;
+			var payload = PadControlImager.DroppedText(e.Data);
+			_Imager.Drop(DropCodeAt(PointToClient(new Point(e.X, e.Y)), payload), payload);
 		}
 
 		#endregion

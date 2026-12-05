@@ -111,7 +111,7 @@
 			//
 			this.TestButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.TestButton.Name = "TestButton";
-			this.TestButton.Size = new System.Drawing.Size(25, 23);
+			this.TestButton.Size = new System.Drawing.Size(25, 24);
 			this.TestButton.TabIndex = 0;
 			this.TestButton.Text = "T";
 			this.TestButton.UseVisualStyleBackColor = true;

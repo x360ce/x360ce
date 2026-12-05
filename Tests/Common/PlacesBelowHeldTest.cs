@@ -114,6 +114,10 @@ namespace x360ce.Tests
 				Volatile.Write(ref Taken, Volatile.Read(ref Taken) & ~(1 << Place));
 			}
 
+			public override void SetToRest()
+			{
+			}
+
 			protected override void Dispose(bool disposing)
 			{
 				// Nothing native to free.

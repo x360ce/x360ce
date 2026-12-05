@@ -148,6 +148,7 @@
     <Compile Include="Input\Devices\RawInputControl.cs" />
     <Compile Include="Input\Devices\RawInputDescription.cs" />
     <Compile Include="Input\Devices\RawInputDevice.cs" />
+    <Compile Include="Input\Devices\RawInputKeyMouse.cs" />
     <Compile Include="Input\Layouts\DirectInputLayout.cs" />
     <Compile Include="Input\Layouts\RawInputLayout.cs" />
     <Compile Include="Input\Native\RawInputNative.cs" />
@@ -157,6 +158,7 @@
     <Compile Include="Input\Processors\DirectInputChanges.cs" />
     <Compile Include="Input\Processors\RawInputHub.cs" />
     <Compile Include="Input\Processors\RawInputHubDevice.cs" />
+    <Compile Include="Input\Processors\RawInputHubKeyMouse.cs" />
     <Compile Include="Input\Processors\RawInputReader.cs" />
     <Compile Include="Input\Processors\TripleBuffer.cs" />
     <Compile Include="Input\Script\ScriptChannel.cs" />

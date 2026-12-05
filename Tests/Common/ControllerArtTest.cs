@@ -27,11 +27,10 @@ namespace x360ce.Tests
 	{
 		public TestContext TestContext { get; set; }
 
-		/// <summary>The buttons that carry a letter or icon: A, B, X, Y, Back, Start and the Guide.</summary>
+		/// <summary>The buttons that carry a letter over their mark: A, B, X and Y.</summary>
 		static readonly MapCode[] Lettered =
 		{
 			MapCode.ButtonA, MapCode.ButtonB, MapCode.ButtonX, MapCode.ButtonY,
-			MapCode.ButtonBack, MapCode.ButtonStart, MapCode.ButtonGuide,
 		};
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
@@ -46,31 +45,29 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("Every letter and icon lies on its mark, and A, B, X, Y, Back, Start and the Guide each have one")]
+		[Description("Every letter lies on its mark, and A, B, X and Y each have one")]
 		public void Every_symbol_lies_on_its_mark()
 		{
-			CollectionAssert.AreEquivalent(Lettered, ControllerArt.SymbolCodes, "The letters and icons are not those of A, B, X, Y, Back, Start and the Guide.");
+			CollectionAssert.AreEquivalent(Lettered, ControllerArt.SymbolCodes, "The letters are not those of A, B, X and Y.");
 			foreach (var code in ControllerArt.SymbolCodes)
 			{
 				var bounds = ControllerArt.GetSymbol(code).GetBounds();
 				var middle = new PointF(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
-				Assert.IsTrue(ControllerArt.GetMark(code).IsVisible(middle), "The symbol of " + code + " does not lie on its mark.");
+				Assert.IsTrue(ControllerArt.GetMark(code).IsVisible(middle), "The letter of " + code + " does not lie on its mark.");
 			}
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("The four axis dots exist, rest where the pointer shows their marks, and stay on the picture at full travel")]
+		[Description("The four axis dots exist, have the over colour of the theme, and stay on the picture at full travel")]
 		public void Axis_dots_rest_in_their_groups_and_stay_on_the_picture()
 		{
 			var canvas = new RectangleF(0, 0, ControllerArt.CanvasWidth, ControllerArt.CanvasHeight);
-			var rests = new Dictionary<MapCode, PointF>();
 			foreach (var code in new[] { MapCode.LeftTrigger, MapCode.RightTrigger, MapCode.LeftThumbButton, MapCode.RightThumbButton })
 			{
 				PointF rest;
 				float radius;
 				Assert.IsTrue(ControllerArt.TryGetAxisDot(code, out rest, out radius), "The art has no axis dot for " + code + ".");
 				Assert.IsTrue(radius > 0, code + ": the dot has no size.");
-				rests.Add(code, rest);
 				var ends = code == MapCode.LeftTrigger || code == MapCode.RightTrigger
 					? new[] { XboxImageUserControl.TriggerDotPoint(rest, 0f), XboxImageUserControl.TriggerDotPoint(rest, 1f) }
 					: new[] { new PointF(-1, -1), new PointF(-1, 1), new PointF(1, -1), new PointF(1, 1) }.Select(x => XboxImageUserControl.ThumbDotPoint(rest, x)).ToArray();
@@ -80,14 +77,7 @@ namespace x360ce.Tests
 					Assert.IsTrue(canvas.Contains(dot), code + ": the dot at " + end + " leaves the picture.");
 				}
 			}
-			OnPicture(1f, (picture, imager) =>
-			{
-				foreach (var pair in rests)
-				{
-					Ui.Hover(picture, Point.Truncate(PadGeometryTest.ToPixels(picture.BodyBounds, pair.Value)));
-					Assert.IsTrue(GroupShown(imager, pair.Key), "The pointer on the resting dot of " + pair.Key + " does not show its marks.");
-				}
-			});
+			Assert.AreEqual(PadControlImager.LightColor(NavImageType.Over).ToArgb(), ControllerArt.AxisColor.ToArgb(), "The axis dots are not the colour of a part the pointer is over.");
 		}
 
 		[TestMethod, TestCategory("pad-images")]
@@ -109,7 +99,7 @@ namespace x360ce.Tests
 		/// The SHA-256 of a master with its line endings as LF, as the repository stores it, so every checkout of the same file
 		/// gives the same value; the converter computes it the same way.
 		/// </summary>
-		static string Sha256(string file)
+		internal static string Sha256(string file)
 		{
 			var bytes = File.ReadAllBytes(file);
 			var lf = new List<byte>(bytes.Length);
@@ -201,25 +191,87 @@ namespace x360ce.Tests
 			return Point.Truncate(PadGeometryTest.ToPixels(picture.BodyBounds, new PointF(middle.X + side.X * distance, middle.Y + side.Y * distance)));
 		}
 
+		/// <summary>Where pictures of the controller are written when a person wants to look at them, or null.</summary>
+		static readonly string PictureFolder = Environment.GetEnvironmentVariable("X360CE_TEST_PICTURES");
+
 		[TestMethod, TestCategory("pad-images")]
-		[Description("The pointer on the middle of each mark shows that mark's group and points at that mark")]
-		public void The_pointer_on_a_mark_shows_its_group()
+		[Description("With every overlay shown, at 100, 125, 150 and 200 % in both themes, each overlay lies inside the picture and the picture inside its control, and the picture is drawn")]
+		public void Every_overlay_lies_on_the_picture_at_every_scale()
+		{
+			var infos = PadGeometryTest.RealMappings();
+			Ui.OnUiThread(() =>
+			{
+				try
+				{
+					foreach (var theme in new[] { JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light, JocysCom.ClassLibrary.Controls.Themes.ThemeType.Dark })
+						foreach (var scale in new[] { 1f, 1.25f, 1.5f, 2f })
+						{
+							JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(theme);
+							using (var imager = new PadControlImager())
+							using (var picture = new XboxImageUserControl { Size = PadGeometryTest.PictureSize(scale) })
+							{
+								imager.Infos = infos;
+								imager.ImageControl = picture;
+								picture.InitializeImages(infos, imager, MapTo.Controller1);
+								imager.OverlaysShown = true;
+								imager.UpdateLights();
+								var when = theme + " at " + scale.ToString("P0") + ": ";
+								Assert.IsTrue(new Rectangle(Point.Empty, picture.Size).Contains(picture.BodyBounds), when + "the picture is cut off by its control.");
+								foreach (var code in ControllerArt.MarkCodes)
+								{
+									var bounds = ControllerArt.MarkBounds(code);
+									var from = PadGeometryTest.ToPixels(picture.BodyBounds, bounds.Location);
+									var to = PadGeometryTest.ToPixels(picture.BodyBounds, new PointF(bounds.Right, bounds.Bottom));
+									Assert.IsTrue(from.X >= picture.BodyBounds.Left && from.Y >= picture.BodyBounds.Top && to.X <= picture.BodyBounds.Right && to.Y <= picture.BodyBounds.Bottom,
+										when + "the " + code + " overlay is cut off by the picture.");
+								}
+								using (var drawn = PadGeometryTest.Draw(picture))
+									if (!string.IsNullOrEmpty(PictureFolder))
+									{
+										Directory.CreateDirectory(PictureFolder);
+										drawn.Save(Path.Combine(PictureFolder, "controller-overlays-" + theme + "-" + (scale * 100) + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+									}
+							}
+						}
+				}
+				finally
+				{
+					JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light);
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("pad-images")]
+		[Description("The pointer on the picture shows every overlay at once, wherever on the picture it is, and points at the mark under it; leaving the picture hides them")]
+		public void The_pointer_on_the_picture_shows_every_overlay()
 		{
 			OnPicture(1f, (picture, imager) =>
 			{
+				Assert.IsFalse(imager.OverlaysShown, "The overlays are shown before the pointer comes.");
+				var body = picture.BodyBounds;
+				// A corner of the art, far from every mark, and the middle of each mark.
+				Ui.Hover(picture, new Point(body.X + 1, body.Y + 1));
+				Assert.IsTrue(imager.OverlaysShown, "The pointer in the corner of the picture does not show the overlays.");
+				Assert.IsNull(imager.PointedMark, "The pointer in the corner of the picture points at a mark.");
 				foreach (var code in ControllerArt.MarkCodes)
 				{
-					Ui.Hover(picture, Point.Truncate(PadGeometryTest.ToPixels(picture.BodyBounds, ControllerArt.MarkCentre(code))));
-					Assert.IsTrue(GroupShown(imager, code), "The pointer on the " + code + " mark does not show its group.");
+					Ui.Hover(picture, Point.Truncate(PadGeometryTest.ToPixels(body, ControllerArt.MarkCentre(code))));
+					Assert.IsTrue(imager.OverlaysShown, "The pointer on the " + code + " mark does not show the overlays.");
 					Assert.AreEqual(code, imager.PointedMark, "The pointer on the " + code + " mark points at another.");
 				}
+				// The control is wider than the picture it holds; the pointer beside the picture is not on it.
+				picture.Size = new Size(picture.Width * 2, picture.Height);
+				var beside = new Point(2, picture.Height / 2);
+				Assert.IsFalse(picture.BodyBounds.Contains(beside), "The test point is on the picture.");
+				Ui.Hover(picture, beside);
+				Assert.IsFalse(imager.OverlaysShown, "The pointer beside the picture, on its control, shows the overlays.");
 			});
 		}
 
 		static readonly Dictionary<MapCode, Color> FaceButtonColors = new Dictionary<MapCode, Color>
 		{
-			{ MapCode.ButtonA, Color.FromArgb(0x42, 0xC7, 0x65) },
-			{ MapCode.ButtonB, Color.FromArgb(0xFF, 0x6B, 0x66) },
+			{ MapCode.ButtonA, Color.FromArgb(0x33, 0xCC, 0x66) },
+			{ MapCode.ButtonB, Color.FromArgb(0xFF, 0x66, 0x66) },
 			{ MapCode.ButtonX, Color.FromArgb(0x66, 0x99, 0xFF) },
 			{ MapCode.ButtonY, Color.FromArgb(0xFF, 0xCC, 0x66) },
 		};
@@ -380,27 +432,6 @@ namespace x360ce.Tests
 					check(picture, imager);
 				}
 			});
-		}
-
-		/// <summary>Whether the marks of the group a mapping belongs to are shown, the pointer being near them.</summary>
-		static bool GroupShown(PadControlImager imager, MapCode code)
-		{
-			if (SettingsConverter.LeftThumbCodes.Contains(code))
-				return imager.ShowLeftThumbButtons;
-			if (SettingsConverter.RightThumbCodes.Contains(code))
-				return imager.ShowRightThumbButtons;
-			if (SettingsConverter.DPadCodes.Contains(code))
-				return imager.ShowDPadButtons;
-			if (SettingsConverter.MainButtonCodes.Contains(code))
-				return imager.ShowMainButtons;
-			if (SettingsConverter.MenuButtonCodes.Contains(code))
-				return imager.ShowMenuButtons;
-			if (SettingsConverter.TriggerButtonCodes.Contains(code))
-				return imager.ShowTriggerButtons;
-			if (SettingsConverter.ShoulderButtonCodes.Contains(code))
-				return imager.ShowShoulderButtons;
-			Assert.Fail(code + " belongs to no group.");
-			return false;
 		}
 	}
 }

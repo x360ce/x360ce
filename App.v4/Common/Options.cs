@@ -193,6 +193,16 @@ namespace x360ce.App
 		}
 		bool _ReadEveryChange = true;
 
+		/// <summary>True: each keyboard and mouse is a device of its own, read through Raw Input while one is mapped. False: only DirectInput's Keyboard and Mouse, which are every keyboard and every mouse together.</summary>
+		/// <remarks>Off by default: Windows then tells the program which keys are down in every program, while a keyboard or mouse is mapped.</remarks>
+		[DefaultValue(false), Description("Read each keyboard and mouse on its own (Raw Input).")]
+		public bool RawInputKeyboardMouse
+		{
+			get { return _RawInputKeyboardMouse; }
+			set { _RawInputKeyboardMouse = value; OnPropertyChanged(); }
+		}
+		bool _RawInputKeyboardMouse;
+
 		/// <summary>True: plugins from anyone load. False: only the plugins embedded in this program and those signed by its publisher.</summary>
 		/// <remarks>A plugin runs inside this program with all its rights, so loading one from anyone else is the person's choice.</remarks>
 		[DefaultValue(false), Description("Load plugins that are not signed by the publisher of x360ce.")]

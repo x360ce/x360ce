@@ -295,14 +295,13 @@ namespace x360ce.Tests
 			Assert.IsFalse(body.Contains("device.CreatedEffects"),
 				"The release asks the device about its effects, which a device no longer holding them refuses, and leaves them on it for the next force state.");
 			var stop = body.IndexOf("ud.FFState.StopDeviceForces();");
-			var letGo = body.IndexOf("device.Unacquire();");
+			var letGo = body.IndexOf("Hold.RequestRelease(ud,");
 			Assert.IsTrue(stop > 0 && letGo > stop, "The hold is given up before the forces are stopped, or not at all.");
-			// Taking the effects off asks the device nothing, so it cannot fail; the hold is given up in a try of its own,
-			// so a hold that will not be given up stops neither this release's report nor the devices after it.
-			Assert.IsTrue(LastTry(body, letGo) > stop, "Giving up the hold is not in a try of its own.");
-			Assert.IsFalse(body.Contains("catch (SharpDXException"), "A fault that is not a device result leaves the devices after it held.");
-			Assert.AreEqual(1, Ui.Count(body, "WriteException("), "A device's release is reported more than once a change.");
-			Assert.IsTrue(body.IndexOf("WriteException(") > letGo, "A release is reported before every step of it was tried.");
+			// Taking the effects off asks the device nothing, so it cannot fail. The hold is given up on the hold worker, so a driver
+			// that will not let go stops neither the engine nor the devices after it, and the worker reports the fault once.
+			Assert.IsFalse(body.Contains("Unacquire("), "The engine calls into a device's driver to give up its hold.");
+			var worker = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "HoldWorker.cs"));
+			Assert.AreEqual(1, Ui.Count(worker, "WriteException("), "A device's release is reported more than once a change.");
 			// A device still read whose tabs are all switched off is not held for virtual emulation either.
 			StringAssert.Contains(step2, "(isVirtual && mapped) || forcingFromHere",
 				"A device on no switched-on tab is held exclusively for virtual emulation, so no other program can use it.");

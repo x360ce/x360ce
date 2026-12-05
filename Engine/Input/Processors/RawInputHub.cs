@@ -19,6 +19,15 @@ namespace x360ce.Engine
 	/// leaving, those attached at registration included.
 	/// </para>
 	/// <para>
+	/// Keyboards (1:06) and mice (1:02) are registered the same way, with RIDEV_INPUTSINK and RIDEV_DEVNOTIFY and no
+	/// other flag, only while <see cref="SetKeyboardMouse"/> asks for them, and unregistered the moment it stops asking.
+	/// Windows delivers a collection to one window of the process, and DirectInput registers these two for its own
+	/// Keyboard and Mouse while it holds them, so while the hub reads keyboards and mice the program does not hold
+	/// DirectInput's: the hub's total of every keyboard and of every mouse stands for them
+	/// (<see cref="SystemKeyboardGuid"/>, <see cref="SystemMouseGuid"/>). Only which keys and buttons are down, and
+	/// how far a mouse has moved, are kept. Input with no device behind it, which a program sends, is never read.
+	/// </para>
+	/// <para>
 	/// The window is a WinForms <see cref="NativeWindow"/>, which registers the window class, keeps the window
 	/// procedure alive and catches an exception thrown in it; the hub keeps that exception in <see cref="Error"/>. The
 	/// loop is GetMessage and DispatchMessage, so the thread carries none of Application.Run's OLE, idle or
@@ -44,6 +53,31 @@ namespace x360ce.Engine
 		/// <summary>Posted by <see cref="SetLayout"/>: the hub thread takes each device's pending layout.</summary>
 		const int LayoutMessage = RawInputNative.WM_APP + 2;
 
+		/// <summary>Posted by <see cref="SetKeyboardMouse"/>: the hub thread registers or unregisters keyboards and mice.</summary>
+		const int KeyMouseMessage = RawInputNative.WM_APP + 3;
+
+		const ushort MouseUsage = 0x02;
+		const ushort KeyboardUsage = 0x06;
+
+		/// <summary>The flags keyboards and mice are registered with: input while another program is in front, and a note of each device arriving or leaving. Nothing that would take the input from the program it is meant for.</summary>
+		public const uint KeyMouseFlags = RawInputNative.RIDEV_INPUTSINK | RawInputNative.RIDEV_DEVNOTIFY;
+
+		/// <summary>The instance GUID DirectInput gives the system keyboard, which the hub's total of every keyboard answers to.</summary>
+		public static readonly Guid SystemKeyboardGuid = new Guid("6f1d2b61-d5a0-11cf-bfc7-444553540000");
+
+		/// <summary>The instance GUID DirectInput gives the system mouse, which the hub's total of every mouse answers to.</summary>
+		public static readonly Guid SystemMouseGuid = new Guid("6f1d2b60-d5a0-11cf-bfc7-444553540000");
+
+		/// <summary>Makes a hub whose state of every keyboard and every mouse is at rest.</summary>
+		public RawInputHub()
+		{
+			keyMouse = new Dictionary<Guid, RawInputHubKeyMouse>
+			{
+				{ SystemKeyboardGuid, mergedKeyboard },
+				{ SystemMouseGuid, mergedMouse },
+			};
+		}
+
 		readonly object startLock = new object();
 		Thread thread;
 		IntPtr windowHandle;
@@ -64,6 +98,33 @@ namespace x360ce.Engine
 		readonly Dictionary<Guid, RawInputLayout> knownLayouts = new Dictionary<Guid, RawInputLayout>();
 		readonly object knownLayoutsLock = new object();
 
+		/// <summary>Set by <see cref="SetKeyboardMouse"/>: 1 while keyboards and mice are wanted.</summary>
+		int keyMouseWanted;
+
+		/// <summary>1 while the hub holds the registration of keyboards and mice. Written by the hub thread.</summary>
+		int keyMouseRegistered;
+
+		/// <summary>Windows refusing the registration of keyboards and mice; null when it did not.</summary>
+		Exception keyMouseError;
+
+		/// <summary>The keyboards and mice by Raw Input handle, as <see cref="IntPtr.ToInt64"/>. Hub thread only.</summary>
+		readonly Dictionary<long, RawInputHubKeyMouse> byKeyMouseHandle = new Dictionary<long, RawInputHubKeyMouse>();
+
+		/// <summary>Handles of keyboards and mice the hub does not read: virtual ones, or those Windows no longer knows. Hub thread only.</summary>
+		readonly HashSet<long> ignoredKeyMouse = new HashSet<long>();
+
+		/// <summary>The keyboards and mice by instance GUID, with the two totals. Replaced, never changed, by the hub thread.</summary>
+		Dictionary<Guid, RawInputHubKeyMouse> keyMouse;
+
+		readonly RawInputHubKeyMouse mergedKeyboard = new RawInputHubKeyMouse(null, true);
+		readonly RawInputHubKeyMouse mergedMouse = new RawInputHubKeyMouse(null, false);
+
+		/// <summary>The button slot of each key code. Replaced by <see cref="SetKeySlots"/>, read by the hub thread.</summary>
+		int[] keySlots = RawInputHubKeyMouse.StandardKeySlots;
+
+		/// <summary>The slots the keyboards show their keys in now. Hub thread only.</summary>
+		int[] shownKeySlots = RawInputHubKeyMouse.StandardKeySlots;
+
 		/// <summary>Raised on the hub thread after a device arrives or leaves.</summary>
 		/// <remarks>
 		/// A handler must return at once, scheduling its work rather than doing it: while it runs the hub reads no
@@ -74,6 +135,16 @@ namespace x360ce.Engine
 		/// <summary>The devices the hub reads, by <see cref="RawInputDevice.InstanceGuid"/>. Any thread.</summary>
 		/// <remarks>A snapshot that never changes: an arrival or a removal makes a new one. Read it once and keep it for the whole of a look-up.</remarks>
 		public IReadOnlyDictionary<Guid, RawInputHubDevice> Devices { get { return Volatile.Read(ref devices); } }
+
+		/// <summary>The keyboards and mice the hub reads, and the totals of every keyboard and every mouse under <see cref="SystemKeyboardGuid"/> and <see cref="SystemMouseGuid"/>. Any thread.</summary>
+		/// <remarks>A snapshot that never changes: an arrival or a removal makes a new one.</remarks>
+		public IReadOnlyDictionary<Guid, RawInputHubKeyMouse> KeyMouseDevices { get { return Volatile.Read(ref keyMouse); } }
+
+		/// <summary>True while the hub holds the registration of keyboards and mice, so no other holder of them in the program is in the way.</summary>
+		public bool KeyMouseActive { get { return Volatile.Read(ref keyMouseRegistered) != 0; } }
+
+		/// <summary>Why Windows refused the registration of keyboards and mice, or null.</summary>
+		public Exception KeyMouseError { get { return Volatile.Read(ref keyMouseError); } }
 
 		/// <summary>True while the hub thread runs.</summary>
 		public bool IsRunning
@@ -176,6 +247,7 @@ namespace x360ce.Engine
 				}
 				Volatile.Write(ref windowHandle, window.Handle);
 				ready.Set();
+				ApplyKeyMouse();
 				RawInputNative.MSG msg;
 				int result;
 				while ((result = RawInputNative.GetMessage(out msg, IntPtr.Zero, 0, 0)) > 0)
@@ -186,6 +258,11 @@ namespace x360ce.Engine
 			finally
 			{
 				Volatile.Write(ref windowHandle, IntPtr.Zero);
+				if (Volatile.Read(ref keyMouseRegistered) != 0)
+				{
+					RegisterKeyMouse(IntPtr.Zero, false);
+					Volatile.Write(ref keyMouseRegistered, 0);
+				}
 				if (registered && !Register(IntPtr.Zero, RawInputNative.RIDEV_REMOVE))
 					Volatile.Write(ref error, new Win32Exception(Marshal.GetLastWin32Error()));
 				if (window.Handle != IntPtr.Zero)
@@ -210,6 +287,19 @@ namespace x360ce.Engine
 				if (!list.Exists(x => x.usUsagePage == description.UsagePage))
 					list.Add(new RawInputNative.RAWINPUTDEVICE { usUsagePage = (ushort)description.UsagePage, dwFlags = flags | RawInputNative.RIDEV_PAGEONLY, hwndTarget = hwnd });
 			var array = list.ToArray();
+			return RawInputNative.RegisterRawInputDevices(array, (uint)array.Length, (uint)Marshal.SizeOf(typeof(RawInputNative.RAWINPUTDEVICE)));
+		}
+
+		/// <summary>Registers, or with <see cref="RawInputNative.RIDEV_REMOVE"/> and no window unregisters, keyboards and mice.</summary>
+		static bool RegisterKeyMouse(IntPtr hwnd, bool on)
+		{
+			var flags = on ? KeyMouseFlags : RawInputNative.RIDEV_REMOVE;
+			var target = on ? hwnd : IntPtr.Zero;
+			var array = new[]
+			{
+				new RawInputNative.RAWINPUTDEVICE { usUsagePage = GenericDesktopPage, usUsage = KeyboardUsage, dwFlags = flags, hwndTarget = target },
+				new RawInputNative.RAWINPUTDEVICE { usUsagePage = GenericDesktopPage, usUsage = MouseUsage, dwFlags = flags, hwndTarget = target },
+			};
 			return RawInputNative.RegisterRawInputDevices(array, (uint)array.Length, (uint)Marshal.SizeOf(typeof(RawInputNative.RAWINPUTDEVICE)));
 		}
 
@@ -239,6 +329,9 @@ namespace x360ce.Engine
 					case LayoutMessage:
 						hub.ApplyLayouts();
 						return;
+					case KeyMouseMessage:
+						hub.ApplyKeyMouse();
+						return;
 					case StopMessage:
 						RawInputNative.PostQuitMessage(0);
 						return;
@@ -263,17 +356,27 @@ namespace x360ce.Engine
 		{
 			if (byHandle.ContainsKey(handle.ToInt64()))
 				return;
+			if (Volatile.Read(ref keyMouseRegistered) != 0 && byKeyMouseHandle.ContainsKey(handle.ToInt64()))
+				return;
 			var device = RawInputDevice.FromHandle(handle);
 			if (device == null)
-				return;
-			Add(device);
+			{
+				var keyMouseDevice = Volatile.Read(ref keyMouseRegistered) == 0 ? null : RawInputKeyMouse.FromHandle(handle);
+				if (keyMouseDevice == null)
+					return;
+				Add(keyMouseDevice);
+			}
+			else
+			{
+				Add(device);
+			}
 			DevicesChanged?.Invoke(this, EventArgs.Empty);
 		}
 
 		/// <summary>Drops a device that left. Its handle is no longer valid, so nothing asks Windows about it.</summary>
 		void OnRemoval(IntPtr handle)
 		{
-			if (Remove(handle))
+			if (Remove(handle) || RemoveKeyMouse(handle))
 				DevicesChanged?.Invoke(this, EventArgs.Empty);
 		}
 
@@ -329,13 +432,168 @@ namespace x360ce.Engine
 			foreach (var entry in byHandle.Values)
 				entry.Device.Dispose();
 			byHandle.Clear();
+			RemoveAllKeyMouse();
 		}
 
 		void ApplyLayouts()
 		{
 			foreach (var entry in byHandle.Values)
 				entry.ApplyLayout();
+			var slots = Volatile.Read(ref keySlots);
+			if (ReferenceEquals(slots, shownKeySlots))
+				return;
+			shownKeySlots = slots;
+			foreach (var entry in byKeyMouseHandle.Values)
+				if (entry.IsKeyboard)
+					entry.ShowKeys(slots);
+			mergedKeyboard.ShowKeys(slots);
 		}
+
+		#region Keyboards and mice
+
+		/// <summary>Registers or unregisters keyboards and mice as <see cref="SetKeyboardMouse"/> last asked. Hub thread only.</summary>
+		void ApplyKeyMouse()
+		{
+			var want = Volatile.Read(ref keyMouseWanted) != 0;
+			if (want == (Volatile.Read(ref keyMouseRegistered) != 0))
+				return;
+			if (want)
+			{
+				if (!RegisterKeyMouse(Volatile.Read(ref windowHandle), true))
+				{
+					Volatile.Write(ref keyMouseError, new Win32Exception(Marshal.GetLastWin32Error()));
+					return;
+				}
+				Volatile.Write(ref keyMouseError, null);
+				Volatile.Write(ref keyMouseRegistered, 1);
+				foreach (var device in RawInputKeyMouse.GetAll())
+					Add(device);
+				DevicesChanged?.Invoke(this, EventArgs.Empty);
+			}
+			else
+			{
+				RegisterKeyMouse(IntPtr.Zero, false);
+				Volatile.Write(ref keyMouseRegistered, 0);
+				RemoveAllKeyMouse();
+				DevicesChanged?.Invoke(this, EventArgs.Empty);
+			}
+		}
+
+		/// <summary>Starts reading <paramref name="device"/>, with no key down and its mouse at rest. A device read under the same instance GUID, or the same handle, is dropped first. Hub thread only, or a stand-in's while no hub thread runs.</summary>
+		public RawInputHubKeyMouse Add(RawInputKeyMouse device)
+		{
+			RawInputHubKeyMouse old;
+			if (keyMouse.TryGetValue(device.InstanceGuid, out old) && old.Device != null)
+				RemoveKeyMouse(old.Device.Handle);
+			RemoveKeyMouse(device.Handle);
+			var entry = new RawInputHubKeyMouse(device, device.IsKeyboard);
+			if (device.IsKeyboard)
+				entry.ShowKeys(Volatile.Read(ref keySlots));
+			else
+				entry.Publish();
+			byKeyMouseHandle[device.Handle.ToInt64()] = entry;
+			var next = new Dictionary<Guid, RawInputHubKeyMouse>(keyMouse);
+			next[device.InstanceGuid] = entry;
+			Volatile.Write(ref keyMouse, next);
+			return entry;
+		}
+
+		/// <summary>Stops reading the keyboard or mouse with <paramref name="handle"/>. Hub thread only.</summary>
+		/// <returns>False when the hub reads no keyboard or mouse with that handle.</returns>
+		public bool RemoveKeyMouse(IntPtr handle)
+		{
+			var key = handle.ToInt64();
+			RawInputHubKeyMouse entry;
+			if (!byKeyMouseHandle.TryGetValue(key, out entry))
+				return false;
+			byKeyMouseHandle.Remove(key);
+			var next = new Dictionary<Guid, RawInputHubKeyMouse>(keyMouse);
+			next.Remove(entry.Device.InstanceGuid);
+			Volatile.Write(ref keyMouse, next);
+			// What the others still hold down is all that is down.
+			FollowAll(entry.IsKeyboard);
+			return true;
+		}
+
+		/// <summary>Stops reading every keyboard and mouse, lets go of every key and button of the totals, and forgets which handles it left out.</summary>
+		void RemoveAllKeyMouse()
+		{
+			byKeyMouseHandle.Clear();
+			ignoredKeyMouse.Clear();
+			Volatile.Write(ref keyMouse, new Dictionary<Guid, RawInputHubKeyMouse>
+			{
+				{ SystemKeyboardGuid, mergedKeyboard },
+				{ SystemMouseGuid, mergedMouse },
+			});
+			mergedKeyboard.Release();
+			mergedMouse.Release();
+		}
+
+		/// <summary>Puts a total's keys or buttons where the keyboards or mice that are left hold them. Hub thread only.</summary>
+		void FollowAll(bool keyboards)
+		{
+			var total = keyboards ? mergedKeyboard : mergedMouse;
+			var slots = Volatile.Read(ref keySlots);
+			if (keyboards)
+				for (var code = 0; code < RawInputHubKeyMouse.KeyCodes; code++)
+					total.SetKey(code, slots[code], AnyDown(true, code));
+			else
+				for (var button = 0; button < RawInputHubKeyMouse.MouseButtons; button++)
+					total.SetButton(button, AnyDown(false, button));
+			total.Publish();
+		}
+
+		/// <summary>Whether any keyboard holds a key down, or any mouse a button. Hub thread only.</summary>
+		bool AnyDown(bool keyboards, int index)
+		{
+			foreach (var entry in byKeyMouseHandle.Values)
+				if (entry.IsKeyboard == keyboards && (keyboards ? entry.IsDown(index) : entry.IsButtonDown(index)))
+					return true;
+			return false;
+		}
+
+		/// <summary>Reads input from a keyboard or mouse the hub reads, or one it has not met, into its state and the total's.</summary>
+		/// <remarks>Input with no device behind it, as a program sends with SendInput, has the handle 0 and is never read.</remarks>
+		int ReadKeyMouse(long handle, byte[] rawInput)
+		{
+			RawInputHubKeyMouse entry;
+			if (!byKeyMouseHandle.TryGetValue(handle, out entry))
+			{
+				if (handle == 0 || Volatile.Read(ref keyMouseRegistered) == 0 || ignoredKeyMouse.Contains(handle))
+					return 0;
+				// A device whose arrival was not reported: asked about once, and left alone when it is not one to read.
+				var device = RawInputKeyMouse.FromHandle(new IntPtr(handle));
+				if (device == null)
+				{
+					ignoredKeyMouse.Add(handle);
+					return 0;
+				}
+				entry = Add(device);
+			}
+			var read = entry.Read(rawInput, Volatile.Read(ref keySlots));
+			if (read == 0)
+				return 0;
+			if (entry.IsKeyboard)
+			{
+				if (entry.ChangedKey >= 0)
+				{
+					var code = entry.ChangedKey;
+					mergedKeyboard.SetKey(code, Volatile.Read(ref keySlots)[code], AnyDown(true, code));
+					mergedKeyboard.Publish();
+				}
+			}
+			else
+			{
+				if (entry.MovedX != 0 || entry.MovedY != 0 || entry.MovedWheel != 0)
+					mergedMouse.Move(entry.MovedX, entry.MovedY, entry.MovedWheel);
+				for (var button = 0; button < RawInputHubKeyMouse.MouseButtons; button++)
+					mergedMouse.SetButton(button, AnyDown(false, button));
+				mergedMouse.Publish();
+			}
+			return read;
+		}
+
+		#endregion
 
 		/// <summary>Copies the RAWINPUT a WM_INPUT carries into the hub's buffer and reads it.</summary>
 		void ReadInput(IntPtr rawInput)
@@ -364,7 +622,7 @@ namespace x360ce.Engine
 			var handle = IntPtr.Size == 8 ? BitConverter.ToInt64(rawInput, 8) : BitConverter.ToInt32(rawInput, 8);
 			RawInputHubDevice entry;
 			if (!byHandle.TryGetValue(handle, out entry))
-				return 0;
+				return ReadKeyMouse(handle, rawInput);
 			return entry.Read(rawInput);
 		}
 
@@ -395,6 +653,36 @@ namespace x360ce.Engine
 			return true;
 		}
 
+		/// <summary>Asks for keyboards and mice to be read, or not. Any thread; never waits for the hub thread.</summary>
+		/// <remarks>
+		/// The hub thread registers 1:06 and 1:02 when it takes the message this posts, and unregisters them at once when it is
+		/// asked to stop; the devices attached are read from then on. A hub that is not running registers them when it starts.
+		/// <see cref="KeyMouseActive"/> says when the registration stands, or ends.
+		/// </remarks>
+		public void SetKeyboardMouse(bool on)
+		{
+			Volatile.Write(ref keyMouseWanted, on ? 1 : 0);
+			var hwnd = Volatile.Read(ref windowHandle);
+			if (hwnd != IntPtr.Zero)
+				RawInputNative.PostMessage(hwnd, KeyMouseMessage, IntPtr.Zero, IntPtr.Zero);
+		}
+
+		/// <summary>Tells the hub which button slot DirectInput gives each key, so a keyboard read here shows its keys where DirectInput's Keyboard does. Any thread.</summary>
+		/// <param name="slots">From <see cref="RawInputHubKeyMouse.SlotsOf"/>.</param>
+		public void SetKeySlots(int[] slots)
+		{
+			Volatile.Write(ref keySlots, slots);
+			var hwnd = Volatile.Read(ref windowHandle);
+			if (hwnd != IntPtr.Zero)
+				RawInputNative.PostMessage(hwnd, LayoutMessage, IntPtr.Zero, IntPtr.Zero);
+		}
+
+		/// <summary>Whether the hub reads a device, a game controller, a keyboard or a mouse, or one of the totals, under <paramref name="instanceGuid"/>. Any thread.</summary>
+		public bool Contains(Guid instanceGuid)
+		{
+			return Volatile.Read(ref devices).ContainsKey(instanceGuid) || Volatile.Read(ref keyMouse).ContainsKey(instanceGuid);
+		}
+
 		/// <summary>Copies the newest state of the device with <paramref name="instanceGuid"/> into <paramref name="into"/>. One thread only, the engine's.</summary>
 		/// <remarks>
 		/// Makes nothing, takes no lock and never waits for the hub thread: one read of the device snapshot, one
@@ -408,6 +696,12 @@ namespace x360ce.Engine
 			RawInputHubDevice entry;
 			if (!Volatile.Read(ref devices).TryGetValue(instanceGuid, out entry))
 			{
+				RawInputHubKeyMouse keyMouseEntry;
+				if (Volatile.Read(ref keyMouse).TryGetValue(instanceGuid, out keyMouseEntry))
+				{
+					fresh = keyMouseEntry.CopyState(into);
+					return true;
+				}
 				fresh = false;
 				return false;
 			}

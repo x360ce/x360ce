@@ -36,18 +36,19 @@ namespace x360ce.App.Controls
 			ResumeLayout(false);
 			if (designMode)
 				return;
+			AttachSliderValues();
 			// The room round the controls on the pages that scale themselves, given once the page is scaled: Windows Forms
 			// scales such a control's own margin again each time a table round it resumes, so the designer's would be scaled
 			// several times over.
 			foreach (var axis in new[] { LeftTriggerUserControl, RightTriggerUserControl, LeftThumbXUserControl, LeftThumbYUserControl,
 				RightThumbXUserControl, RightThumbYUserControl })
 			{
-				axis.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
+				axis.Margin = AppHelper.ItemMargin;
 				foreach (var box in new[] { axis.AntiDeadZoneNumericUpDown, axis.DeadZoneNumericUpDown, axis.SensitivityNumericUpDown })
-					box.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
+					box.Margin = AppHelper.ItemMargin;
 			}
-			LeftMouseStickPanel.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
-			RightMouseStickPanel.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
+			LeftMouseStickPanel.Margin = AppHelper.ItemMargin;
+			RightMouseStickPanel.Margin = AppHelper.ItemMargin;
 			// The demo shows the stick group last worked on, the left one at first, and plays a style as it is chosen.
 			MouseDemoPanel.Source = LeftMouseStickPanel;
 			foreach (var group in new[] { LeftMouseStickPanel, RightMouseStickPanel })
@@ -64,7 +65,7 @@ namespace x360ce.App.Controls
 			SdlPanel = new SdlUserControl { Dock = DockStyle.Fill };
 			SdlPanel.ApplyClicked += SdlPanel_ApplyClicked;
 			SdlPanel.CopyClicked += SdlPanel_CopyClicked;
-			SdlTabPage = new TabPage { Name = nameof(SdlTabPage), Text = "SDL", UseVisualStyleBackColor = true, Padding = AppHelper.ScaledPadding(0, 0, 8, 8) };
+			SdlTabPage = new TabPage { Name = nameof(SdlTabPage), Text = "SDL", UseVisualStyleBackColor = true, Padding = AppHelper.PagePadding };
 			SdlTabPage.Controls.Add(SdlPanel);
 			// Added, with the pages after Direct Input added again behind it: Insert does nothing while the tab control
 			// has no window yet, as here, so the page was in the list and never shown.
@@ -90,7 +91,7 @@ namespace x360ce.App.Controls
 					RefreshWheelTelemetryPluginStatus();
 				}
 			};
-			PadTableLayoutPanel.Layout += PadTableLayoutPanel_Layout;
+			PadTableLayoutPanel.Layout += (s, e) => KeepRoomForTabRows();
 			// The tab strip tells the room its pages have only once Windows has made it, and again each time it puts the page
 			// shown lower or higher (TabPage_LocationChanged).
 			PadTabControl.HandleCreated += (s, e) => PadTableLayoutPanel.PerformLayout();
@@ -142,17 +143,12 @@ namespace x360ce.App.Controls
 			_Imager = new PadControlImager();
 			_Imager.ImageControl = XboxImage;
 			_Imager.Infos = imageInfos;
-			_Imager.IsMoving = IsMoving;
 			XboxImage.InitializeImages(imageInfos, _Imager, controllerIndex);
 			// The pointer on a box lights the box and its mark on the picture, as the pointer on the mark does.
 			foreach (var ii in imageInfos)
 			{
 				var code = ii.Code;
 				var control = ii.Control;
-				control.TextChanged += (sender, e) => _BoxPayloads.Remove(control);
-				var combo = control as ComboBox;
-				if (combo != null)
-					combo.SelectedIndexChanged += (sender, e) => _BoxPayloads.Remove(control);
 				control.MouseEnter += (sender, e) => PointBox(code);
 				control.MouseLeave += (sender, e) =>
 				{
@@ -163,21 +159,14 @@ namespace x360ce.App.Controls
 			XboxImage.StartRecording = StartRecording;
 			XboxImage.StopRecording = StopRecording;
 			FitValueLabels();
-			// These three stay pressed to say that something is on, rather than doing something and
-			// springing back. A bar cannot tell the two apart on its own, so it is said here: a screen
-			// reader then announces the state, and the interface tree offers them to be set.
-			EnableButton.AccessibleRole = AccessibleRole.CheckButton;
-			AutoMapButton.AccessibleRole = AccessibleRole.CheckButton;
-			GetXInputStatesCheckBox.AccessibleRole = AccessibleRole.CheckButton;
-			// Hide left/right border.
-			//MappedDevicesDataGridView.Width = this.Width + 2;
-			//MappedDevicesDataGridView.Left = -1;
 			JocysCom.ClassLibrary.Controls.ControlsHelper.ApplyBorderStyle(MappedDevicesDataGridView);
+			InitDeviceDetails();
 			InitWheelTelemetryPluginUi();
 			// The icon columns show a short heading or none, as on the Devices page. A screen reader still hears the full name,
 			// and the mouse finds it on the heading.
 			IconColumnHeaderCell.Apply(IsOnlineColumn, "Online");
 			IconColumnHeaderCell.Apply(ConnectionClassColumn, "Connection");
+			IconColumnHeaderCell.Apply(IsEnabledColumn, "Enabled");
 			UpdateScriptColumn();
 			// Axis to Button DeadZones
 			AxisToButtonADeadZonePanel.MonitorComboBox = ButtonAComboBox;
@@ -220,6 +209,8 @@ namespace x360ce.App.Controls
 				return;
 			UpdateControlFromDInput();
 			UpdateControlFromXInput();
+			if (Visible)
+				UpdateDeviceDetails();
 			_Imager.UpdateLights();
 			UpdateSpringNote();
 			UpdateForceSource();
@@ -253,37 +244,49 @@ namespace x360ce.App.Controls
 			tableLayoutPanel1.ResumeLayout();
 		}
 
-		/// <summary>The fewest rows of devices the Mapped devices list keeps room for, however short the window.</summary>
-		const int FewestDeviceRows = 3;
+		/// <summary>The window's smallest height before the tab strip's extra rows were added to it.</summary>
+		int _WindowMinimumHeight;
 
-		/// <summary>
-		/// Gives the Mapped devices list the height the window has to spare: the pages are as tall as the tallest of them needs
-		/// (<see cref="AppHelper.ContentHeight"/>), and the list takes the rest, down to <see cref="FewestDeviceRows"/> rows. In
-		/// a window shorter still, the pages take what is left.
-		/// </summary>
-		/// <remarks>
-		/// Set as the table that holds them starts to lay them out: the list's row is as tall as the list, and the pages' row
-		/// takes what the other rows leave.
-		/// </remarks>
-		void PadTableLayoutPanel_Layout(object sender, LayoutEventArgs e)
+		/// <summary>How much of the window's smallest height is the tab strip's extra rows.</summary>
+		int _TabRowsHeight;
+
+		/// <summary>Whether the change of the window's smallest height is posted already.</summary>
+		bool _TabRowsPosted;
+
+		/// <summary>How much taller the tab strip is than a strip of one row of tabs.</summary>
+		int ExtraTabRowsHeight()
 		{
 			var tabs = PadTabControl;
-			if (!tabs.IsHandleCreated)
+			return tabs.IsHandleCreated && tabs.TabCount > 0 ? (tabs.RowCount - 1) * tabs.GetTabRect(0).Height : 0;
+		}
+
+		/// <summary>Makes the window's smallest height as tall as the pages need when the tab strip shows its tabs in more than one row.</summary>
+		/// <remarks>
+		/// The window's smallest height is that of a strip of one row, in which the pages show all they hold. A device's tabs, a
+		/// long device name or the longer words of another language take the strip to a second row, which takes the pages a
+		/// row's height, and the last of what they held was cut off at the window's smallest size. Posted, so the window is not
+		/// resized in the middle of a layout. A minimized window has no room at all, which folds the strip into one row for
+		/// every tab; its rows say nothing about the room the window has when it is shown again, so they are left alone. A page
+		/// without a window of its own yet cannot post; the layout that follows its window asks again.
+		/// </remarks>
+		void KeepRoomForTabRows()
+		{
+			if (_TabRowsPosted || !IsHandleCreated || ExtraTabRowsHeight() == _TabRowsHeight || FindForm() == null)
 				return;
-			var table = PadTableLayoutPanel;
-			var grid = MappedDevicesDataGridView;
-			var pages = tabs.DisplayRectangle;
-			var needed = tabs.TabPages.Cast<TabPage>().Max(x => AppHelper.ContentHeight(x, pages.Width));
-			var tabsHeight = tabs.Height - pages.Height + needed + tabs.Margin.Vertical;
-			// The tool bar's and the buttons' rows as the table sizes them, by the height each asks for: a layout that one of them
-			// starts by asking for another runs before it has it.
-			var across = new Size(table.DisplayRectangle.Width, 0);
-			var others = GamesToolStrip.GetPreferredSize(across).Height + GamesToolStrip.Margin.Vertical
-				+ ButtonsPanel.GetPreferredSize(across).Height + ButtonsPanel.Margin.Vertical;
-			var fewest = grid.Height - grid.ClientSize.Height + grid.ColumnHeadersHeight + grid.RowTemplate.Height * FewestDeviceRows;
-			var height = Math.Max(fewest, table.DisplayRectangle.Height - others - tabsHeight - grid.Margin.Vertical);
-			if (grid.Height != height)
-				grid.Height = height;
+			_TabRowsPosted = true;
+			BeginInvoke((Action)(() =>
+			{
+				_TabRowsPosted = false;
+				var form = FindForm();
+				var extra = ExtraTabRowsHeight();
+				if (IsDisposed || form == null || form.WindowState == FormWindowState.Minimized || extra == _TabRowsHeight)
+					return;
+				var smallest = form.MinimumSize;
+				if (_TabRowsHeight == 0)
+					_WindowMinimumHeight = smallest.Height;
+				_TabRowsHeight = extra;
+				form.MinimumSize = new Size(smallest.Width, Math.Min(_WindowMinimumHeight + extra, Screen.FromControl(form).WorkingArea.Height));
+			}));
 		}
 
 		/// <summary>Whether the table's layout for the room the strip now leaves its pages is posted already.</summary>
@@ -410,6 +413,9 @@ namespace x360ce.App.Controls
 				return;
 			newState = _Copied.State;
 			newConnected = _Copied.Connected;
+			// A box filled or emptied since colours its number again, connected or not.
+			foreach (var ii in imageInfos)
+				ii.ShowValueColor();
 			if (newConnected || oldConnected)
 			{
 				// If device disconnected then show disabled images.
@@ -417,6 +423,9 @@ namespace x360ce.App.Controls
 				{
 					_Imager.SetImages(false);
 					RemapAllButton.Enabled = false;
+					// Every part rests, so no name, box or mark stays lit.
+					foreach (var ii in imageInfos)
+						_Imager.DrawState(ii, default(State).Gamepad);
 				}
 				// If device connected then show enabled images.
 				if (newConnected && !oldConnected)
@@ -427,7 +436,6 @@ namespace x360ce.App.Controls
 				// Return if controller is not connected.
 				if (newConnected)
 				{
-					//_Imager.DrawController(e, MappedTo);
 					// Process all buttons and axis.
 					foreach (var ii in imageInfos)
 						_Imager.DrawState(ii, newState.Gamepad);
@@ -438,7 +446,7 @@ namespace x360ce.App.Controls
 				// Update Axis to Button Images.
 				var AxisToButtonControls = AxisToButtonTableLayoutPanel.Controls.OfType<AxisToButtonUserControl>();
 				foreach (var atbPanel in AxisToButtonControls)
-					atbPanel.Refresh(newState, _Imager.markB);
+					atbPanel.Refresh(newState);
 				// Store old state.
 				oldState = newState;
 				oldConnected = newConnected;
@@ -872,10 +880,11 @@ namespace x360ce.App.Controls
 			}
 		}
 
-		/// <summary>Shows the AHK column while AutoHotkey scripts are allowed, the only time a script can use the names in it.</summary>
+		/// <summary>Shows the AHK name among the device's details while AutoHotkey scripts are allowed, the only time a script can use the names in it.</summary>
 		void UpdateScriptColumn()
 		{
-			ScriptNameColumn.Visible = SettingsManager.Options.AllowAutoHotkeyScripts;
+			ShowDetailRows();
+			UpdateDeviceDetails();
 		}
 
 		/// <summary>A column heading that shows a short word or none, over a column of icons, and still names the column.</summary>
@@ -922,36 +931,23 @@ namespace x360ce.App.Controls
 
 		object GetXInputStatesCheckBoxLock = new object();
 
-		/// <summary>Shows the tool bar's switches as the theme's accent check box, on or off as each is.</summary>
-		void ShowSwitchPictures()
-		{
-			var font = GamesToolStrip.Font;
-			foreach (var item in new[] { EnableButton, GetXInputStatesCheckBox, AutoMapButton })
-			{
-				var picture = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.AccentCheckBox(font, item.Checked);
-				if (item.Image != picture)
-					item.Image = picture;
-			}
-		}
-
 		public void UpdateGetXInputStatesWithNoEvents()
 		{
 			lock (GetXInputStatesCheckBoxLock)
 			{
 				// Disable events.
-				GetXInputStatesCheckBox.Click -= GetXInputStatesCheckBox_Click;
+				GetXInputStatesCheckBox.CheckedChanged -= GetXInputStatesCheckBox_CheckedChanged;
 				var o = SettingsManager.Options;
 				ControlsHelper.SetChecked(GetXInputStatesCheckBox, o.GetXInputStates);
-				ShowSwitchPictures();
 				// Enable events.
-				GetXInputStatesCheckBox.Click += GetXInputStatesCheckBox_Click;
+				GetXInputStatesCheckBox.CheckedChanged += GetXInputStatesCheckBox_CheckedChanged;
 			}
 		}
 
 		// Must trigger only by the user input.
-		private void GetXInputStatesCheckBox_Click(object sender, EventArgs e)
+		private void GetXInputStatesCheckBox_CheckedChanged(object sender, EventArgs e)
 		{
-			SettingsManager.Options.GetXInputStates = !SettingsManager.Options.GetXInputStates;
+			SettingsManager.Options.GetXInputStates = GetXInputStatesCheckBox.Checked;
 		}
 
 		public void InitPadData()
@@ -1070,7 +1066,7 @@ namespace x360ce.App.Controls
 		/// <summary>The mapping box a clicked chip goes into: the one last focused on the General tab.</summary>
 		ComboBox _ChipTargetCbx;
 
-		/// <summary>Lights the boxes that take a chip while it is in the air, and puts them back when it lands.</summary>
+		/// <summary>Lights the boxes and marks that take a chip while it is in the air, and puts them back when it lands or is let go.</summary>
 		void InputPanel_DraggingChanged(object sender, EventArgs<string> e)
 		{
 			_Imager.Dropping = e.Data;
@@ -1080,8 +1076,9 @@ namespace x360ce.App.Controls
 		}
 
 		/// <summary>
-		/// Whether the mapping box at a point of the screen takes a chip: false for a box that is off or takes another kind of
-		/// control (<see cref="PadControlImager.Takes"/>), null where there is no box.
+		/// Whether the mapping box or the mark on the picture at a point of the screen takes a chip: false for a box that is off
+		/// or takes another kind of control (<see cref="PadControlImager.Takes"/>) and for a mark of such a mapping, null where
+		/// there is neither.
 		/// </summary>
 		bool? MappingBoxTakesAt(Point screen, string payload)
 		{
@@ -1092,14 +1089,7 @@ namespace x360ce.App.Controls
 					continue;
 				return box.Enabled && PadControlImager.Takes(ii.Code, payload);
 			}
-			return null;
-		}
-
-		/// <summary>Puts a dragged chip over a mapping's box, or takes it off with null, so only that box stays lit.</summary>
-		void DropOn(MapCode? code)
-		{
-			_Imager.DropTarget = code;
-			_Imager.UpdateLights();
+			return XboxImage.TakesAt(screen, payload);
 		}
 
 		/// <summary>The mapping a box on the General tab is for, or null for a box that is not a mapping's.</summary>
@@ -1129,38 +1119,23 @@ namespace x360ce.App.Controls
 			SettingsManager.Current.SetComboBoxValue(target, e.Data.Payload);
 		}
 
-		/// <summary>A dragged chip over a box that takes it: it is the only box left lit while the chip is over it.</summary>
+		/// <summary>A dragged chip over a box that takes it: the box and its mark are lit yellow while the chip is over it.</summary>
 		void MappingBox_DragEnter(object sender, DragEventArgs e)
 		{
-			var code = MappingOf(sender);
-			var accepted = code.HasValue && PadControlImager.Takes(code.Value, DroppedText(e));
+			var accepted = _Imager.DragOver(MappingOf(sender), PadControlImager.DroppedText(e.Data));
 			e.Effect = accepted ? DragDropEffects.Copy : DragDropEffects.None;
-			if (accepted)
-				DropOn(code);
 		}
 
-		/// <summary>The text a drag carries, or null.</summary>
-		static string DroppedText(DragEventArgs e)
-		{
-			return e.Data.GetDataPresent(DataFormats.Text) ? e.Data.GetData(DataFormats.Text) as string : null;
-		}
-
-		/// <summary>The chip leaves the box: every box it may land in is lit again.</summary>
+		/// <summary>The chip leaves the box: it and its mark are blue again, as every place the chip may land is.</summary>
 		void MappingBox_DragLeave(object sender, EventArgs e)
 		{
 			if (_Imager.DropTarget.HasValue && _Imager.DropTarget == MappingOf(sender))
-				DropOn(null);
+				_Imager.DragOver(null, null);
 		}
 
 		void MappingBox_DragDrop(object sender, DragEventArgs e)
 		{
-			DropOn(null);
-			var text = DroppedText(e);
-			var code = MappingOf(sender);
-			// Only a mapping the box takes, so a stray drop cannot leave arbitrary text in a box.
-			if (!code.HasValue || !PadControlImager.Takes(code.Value, text))
-				return;
-			SettingsManager.Current.SetComboBoxValue((ComboBox)sender, text);
+			_Imager.Drop(MappingOf(sender), PadControlImager.DroppedText(e.Data));
 		}
 
 		/// <summary>Shows the game's switch and rows for the controller on the page.</summary>
@@ -1172,7 +1147,6 @@ namespace x360ce.App.Controls
 			// Update Virtual.
 			var virt = game != null && ((MapToMask)game.EnableMask).HasFlag(flag);
 			EnableButton.Checked = virt;
-			ShowSwitchPictures();
 			// The theme's window colour: the designer records plain white, which a dark theme does not change.
 			MappedDevicesDataGridView.BackgroundColor = SystemColors.Window;
 			MappedDevicesDataGridView.DefaultCellStyle.BackColor = SystemColors.Window;
@@ -1559,16 +1533,12 @@ namespace x360ce.App.Controls
 			{
 				FitPairs();
 				ShareAdvancedCaptions();
-				// Drawn for the tool bar's font as the page is shown in it: made before, they are drawn for the font the page
-				// was made in, half as large again at 150 %.
-				ShowSwitchPictures();
 			};
-			GamesToolStrip.FontChanged += (sender, e) => ShowSwitchPictures();
 			ShareAdvancedCaptions();
 			EventHandler themeChanged = (sender, e) =>
 			{
 				SetValueColors();
-				ShowSwitchPictures();
+				ShowDetailColors();
 			};
 			JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ThemeChanged += themeChanged;
 			Disposed += (sender, e) => JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ThemeChanged -= themeChanged;
@@ -1739,12 +1709,11 @@ namespace x360ce.App.Controls
 				name.Parent.Size = size;
 		}
 
-		/// <summary>The numbers are the theme's active colour, which the lit names and the other readings are drawn in.</summary>
+		/// <summary>The numbers are DirectInput's green, which the lit names and the other readings are drawn in.</summary>
 		void SetValueColors()
 		{
-			var color = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("ForegroundActive");
 			foreach (var ii in imageInfos)
-				ii.ValueLabel.ForeColor = color;
+				ii.ShowValueColor(true);
 		}
 
 		#endregion
@@ -2063,7 +2032,7 @@ namespace x360ce.App.Controls
 			}
 			AxisToDPadChart.ClearReading();
 			foreach (var button in AxisToButtonTableLayoutPanel.Controls.OfType<AxisToButtonUserControl>())
-				button.Refresh(rest, _Imager.markB);
+				button.Refresh(rest);
 		}
 
 		/// <summary>The rows a controller's tab lists for the game chosen.</summary>
@@ -2072,18 +2041,6 @@ namespace x360ce.App.Controls
 			var game = SettingsManager.CurrentGame;
 			return SettingsManager.UserSettings.ItemsToArraySynchronized()
 				.Where(x => x.MapTo == (int)mapTo && game != null && x.FileName == game.FileName && x.FileProductName == game.FileProductName);
-		}
-
-		/// <summary>The device row a controller's tab has selected, shown or not, for what reads a tab without opening it.</summary>
-		internal UserSetting GetSelectedSettingFor(MapTo mapTo)
-		{
-			if (mapTo == MappedTo)
-				return GetSelectedSetting();
-			PadView view;
-			var rows = MappedItemsFor(mapTo).ToArray();
-			if (_Views.TryGetValue(mapTo, out view) && view.Row.HasValue)
-				return rows.FirstOrDefault(x => x.InstanceGuid == view.Row.Value) ?? rows.FirstOrDefault();
-			return rows.FirstOrDefault();
 		}
 
 		#endregion
@@ -2555,27 +2512,38 @@ namespace x360ce.App.Controls
 			}
 		}
 
-		void ForceOverallTrackBar_ValueChanged(object sender, EventArgs e)
+		/// <summary>
+		/// Shows each slider's value in the read-only box beside it, in the unit the box shows. A click on the box lets the
+		/// person type the value in that unit, and Enter moves the slider.
+		/// </summary>
+		void AttachSliderValues()
 		{
-			TrackBar control = (TrackBar)sender;
-			ForceOverallTextBox.Text = string.Format("{0} %", control.Value);
+			SliderValueBox.Attach(AxisToDPadDeadZoneTrackBar, AxisToDPadDeadZoneTextBox, "{0} %");
+			SliderValueBox.Attach(AxisToDPadOffsetTrackBar, AxisToDPadOffsetTextBox, "{0} %");
+			SliderValueBox.Attach(ForceOverallTrackBar, ForceOverallTextBox, "{0} %");
+			SliderValueBox.Attach(ForceSpringStrengthTrackBar, ForceSpringStrengthTextBox, "{0} %");
+			SliderValueBox.Attach(ForceSpringCentreTrackBar, ForceSpringCentreTextBox, "{0}° ");
+			SliderValueBox.Attach(ForceSpringPeakTrackBar, ForceSpringPeakTextBox, "{0}° ", zeroText: "Stop ");
+			SliderValueBox.Attach(ForceSpringLighteningTrackBar, ForceSpringLighteningTextBox, "{0} %");
+			SliderValueBox.Attach(ForceSpringDampingTrackBar, ForceSpringDampingTextBox, "{0} %");
+			SliderValueBox.Attach(ForceSpringSpeedTrackBar, ForceSpringSpeedTextBox, "{0} km/h ");
+			SliderValueBox.Attach(ForceSpringFrictionTrackBar, ForceSpringFrictionTextBox, "{0} %");
+			SliderValueBox.Attach(LeftMotorStrengthTrackBar, LeftMotorStrengthTextBox, "{0} %");
+			SliderValueBox.Attach(RightMotorStrengthTrackBar, RightMotorStrengthTextBox, "{0} %");
+			SliderValueBox.Attach(LeftMotorTestTrackBar, LeftMotorTestTextBox, "{0} %");
+			SliderValueBox.Attach(RightMotorTestTrackBar, RightMotorTestTextBox, "{0} %");
+			SliderValueBox.Attach(LeftMotorPeriodTrackBar, LeftMotorPeriodTextBox, "{0}", PeriodMsPerStep);
+			SliderValueBox.Attach(RightMotorPeriodTrackBar, RightMotorPeriodTextBox, "{0}", PeriodMsPerStep);
 		}
 
 		void ForceSpringStrengthTrackBar_ValueChanged(object sender, EventArgs e)
 		{
-			TrackBar control = (TrackBar)sender;
-			ForceSpringStrengthTextBox.Text = string.Format("{0} %", control.Value);
 			UpdateSpringChart();
 		}
 
-		/// <summary>Shows the values of the centering spring's curve beside their sliders, the car they match, and the curve.</summary>
+		/// <summary>Shows the car the values of the centering spring's curve match, and the curve.</summary>
 		void ForceSpringCurveTrackBar_ValueChanged(object sender, EventArgs e)
 		{
-			ForceSpringCentreTextBox.Text = string.Format("{0}° ", ForceSpringCentreTrackBar.Value);
-			ForceSpringPeakTextBox.Text = ForceSpringPeakTrackBar.Value == 0 ? "Stop " : string.Format("{0}° ", ForceSpringPeakTrackBar.Value);
-			ForceSpringLighteningTextBox.Text = string.Format("{0} %", ForceSpringLighteningTrackBar.Value);
-			ForceSpringDampingTextBox.Text = string.Format("{0} %", ForceSpringDampingTrackBar.Value);
-			ForceSpringSpeedTextBox.Text = string.Format("{0} km/h ", ForceSpringSpeedTrackBar.Value);
 			ShowSpringCar();
 			UpdateSpringChart();
 		}
@@ -2614,14 +2582,13 @@ namespace x360ce.App.Controls
 			}
 		}
 
-		/// <summary>Shows the friction beside its slider, and keeps it with the wheel.</summary>
+		/// <summary>Keeps the friction with the wheel.</summary>
 		/// <remarks>
 		/// Kept with the device whose motors the engine drives, a Raw Input device's DirectInput twin, so it holds for
 		/// every car and every tab the wheel is on.
 		/// </remarks>
 		void ForceSpringFrictionTrackBar_ValueChanged(object sender, EventArgs e)
 		{
-			ForceSpringFrictionTextBox.Text = string.Format("{0} %", ForceSpringFrictionTrackBar.Value);
 			if (_showingFriction)
 				return;
 			var ud = GetSelectedDevice();
@@ -3154,7 +3121,7 @@ namespace x360ce.App.Controls
 					AccessibleName = accessibleName,
 					AccessibleDescription = "Live game telemetry ports, force feel tuning, vehicle readings and protocol help.",
 					BackColor = System.Drawing.SystemColors.Control,
-					Padding = AppHelper.ScaledPadding(0, 0, 8, 8),
+					Padding = AppHelper.PagePadding,
 				};
 				pageControl.TextChanged += (s, e) =>
 				{
@@ -3644,8 +3611,6 @@ namespace x360ce.App.Controls
 			// Convert Direct Input Period force feedback effect parameter value.
 			int leftMotorPeriod = (int)LeftMotorPeriodTrackBar.Value * PeriodMsPerStep;
 			int rightMotorPeriod = (int)RightMotorPeriodTrackBar.Value * PeriodMsPerStep;
-			LeftMotorPeriodTextBox.Text = string.Format("{0}", leftMotorPeriod);
-			RightMotorPeriodTextBox.Text = string.Format("{0}", rightMotorPeriod);
 			ShowMotorPeriodPreset(leftMotorPeriod, rightMotorPeriod);
 		}
 
@@ -3729,8 +3694,6 @@ namespace x360ce.App.Controls
 		{
 			if (MainForm.Current.Main.ControllerIndex == -1)
 				return;
-			LeftMotorTestTextBox.Text = string.Format("{0} %", LeftMotorTestTrackBar.Value);
-			RightMotorTestTextBox.Text = string.Format("{0} %", RightMotorTestTrackBar.Value);
 			SendVibration(MappedTo, LeftMotorTestTrackBar.Value, RightMotorTestTrackBar.Value);
 			//UnsafeNativeMethods.Enable(false);
 			//UnsafeNativeMethods.Enable(true);
@@ -3802,15 +3765,11 @@ namespace x360ce.App.Controls
 
 		void AxisToDPadOffsetTrackBar_ValueChanged(object sender, EventArgs e)
 		{
-			TrackBar control = (TrackBar)sender;
-			AxisToDPadOffsetTextBox.Text = string.Format("{0} %", control.Value);
 			UpdateAxisToDPadChart();
 		}
 
 		void AxisToDPadDeadZoneTrackBar_ValueChanged(object sender, EventArgs e)
 		{
-			TrackBar control = (TrackBar)sender;
-			AxisToDPadDeadZoneTextBox.Text = string.Format("{0} %", control.Value);
 			UpdateAxisToDPadChart();
 		}
 
@@ -3965,36 +3924,6 @@ namespace x360ce.App.Controls
 			_Imager.UpdateLights();
 		}
 
-		/// <summary>Cached chip payload for each mapping box, cleared when the box's text changes.</summary>
-		readonly Dictionary<Control, string> _BoxPayloads = new Dictionary<Control, string>();
-
-		/// <summary>Whether the control a mapping's box names is lit in the Source Input panel, as moving or pressed.</summary>
-		/// <remarks>Read from the panel's chips, which the interface lit from the state the engine last published.</remarks>
-		bool IsMoving(ImageInfo ii)
-		{
-			if (!InputPanel.HasLit)
-				return false;
-			string payload;
-			if (!_BoxPayloads.TryGetValue(ii.Control, out payload))
-			{
-				payload = InputChips.PayloadOf(ii.Control.Text);
-				_BoxPayloads[ii.Control] = payload;
-			}
-			return InputPanel.IsLit(payload);
-		}
-
-		private void LeftMotorStrengthTrackBar_ValueChanged(object sender, EventArgs e)
-		{
-			var control = (TrackBar)sender;
-			LeftMotorStrengthTextBox.Text = string.Format("{0} %", control.Value);
-		}
-
-		private void RightMotorStrengthTrackBar_ValueChanged(object sender, EventArgs e)
-		{
-			var control = (TrackBar)sender;
-			RightMotorStrengthTextBox.Text = string.Format("{0} %", control.Value);
-		}
-
 		private void PassThroughCheckBox_CheckedChanged(object sender, EventArgs e)
 		{
 			UpdatePassThroughRelatedControls();
@@ -4035,7 +3964,11 @@ namespace x360ce.App.Controls
 			{
 				var ps = presetForm.SelectedItem;
 				if (ps != null)
+				{
 					SettingsManager.Current.LoadPadSettingsIntoSelectedDevice(MappedTo, GetSelectedSetting(), ps);
+					if (!string.IsNullOrEmpty(presetForm.SelectedNote))
+						MainForm.Current.StatusTimerLabel.Text = presetForm.SelectedNote;
+				}
 			}
 			presetForm.UnInitForm();
 		}
@@ -4246,45 +4179,138 @@ namespace x360ce.App.Controls
 					e.CellStyle.SelectionBackColor = SystemColors.ControlDarkDark;
 				}
 			}
-			else if (column == XInputPlaceColumn)
-			{
-				e.Value = AppHelper.GetXInputPlaces(device);
-			}
 			else if (column == ConnectionClassColumn)
 			{
 				// A mapping whose device is gone has an unknown connection class.
 				e.Value = AppHelper.GetConnectionClassIcon(device?.ConnectionClass ?? Guid.Empty);
 			}
-			else if (column == InstanceIdColumn)
+			else
 			{
-				// Hide device Instance GUID from public eyes. Show part of checksum.
-				e.Value = EngineHelper.GetID(item.InstanceGuid);
+				var text = DeviceText(column, item, device);
+				if (text != null)
+					e.Value = text;
+				// A name too long for the narrow list ends in "..." and is read in full from the mouse.
+				if (column == ProductNameColumn)
+					grid.Rows[e.RowIndex].Cells[e.ColumnIndex].ToolTipText = text;
 			}
-			else if (column == SourceColumn)
-			{
-				e.Value = AppHelper.GetInputSourceName(device);
-			}
-			else if (column == ScriptNameColumn)
+		}
+
+		/// <summary>What a column of the mapped devices list says about a mapping and its device; null for a column that shows no text of its own.</summary>
+		string DeviceText(DataGridViewColumn column, UserSetting item, UserDevice device)
+		{
+			if (column == XInputPlaceColumn)
+				return AppHelper.GetXInputPlaces(device);
+			// Hide device Instance GUID from public eyes. Show part of checksum.
+			if (column == InstanceIdColumn)
+				return EngineHelper.GetID(item.InstanceGuid);
+			if (column == SourceColumn)
+				return AppHelper.GetInputSourceName(device);
+			if (column == ScriptNameColumn)
 			{
 				int number;
-				e.Value = _deviceNumbers.TryGetValue(item, out number) ? "c" + item.MapTo + ".d" + number : "";
+				return _deviceNumbers.TryGetValue(item, out number) ? "c" + item.MapTo + ".d" + number : "";
 			}
-			else if (column == SettingIdColumn)
+			// Hide device Setting GUID from public eyes. Show part of checksum.
+			if (column == SettingIdColumn)
+				return EngineHelper.GetID(item.PadSettingChecksum);
+			if (column == VendorNameColumn)
+				return device == null ? "" : device.DevManufacturer;
+			// The device's name as it is now: the setting keeps the one the device had when it was mapped.
+			if (column == ProductNameColumn)
+				return device != null && !string.IsNullOrEmpty(device.ProductName) ? device.ProductName : item.ProductName;
+			return null;
+		}
+
+		/// <summary>The columns of the mapped devices list that the details panel names, in the order it lists them.</summary>
+		DataGridViewColumn[] DetailColumns
+		{
+			get
 			{
-				// Hide device Setting GUID from public eyes. Show part of checksum.
-				e.Value = EngineHelper.GetID(item.PadSettingChecksum);
+				return new DataGridViewColumn[]
+				{
+					VendorNameColumn, ProductNameColumn, InstanceIdColumn, SettingIdColumn, SourceColumn, CompletionColumn,
+					IsOnlineColumn, ConnectionClassColumn, XInputPlaceColumn, ScriptNameColumn,
+				};
 			}
-			else if (column == VendorNameColumn)
+		}
+
+		/// <summary>Sets up the details panel: a grid of names and values below the list, in the theme's darker colour, which only reads.</summary>
+		void InitDeviceDetails()
+		{
+			var grid = DeviceDetailsDataGridView;
+			JocysCom.ClassLibrary.Controls.ControlsHelper.ApplyBorderStyle(grid);
+			ShowDetailColors();
+			// A grid is as tall as the rows it holds, which it cannot tell its table: the table's row is as tall as the grid.
+			grid.RowHeightChanged += (s, e) => FitDetailsHeight();
+			// Only the list's selection is a selection: a click on the details marks nothing.
+			grid.SelectionChanged += (s, e) => grid.ClearSelection();
+		}
+
+		/// <summary>Draws the details panel in the theme's colours: the darker panel colour, the names in the dimmer text colour.</summary>
+		void ShowDetailColors()
+		{
+			var grid = DeviceDetailsDataGridView;
+			grid.BackgroundColor = SystemColors.ControlLight;
+			SetCellColors(grid.DefaultCellStyle, SystemColors.ControlLight, SystemColors.ControlText);
+			SetCellColors(DetailNameColumn.DefaultCellStyle, SystemColors.ControlLight, SystemColors.GrayText);
+			DetailNameColumn.DefaultCellStyle.SelectionForeColor = SystemColors.ControlText;
+		}
+
+		/// <summary>Gives a cell style one colour for a cell, selected or not.</summary>
+		static void SetCellColors(DataGridViewCellStyle style, Color back, Color fore)
+		{
+			style.BackColor = style.SelectionBackColor = back;
+			style.ForeColor = style.SelectionForeColor = fore;
+		}
+
+		/// <summary>Makes the details panel's rows: one for each of <see cref="DetailColumns"/>, the AHK name only while scripts are allowed.</summary>
+		void ShowDetailRows()
+		{
+			var grid = DeviceDetailsDataGridView;
+			var columns = DetailColumns.Where(x => x != ScriptNameColumn || SettingsManager.Options.AllowAutoHotkeyScripts).ToArray();
+			grid.Rows.Clear();
+			foreach (var column in columns)
+				grid.Rows[grid.Rows.Add("", "")].Tag = column;
+			FitDetailsHeight();
+		}
+
+		/// <summary>Makes the details panel as tall as its rows.</summary>
+		void FitDetailsHeight()
+		{
+			var grid = DeviceDetailsDataGridView;
+			var height = grid.Height - grid.ClientSize.Height + grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible);
+			if (grid.Height != height)
+				grid.Height = height;
+		}
+
+		/// <summary>The text of a row of the details panel: the pair the list shows in a column, or says in an icon.</summary>
+		string DetailText(DataGridViewColumn column, UserSetting item, UserDevice device)
+		{
+			if (column == IsOnlineColumn)
+				return item.IsOnline ? UiLanguage.T("PadControl.Yes", "Yes") : UiLanguage.T("PadControl.No", "No");
+			if (column == ConnectionClassColumn)
+				return device == null || device.ConnectionClass == Guid.Empty
+					? "" : JocysCom.ClassLibrary.IO.DeviceDetector.GetClassDescription(device.ConnectionClass);
+			if (column == CompletionColumn)
+				return item.Completion.ToString();
+			return DeviceText(column, item, device);
+		}
+
+		/// <summary>Shows the selected device's details: each pair of what the list leaves out, as the list's columns would say it.</summary>
+		internal void UpdateDeviceDetails()
+		{
+			var setting = GetSelectedSetting();
+			var device = setting == null ? null : SettingsManager.GetDevice(setting.InstanceGuid);
+			foreach (DataGridViewRow row in DeviceDetailsDataGridView.Rows)
 			{
-				e.Value = device == null
-					? ""
-					: device.DevManufacturer;
-			}
-			else if (column == ProductNameColumn)
-			{
-				// The device's name as it is now: the setting keeps the one the device had when it was mapped.
-				if (device != null && !string.IsNullOrEmpty(device.ProductName))
-					e.Value = device.ProductName;
+				var column = (DataGridViewColumn)row.Tag;
+				// An icon column's full name is its tooltip; the others say it in their heading.
+				var name = column == IsOnlineColumn || column == ConnectionClassColumn ? column.ToolTipText : column.HeaderText;
+				var value = setting == null ? "" : DetailText(column, setting, device);
+				if ((string)row.Cells[DetailNameColumn.Index].Value != name)
+					row.Cells[DetailNameColumn.Index].Value = name;
+				if ((string)row.Cells[DetailValueColumn.Index].Value != value)
+					row.Cells[DetailValueColumn.Index].Value = value;
 			}
 		}
 
@@ -4321,6 +4347,7 @@ namespace x360ce.App.Controls
 				OnSettingChanged?.Invoke(this, new EventArgs<UserSetting>(setting));
 			}
 			UpdateGridButtons();
+			UpdateDeviceDetails();
 			UpdateForceFeedbackTitle();
 			UpdateEffectDescription();
 			UpdateForceSource();
@@ -4395,15 +4422,20 @@ namespace x360ce.App.Controls
 
 		#endregion
 
-		private void EnableButton_Click(object sender, EventArgs e)
+		/// <summary>Turns the controller on or off for the game as the box is ticked; the page sets the box to the game's own value without changing the game.</summary>
+		private void EnableButton_CheckedChanged(object sender, EventArgs e)
 		{
 			var game = SettingsManager.CurrentGame;
-			// If no game selected then ignore click.
+			// If no game selected then the box stays unticked.
 			if (game == null)
+			{
+				EnableButton.Checked = false;
 				return;
+			}
 			var flag = AppHelper.GetMapFlag(MappedTo);
-			// Invert flag value.
-			SettingsManager.SetTabEnabled(game, MappedTo, ((MapToMask)game.EnableMask & flag) == 0);
+			var on = ((MapToMask)game.EnableMask & flag) != 0;
+			if (EnableButton.Checked != on)
+				SettingsManager.SetTabEnabled(game, MappedTo, EnableButton.Checked);
 		}
 
 		#region Plugin device tab
@@ -4481,7 +4513,7 @@ namespace x360ce.App.Controls
 			if (!show)
 				return;
 			PluginPanel = new PluginDeviceUserControl(instanceGuid, type, device, Plugins.PluginSettings.Current) { Dock = DockStyle.Fill };
-			PluginTabPage = new TabPage { Name = nameof(PluginTabPage), Text = type.Name, AccessibleName = type.Name, BackColor = System.Drawing.SystemColors.Control, Padding = AppHelper.ScaledPadding(0, 0, 8, 8) };
+			PluginTabPage = new TabPage { Name = nameof(PluginTabPage), Text = type.Name, AccessibleName = type.Name, BackColor = System.Drawing.SystemColors.Control, Padding = AppHelper.PagePadding };
 			PluginTabPage.AccessibleDescription = "The settings of the plugin device mapped here, and the controls its plugin adds.";
 			PluginTabPage.Controls.Add(PluginPanel);
 			PadTabControl.TabPages.Add(PluginTabPage);
@@ -4707,7 +4739,8 @@ namespace x360ce.App.Controls
 			using (var dialog = new SaveFileDialog())
 			{
 				dialog.Title = UiLanguage.T("PadControl.SavePresetTitle", "Save Preset");
-				dialog.Filter = SettingsManager.PresetFileFilter;
+				// The notations Copy Preset writes, SDL for the selected device.
+				dialog.Filter = SettingsManager.PresetSaveFilter(ud != null);
 				dialog.DefaultExt = "xml";
 				dialog.AddExtension = true;
 				dialog.FileName = name + ".xml";
@@ -4717,7 +4750,8 @@ namespace x360ce.App.Controls
 				if (dialog.ShowDialog(this) != DialogResult.OK)
 					return;
 				string refusal;
-				if (SettingsManager.TrySavePadSetting(dialog.FileName, GetSelectedPadSetting(), out refusal))
+				var format = SettingsManager.PresetFormatForFile(dialog.FileName, dialog.FilterIndex, ud != null);
+				if (SettingsManager.TrySavePadSetting(dialog.FileName, GetSelectedPadSetting(), out refusal, format, ud))
 					return;
 				// Said where the file was chosen, and the program stays up.
 				var form = new JocysCom.ClassLibrary.Controls.MessageBoxForm();

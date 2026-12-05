@@ -58,10 +58,10 @@ namespace x360ce.App.Controls
 			// Only a choice the person makes, not a setting loaded.
 			StyleComboBox.SelectionChangeCommitted += (s, e) => StyleChosen?.Invoke(this, EventArgs.Empty);
 			// Each slider's value beside it, as on the stick and force feedback pages.
-			ShowValue(SensitivityXTrackBar, SensitivityXTextBox, "%");
-			ShowValue(SensitivityYTrackBar, SensitivityYTextBox, "%");
-			ShowValue(SmoothingTrackBar, SmoothingTextBox, "ms");
-			ShowValue(ReturnTrackBar, ReturnTextBox, "ms");
+			SliderValueBox.Attach(SensitivityXTrackBar, SensitivityXTextBox, "{0} %");
+			SliderValueBox.Attach(SensitivityYTrackBar, SensitivityYTextBox, "{0} %");
+			SliderValueBox.Attach(SmoothingTrackBar, SmoothingTextBox, "{0} ms");
+			SliderValueBox.Attach(ReturnTrackBar, ReturnTextBox, "{0} ms");
 			LayoutPanel.SizeChanged += (s, e) => FitHeight();
 			UpdateEnabled();
 		}
@@ -161,13 +161,6 @@ namespace x360ce.App.Controls
 			var item = valueItem as KeyValuePair;
 			int value;
 			return item != null && int.TryParse(item.Value, out value) ? value : 0;
-		}
-
-		/// <summary>Keeps a slider's value, with its unit, in the box beside it.</summary>
-		static void ShowValue(TrackBar slider, TextBox box, string unit)
-		{
-			slider.ValueChanged += (s, e) => box.Text = slider.Value + " " + unit;
-			box.Text = slider.Value + " " + unit;
 		}
 
 		/// <summary>Greys out what the style and the activation chosen do not use.</summary>

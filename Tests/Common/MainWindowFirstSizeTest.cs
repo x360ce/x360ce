@@ -23,7 +23,7 @@ namespace x360ce.Tests
 		public TestContext TestContext { get; set; }
 
 		[TestMethod, TestCategory("ui")]
-		[Description("The main window's smallest size, in its designer file at 100 %, is a multiple of 4 the Controller page's pages, the tallest of them included, and bottom buttons show whole in, with the device list at its fewest rows, no smaller than measured here; at that size, at the screen's scale, in both themes, nothing on them is cut")]
+		[Description("The main window's smallest size, in its designer file at 100 %, is a multiple of 4 the Controller page's pages, the tallest of them included, and bottom buttons show whole in, no smaller than measured here; at that size, at the screen's scale, in both themes, nothing on them is cut")]
 		public void The_smallest_window_shows_the_general_tab_and_the_buttons_whole()
 		{
 			var faults = new List<string>();
@@ -80,9 +80,11 @@ namespace x360ce.Tests
 				var line = string.Format("{0}: the smallest window {1}; the pages are whole down to {2}, {3} at 100 %, {4} rounded up, the tallest, {5}, needing {6} px; the buttons need {7} px across, at {8}",
 					when, window.Size, needed, at100, rounded, tallest.Key, tallest.Value, buttonsNeed, buttonsAt);
 				report.Add(line);
-				// Measured in the real program at 150 %, 1024 x 908 at 100 %, which the Buttons tab needs with three rows in the
-				// device list: the controller picture 8 pixels from the names beside it and the last row 8 above the tab's frame.
-				// This window, which stands in for the main one, needs no more, and no less than two steps of 4 under it.
+				// Measured in the real program at 150 %, 1368 x 812 at 100 %. The width is what the tab strip and the buttons need
+				// beside the device list, 1304, and the 64 that the larger controller picture takes from the Input column beside
+				// it, which keeps the width it had. The height is what the General tab needs, the controller picture 8 pixels
+				// from the names beside it and the last row 8 above the tab's frame. This window, which stands in for the main
+				// one, needs no more, and no less than two steps of 4 under it.
 				var designed = DesignerMinimumSize();
 				if (designed.Width < rounded.Width || designed.Height < rounded.Height || designed.Height - rounded.Height > 8
 					|| designed.Width % 4 != 0 || designed.Height % 4 != 0)

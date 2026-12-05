@@ -103,7 +103,7 @@ namespace x360ce.Tests
 		public void The_engine_reads_through_the_rule()
 		{
 			var source = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step2.UpdateDiStates.cs"));
-			StringAssert.Contains(source, "if (device != null && !IsDeviceReadResting(ud, Environment.TickCount))",
+			StringAssert.Contains(source, "if (device != null && !IsWithHoldWorker(ud) && !IsDeviceReadResting(ud, Environment.TickCount))",
 				"The engine asks a device that keeps failing on every poll.");
 			var read = source.IndexOf("device.GetCurrentState(ref reading);");
 			var reset = source.IndexOf("ud.DiReadFailures = 0;");
@@ -126,7 +126,7 @@ namespace x360ce.Tests
 			// Listed once, while the list is not known yet, so one that keeps failing is asked again on every poll. Ended
 			// before it, the run of failures would never reach two: an exception and a re-hold on every poll.
 			var source = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step2.UpdateDiStates.cs"));
-			var objects = source.IndexOf("var dos = AppHelper.GetDeviceObjects(device);");
+			var objects = source.IndexOf("FillDeviceObjects(ud, device);");
 			var effects = source.IndexOf("ud.DeviceEffects = AppHelper.GetDeviceEffects(device);");
 			var reset = source.IndexOf("ud.DiReadFailures = 0;");
 			var force = source.IndexOf("if (hasForceFeedback && !IsForceResting(");

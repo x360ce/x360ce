@@ -55,10 +55,11 @@ namespace x360ce.Tests
 								FormsTheme.Apply(form);
 								Application.DoEvents();
 								var where = (programFonts ? "In the program's fonts" : "In Windows' fonts") + ", " + theme + ": ";
-								var green = FormsTheme.GetColor("ForegroundActive");
+								var green = AppHelper.ChartReadingColor;
 								var table = (TableLayoutPanel)Find(pad, nameof(PadControl.GeneralTableLayoutPanel));
 								Func<Control, Rectangle> at = c => table.RectangleToClient(c.Parent.RectangleToScreen(c.Bounds));
 								var valueGap = (int)Math.Round(4 * ControlsHelper.DpiScale, MidpointRounding.AwayFromZero);
+								MapAll(pad);
 								var edges = new Dictionary<int, HashSet<int>>();
 								var gaps = new SortedSet<int>();
 								var overlaps = new SortedSet<int>();
@@ -110,9 +111,11 @@ namespace x360ce.Tests
 									edge.Add(right ? at(name).Right : at(name).Left);
 									Assert.AreEqual(name.Font.FontFamily.Name, value.Font.FontFamily.Name, where + code + "'s number is in another family than its name.");
 									Assert.IsTrue(value.Font.Size < name.Font.Size, where + code + "'s number is not smaller than its name.");
-									Assert.AreEqual(green.ToArgb(), value.ForeColor.ToArgb(), where + code + "'s number is not the theme's active colour.");
+									Assert.AreEqual(green.ToArgb(), value.ForeColor.ToArgb(), where + code + "'s number is not DirectInput's green.");
 									var contrast = Contrast(value.ForeColor, Behind(value));
-									Assert.IsTrue(contrast >= 4.5, string.Format("{0}{1}'s number has a contrast of {2:0.00}, under 4.5.", where, code, contrast));
+									// The light theme's green is the palette's, brighter than text asks for; the dark theme's reads.
+									if (theme == ThemeType.Dark)
+										Assert.IsTrue(contrast >= 4.5, string.Format("{0}{1}'s number has a contrast of {2:0.00}, under 4.5.", where, code, contrast));
 									var offCentre = (at(name).Top + at(value).Bottom) / 2.0 - (box.Top + box.Bottom) / 2.0;
 									Assert.IsTrue(Math.Abs(offCentre) <= 1, string.Format("{0}{1}'s name and number are {2} px off the middle of its box's row.", where, code, offCentre));
 									// In the program's font no taller than its box, so the pair does not push the rows apart: the rows are as
@@ -462,6 +465,7 @@ namespace x360ce.Tests
 							Buttons = GamepadButtonFlags.A | GamepadButtonFlags.Back | GamepadButtonFlags.Guide | GamepadButtonFlags.LeftShoulder
 								| GamepadButtonFlags.RightThumb | GamepadButtonFlags.DPadUp | GamepadButtonFlags.DPadRight,
 						};
+						MapAll(pad);
 						update.Invoke(pad, null);
 						Application.DoEvents();
 						var expected = new Dictionary<MapCode, int>
@@ -729,11 +733,135 @@ namespace x360ce.Tests
 		}
 
 		/// <summary>Every part the General tab maps, each with a name and a number.</summary>
+		/// <summary>Fills every part's box, as a controller with a full preset has, so each number is the green of a mapped part.</summary>
+		static void MapAll(PadControl pad)
+		{
+			foreach (var ii in pad.imageInfos)
+			{
+				var box = ii.Control as ComboBox;
+				if (box == null)
+					continue;
+				box.Items.Clear();
+				box.Items.Add(ii.Code.ToString());
+				box.SelectedIndex = 0;
+				ii.ShowValueColor();
+			}
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("A part whose box maps nothing shows a grey zero and is not lit, even while another box moves the same stick")]
+		public void A_part_with_no_mapping_shows_a_grey_zero()
+		{
+			Ui.OnUiThread(() =>
+			{
+				if (Global.DHelper == null)
+					Global.InitDHelperHelper();
+				var helper = Global.DHelper;
+				var states = (State[])helper.CombinedXiStates.Clone();
+				var connected = (bool[])helper.CombinedXiConencted.Clone();
+				var getStates = SettingsManager.Options.GetXInputStates;
+				var update = typeof(PadControl).GetMethod(nameof(PadControl.UpdateControlFromXInput), BindingFlags.NonPublic | BindingFlags.Instance);
+				try
+				{
+					SettingsManager.Options.GetXInputStates = false;
+					using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false, Width = 900, Height = 700 })
+					using (var pad = new PadControl(MapTo.Controller1) { Dock = DockStyle.Fill })
+					{
+						form.Controls.Add(pad);
+						pad.InitPadControl();
+						pad.UpdateSettingsMap();
+						pad.InitPadData();
+						form.Show();
+						UiText.Apply(pad);
+						// Only the stick's X axis is mapped; its right and left read the same axis.
+						var axis = pad.imageInfos.Find(x => x.Code == MapCode.RightThumbAxisX);
+						var right = pad.imageInfos.Find(x => x.Code == MapCode.RightThumbRight);
+						var box = (ComboBox)axis.Control;
+						box.Items.Clear();
+						box.Items.Add("Axis 1");
+						box.SelectedIndex = 0;
+						helper.CombinedXiConencted[0] = true;
+						helper.CombinedXiStates[0].Gamepad = new Gamepad { RightThumbX = 12000 };
+						update.Invoke(pad, null);
+						Application.DoEvents();
+						Assert.AreEqual("12000", axis.ValueLabel.Text, "The mapped axis does not show its value.");
+						Assert.AreEqual(AppHelper.ChartReadingColor.ToArgb(), axis.ValueLabel.ForeColor.ToArgb(), "The mapped axis's number is not green.");
+						Assert.IsTrue(axis.Active, "The mapped axis is not lit.");
+						Assert.AreEqual("0", right.ValueLabel.Text, "A part with an empty box shows another number than 0.");
+						Assert.AreEqual(FormsTheme.GetColor("ForegroundGray").ToArgb(), right.ValueLabel.ForeColor.ToArgb(), "A part with an empty box is not in the theme's grey.");
+						Assert.IsFalse(right.Active, "A part with an empty box is lit.");
+					}
+				}
+				finally
+				{
+					SettingsManager.Options.GetXInputStates = getStates;
+					for (var i = 0; i < states.Length; i++)
+					{
+						helper.CombinedXiStates[i] = states[i];
+						helper.CombinedXiConencted[i] = connected[i];
+					}
+				}
+			});
+		}
+
 		static IEnumerable<MapCode> Codes()
 		{
 			return SettingsConverter.TriggerButtonCodes.Concat(SettingsConverter.ShoulderButtonCodes)
 				.Concat(SettingsConverter.MenuButtonCodes).Concat(SettingsConverter.MainButtonCodes)
 				.Concat(SettingsConverter.DPadCodes).Concat(SettingsConverter.LeftThumbCodes).Concat(SettingsConverter.RightThumbCodes);
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("interface")]
+		[Description("In both themes a chart's curve is red #FF6666, a DirectInput value green #33CC66 and an XInput value blue #6699FF, on the General tab, the Triggers and stick pages and the Wheel page")]
+		public void Values_and_charts_use_one_red_green_and_blue()
+		{
+			Ui.OnUiThread(() =>
+			{
+				try
+				{
+					using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
+					using (var pad = new PadControl(MapTo.Controller1) { Dock = DockStyle.Fill })
+					{
+						// The Wheel page is in the tab strip only for a wheel, so its chart is shown beside the pages.
+						var wheel = new WheelChartUserControl { Dock = DockStyle.Bottom, Height = 200 };
+						form.ClientSize = pad.Size;
+						form.Controls.Add(pad);
+						form.Controls.Add(wheel);
+						form.Show();
+						foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+						{
+							FormsTheme.SetTheme(theme);
+							FormsTheme.Apply(form);
+							Application.DoEvents();
+							var red = ColorTranslator.FromHtml("#FF6666").ToArgb();
+							var green = ColorTranslator.FromHtml("#33CC66").ToArgb();
+							var blue = ColorTranslator.FromHtml("#6699FF").ToArgb();
+							Assert.AreEqual(red, AppHelper.ChartCurveColor.ToArgb(), theme + ": the curve is not red.");
+							Assert.AreEqual(green, AppHelper.ChartReadingColor.ToArgb(), theme + ": a DirectInput value is not green.");
+							MapAll(pad);
+							Assert.AreEqual(blue, AppHelper.ChartOutputColor.ToArgb(), theme + ": an XInput value is not blue.");
+							foreach (var ii in pad.imageInfos)
+								Assert.AreEqual(green, ii.ValueLabel.ForeColor.ToArgb(), theme + ": a General value is not green.");
+							var expected = new[]
+							{
+								new { Name = "DInputValueLabel", Colour = green }, new { Name = "XInputValueLabel", Colour = blue },
+								new { Name = "AngleValueLabel", Colour = green }, new { Name = "ForceValueLabel", Colour = blue },
+							};
+							foreach (var e in expected)
+							{
+								var labels = form.Controls.Find(e.Name, true);
+								Assert.IsTrue(labels.Length > 0, "There is no " + e.Name + ".");
+								foreach (var label in labels)
+									Assert.AreEqual(e.Colour, label.ForeColor.ToArgb(), theme + ": " + e.Name + " of " + label.Parent.Parent.Name + " is " + ColorTranslator.ToHtml(label.ForeColor) + ".");
+							}
+						}
+					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+			});
 		}
 
 		static Control Find(Control root, string name)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="24px" height="24px" viewBox="0 0 24 24" enable-background="new 0 0 24 24" xml:space="preserve">
+  <g id="icon">
+    <circle cx="12" cy="12" r="10.9899" fill="#5D9CEC"/>
+    <path d="M19.7899,4.3387c-0.015,-0.015,-0.0303,-0.0293,-0.0453,-0.0442L4.2945,19.7446c0.0149,0.015,0.0292,0.0304,0.0442,0.0453c4.2667,4.2667,11.1845,4.2667,15.4512,0S24.0566,8.6054,19.7899,4.3387z" fill="#4B89DC" opacity="0.7"/>
+    <path d="M11.4,9.4h1.2c0.22,0,0.4,0.18,0.4,0.4v7.8c0,0.22,-0.18,0.4,-0.4,0.4h-1.2c-0.22,0,-0.4,-0.18,-0.4,-0.4V9.8C11,9.58,11.18,9.4,11.4,9.4zM11,6.4v1.2c0,0.22,0.18,0.4,0.4,0.4h1.2c0.22,0,0.4,-0.18,0.4,-0.4V6.4c0,-0.22,-0.18,-0.4,-0.4,-0.4h-1.2C11.18,6,11,6.18,11,6.4z" id="b" fill="#FFFFFF"/>
+  </g>
+</svg>

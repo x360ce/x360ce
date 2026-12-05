@@ -244,7 +244,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 
 		/// <summary>
 		/// The light colours of the Default.xaml keys the buttons, tool bars, tab strips, fields, check boxes, groups and grid
-		/// headers are drawn with, the text of each role, and the charts.
+		/// headers are drawn with, the text of each role, the charts, and the state colours.
 		/// </summary>
 		/// <remarks>Copied here because not every program carries Default.xaml; a test holds them equal to it.</remarks>
 		public static readonly Dictionary<string, Color> LightPalette = new Dictionary<string, Color>
@@ -278,16 +278,20 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			{ "ForegroundTabSelected", Color.FromArgb(0x00, 0x00, 0x00) },
 			{ "SelectedBackground", Color.FromArgb(0x00, 0x78, 0xD4) },
 			{ "ColorNormal", Color.FromArgb(0x66, 0x99, 0xFF) },
-			{ "ColorActive", Color.FromArgb(0x42, 0xC7, 0x65) },
+			{ "ColorActive", Color.FromArgb(0x33, 0xCC, 0x66) },
+			{ "ColorOver", Color.FromArgb(0xFF, 0xCC, 0x66) },
+			{ "ColorRecord", Color.FromArgb(0xFF, 0x66, 0x66) },
 			{ "ColorAccent", Color.FromArgb(0x2F, 0x9D, 0x4C) },
 			{ "ColorCurve", Color.FromArgb(0xFF, 0x00, 0x00) },
 		};
 
-		/// <summary>The colour of a WPF theme key in the theme in use, light or dark; without the key, the fallback.</summary>
+		/// <summary>The colour of a WPF theme key in the theme in use; a key the dark file lacks, as the four state colours, takes the light colour; without the key, the fallback.</summary>
 		static Color Themed(string key, Color fallback)
 		{
 			Color color;
-			return (IsDark ? Palette : LightPalette).TryGetValue(key, out color) ? color : fallback;
+			if (IsDark && Palette.TryGetValue(key, out color))
+				return color;
+			return LightPalette.TryGetValue(key, out color) ? color : fallback;
 		}
 
 		/// <summary>Puts the dark colours in the system colour table, or the Windows ones back.</summary>
@@ -1105,6 +1109,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				grid.Paint -= WpfGrid_Paint;
 				grid.CellMouseEnter -= GridCheckCell_Repaint;
 				grid.CellMouseLeave -= GridCheckCell_Repaint;
+				grid.CellMouseDown -= GridButtonCell_Repaint;
+				grid.CellMouseUp -= GridButtonCell_Repaint;
 				grid.ColumnAdded -= Grid_ColumnsChanged;
 				grid.ColumnRemoved -= Grid_ColumnsChanged;
 				grid.ColumnDisplayIndexChanged -= Grid_ColumnsChanged;
@@ -1116,6 +1122,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 					grid.Paint += WpfGrid_Paint;
 					grid.CellMouseEnter += GridCheckCell_Repaint;
 					grid.CellMouseLeave += GridCheckCell_Repaint;
+					grid.CellMouseDown += GridButtonCell_Repaint;
+					grid.CellMouseUp += GridButtonCell_Repaint;
 					grid.ColumnAdded += Grid_ColumnsChanged;
 					grid.ColumnRemoved += Grid_ColumnsChanged;
 					grid.ColumnDisplayIndexChanged += Grid_ColumnsChanged;
@@ -1603,8 +1611,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				client.Width - button.Padding.Right, client.Height - button.Padding.Bottom);
 			TextRenderer.DrawText(g, button.Text, button.Font, text, button.Enabled ? button.ForeColor : DisabledText(),
 				TextFlags(button) | TextFormatFlags.NoPadding);
-			if (button.Focused && (bool)(ShowFocusCuesProperty?.GetValue(button, null) ?? false))
-				DrawFocus(g, client, button.ForeColor);
+			DrawFocus(button, g, client, button.ForeColor);
 		}
 
 		/// <summary>
@@ -1910,16 +1917,36 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			g.Restore(saved);
 		}
 
-		/// <summary>Default.xaml's focus mark: a dotted line round the control, its corners rounded, in the colour of its text.</summary>
-		static void DrawFocus(Graphics g, Rectangle bounds, Color color)
+		/// <summary>
+		/// Default.xaml's focus mark, the one mark every control with the keyboard focus shows: a dotted line round the control,
+		/// its corners rounded, in the colour of its text. Drawn only while the control has the focus and its focus cues are
+		/// shown.
+		/// </summary>
+		/// <param name="control">The control the mark is drawn for.</param>
+		/// <param name="g">What the control is drawn with.</param>
+		/// <param name="bounds">What the mark goes round, in the control's own coordinates.</param>
+		/// <param name="color">The colour of the control's text.</param>
+		/// <param name="joinedLeft">Whether another button stands against the left side, which keeps its corners square.</param>
+		/// <param name="joinedRight">Whether another button stands against the right side, which keeps its corners square.</param>
+		public static void DrawFocus(Control control, Graphics g, Rectangle bounds, Color color, bool joinedLeft = false, bool joinedRight = false)
 		{
+			if (!ShowsFocus(control))
+				return;
 			var saved = Smooth(g);
 			var line = Line(g);
 			var radius = Dip(g, CornerRadius);
+			var left = joinedLeft ? 0 : radius;
+			var right = joinedRight ? 0 : radius;
 			using (var pen = new Pen(color, line) { DashPattern = new[] { 1f, 2f } })
-			using (var path = RoundedRectangle(Inset(bounds, line / 2), radius, radius, radius, radius))
+			using (var path = RoundedRectangle(Inset(bounds, line / 2), left, right, right, left))
 				g.DrawPath(pen, path);
 			g.Restore(saved);
+		}
+
+		/// <summary>Whether a control has the keyboard focus and shows it: the cues are on once a key has been pressed.</summary>
+		static bool ShowsFocus(Control control)
+		{
+			return control.Focused && (bool)(ShowFocusCuesProperty?.GetValue(control, null) ?? false);
 		}
 
 		/// <summary>Whether a strip is a tool bar drawn as the WPF programs draw one: not a menu, a status bar or a drop-down, while high contrast is off.</summary>
@@ -1949,8 +1976,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		}
 
 		/// <summary>
-		/// Rounds a push button's corners into what is behind it, smoothly, and outlines it in the accent colour while it
-		/// has the focus, as the WPF programs draw one.
+		/// Rounds a push button's corners into what is behind it, smoothly, and marks it with the theme's focus mark in place
+		/// of the rectangle Windows Forms draws round its text while it has the focus, as the WPF programs draw one.
 		/// </summary>
 		static void Button_Paint(object sender, PaintEventArgs e)
 		{
@@ -2026,10 +2053,36 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 					g.Clip = clip;
 				}
 			}
-			if (button.Focused && (bool)(ShowFocusCuesProperty?.GetValue(button, null) ?? false))
-				using (var pen = new Pen(Themed("SelectedBackground", SystemColors.Highlight)))
-				using (var outline = RoundedRectangle(new RectangleF(0.5f, 0.5f, button.Width - 1, button.Height - 1), left, right, right, left))
-					g.DrawPath(pen, outline);
+			if (ShowsFocus(button))
+			{
+				EraseButtonFocus(button, e);
+				DrawFocus(button, g, new Rectangle(0, 0, button.Width, button.Height), button.ForeColor, joinedLeft, joinedRight);
+			}
+			g.Restore(saved);
+		}
+
+		/// <summary>
+		/// Paints the rectangle Windows Forms draws round a flat button's text while it has the focus over with the face, and
+		/// the text again where the rectangle crossed it, so the theme's focus mark is the only one.
+		/// </summary>
+		static void EraseButtonFocus(ButtonBase button, PaintEventArgs e)
+		{
+			Rectangle text, image, focus;
+			bool shifted;
+			if (!GetButtonLayout(button, e, out text, out image, out shifted, out focus) || focus.IsEmpty)
+				return;
+			var g = e.Graphics;
+			var saved = g.Save();
+			using (var ring = new GraphicsPath(FillMode.Alternate))
+			using (var brush = new SolidBrush(FaceColor(button)))
+			{
+				ring.AddRectangle(focus);
+				ring.AddRectangle(Rectangle.Inflate(focus, -1, -1));
+				g.SetClip(ring);
+				g.FillRectangle(brush, focus);
+				if (button.Text.Length > 0 && !OpensList(button))
+					DrawButtonText(g, button, text, button.ForeColor, TextFlags(button) | TextFormatFlags.PreserveGraphicsClipping);
+			}
 			g.Restore(saved);
 		}
 
@@ -2100,7 +2153,15 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		/// </remarks>
 		static bool GetButtonLayout(ButtonBase button, PaintEventArgs e, out Rectangle text, out Rectangle image, out bool shifted)
 		{
-			text = image = Rectangle.Empty;
+			Rectangle focus;
+			return GetButtonLayout(button, e, out text, out image, out shifted, out focus);
+		}
+
+		/// <inheritdoc cref="GetButtonLayout(ButtonBase, PaintEventArgs, out Rectangle, out Rectangle, out bool)"/>
+		/// <param name="focus">The rectangle Windows Forms draws its own focus mark on; empty where the runtime does not show it.</param>
+		static bool GetButtonLayout(ButtonBase button, PaintEventArgs e, out Rectangle text, out Rectangle image, out bool shifted, out Rectangle focus)
+		{
+			text = image = focus = Rectangle.Empty;
 			shifted = false;
 			const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 			var adapter = AdapterProperty?.GetValue(button, null);
@@ -2124,6 +2185,9 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			if (textField == null || imageField == null)
 				return false;
 			text = (Rectangle)textField.GetValue(data);
+			var focusField = type.GetField("focus", flags) ?? type.GetField("Focus", flags);
+			if (focusField != null)
+				focus = (Rectangle)focusField.GetValue(data);
 			var place = (Rectangle)imageField.GetValue(data);
 			var size = button.Image?.Size ?? Size.Empty;
 			var compat = options.GetType().GetField("everettButtonCompat", flags) ?? options.GetType().GetField("DotNetOneButtonCompat", flags);
@@ -2938,7 +3002,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				if (m.Msg == NativeMethods.WM_CTLCOLOREDIT || m.Msg == NativeMethods.WM_CTLCOLORSTATIC)
 				{
 					var back = FrameFace(Combo);
-					NativeMethods.SetTextColor(m.WParam, ColorTranslator.ToWin32(Combo.Enabled ? Combo.ForeColor : DisabledText()));
+					NativeMethods.SetTextColor(m.WParam, ColorTranslator.ToWin32(Combo.Enabled ? FieldText(Combo) : DisabledText()));
 					NativeMethods.SetBkColor(m.WParam, ColorTranslator.ToWin32(back));
 					m.Result = SolidBrush(back);
 					return;
@@ -3100,6 +3164,46 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		/// <summary>The width of the column a drop-down list's triangle stands in, in device-independent pixels.</summary>
 		const int ComboBoxArrowColumn = 16;
 
+		/// <summary>The colours a program lit a drop-down list in: its field, and its text and triangle on it.</summary>
+		sealed class FieldLight
+		{
+			public Color Face;
+			public Color Text;
+		}
+
+		static readonly ConditionalWeakTable<ComboBox, FieldLight> FieldLights = new ConditionalWeakTable<ComboBox, FieldLight>();
+
+		/// <summary>
+		/// Lights a drop-down list painted here in colours of the program's own: its field filled with <paramref name="face"/>, its
+		/// text and triangle in <paramref name="text"/>. A list that drops down and an editable one, whose text box takes the
+		/// colour too, are lit alike. An empty face gives the theme's look back.
+		/// </summary>
+		public static void SetLight(ComboBox combo, Color face, Color text)
+		{
+			var light = FieldLights.GetOrCreateValue(combo);
+			if (light.Face.ToArgb() == face.ToArgb() && light.Face.IsEmpty == face.IsEmpty && light.Text.ToArgb() == text.ToArgb())
+				return;
+			light.Face = face;
+			light.Text = text;
+			if (combo.IsHandleCreated)
+				NativeMethods.RedrawWindow(combo.Handle, IntPtr.Zero, IntPtr.Zero,
+					NativeMethods.RDW_INVALIDATE | NativeMethods.RDW_ERASE | NativeMethods.RDW_ALLCHILDREN);
+		}
+
+		/// <summary>The colour a program lit a drop-down list's field in, or empty.</summary>
+		static Color LitFace(Control control)
+		{
+			FieldLight light;
+			return control is ComboBox combo && FieldLights.TryGetValue(combo, out light) ? light.Face : Color.Empty;
+		}
+
+		/// <summary>The colour of a drop-down list's text and triangle: the colour a program lit it with, or its own.</summary>
+		static Color FieldText(ComboBox combo)
+		{
+			FieldLight light;
+			return FieldLights.TryGetValue(combo, out light) && !light.Face.IsEmpty ? light.Text : combo.ForeColor;
+		}
+
 		/// <summary>The room between a drop-down list's edge and what is on it, in device-independent pixels: its border and padding.</summary>
 		const int ComboBoxPadding = 4;
 
@@ -3133,7 +3237,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 
 		/// <summary>
 		/// A drop-down list as Default.xaml draws one: a rounded field in the control colour, the hover colour under the mouse,
-		/// with the chosen item's text and a triangle pointing down; disabled, all at half strength. An editable one is a text
+		/// or the colour a program lit it in (<see cref="SetLight"/>), with the chosen item's text and a triangle pointing down; disabled, all at half strength. An editable one is a text
 		/// box with a triangle: the text box's frame, with the text box itself on it showing the text.
 		/// </summary>
 		static void ComboBox_Paint(object sender, PaintEventArgs e)
@@ -3151,23 +3255,23 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				DrawFrame(g, client, combo);
 			var saved = Smooth(g);
 			var radius = Dip(g, CornerRadius);
+			var lit = LitFace(combo);
 			if (!editable)
-				using (var brush = new SolidBrush(Color.FromArgb(alpha, Themed(hot ? "BackgroundDarkSelected" : "BackgroundDark", SystemColors.ControlLight))))
+				using (var brush = new SolidBrush(Color.FromArgb(alpha, lit.IsEmpty ? Themed(hot ? "BackgroundDarkSelected" : "BackgroundDark", SystemColors.ControlLight) : lit)))
 				using (var face = RoundedRectangle(client, radius, radius, radius, radius))
 					g.FillPath(brush, face);
 			g.Restore(saved);
 			// Inside the face's line, the room before the text and round the triangle, which stands in the middle of its column.
 			var side = (int)Line(g) + (int)Math.Round(Dip(g, ComboBoxPadding));
 			DrawDropDownArrow(g, client.Width - side - Dip(g, ComboBoxArrowColumn / 2f), client.Height / 2f,
-				Color.FromArgb(alpha, combo.ForeColor));
+				Color.FromArgb(alpha, FieldText(combo)));
 			if (editable)
 				return;
 			var text = Rectangle.FromLTRB(side, 0, client.Width - side - (int)Math.Round(Dip(g, ComboBoxPadding + ComboBoxArrowColumn)), client.Height);
-			TextRenderer.DrawText(g, combo.Text, combo.Font, text, combo.Enabled ? combo.ForeColor : DisabledText(),
+			TextRenderer.DrawText(g, combo.Text, combo.Font, text, combo.Enabled ? FieldText(combo) : DisabledText(),
 				TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis
 				| TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
-			if (combo.Focused && (bool)(ShowFocusCuesProperty?.GetValue(combo, null) ?? false))
-				DrawFocus(g, client, combo.ForeColor);
+			DrawFocus(combo, g, client, FieldText(combo));
 		}
 
 		/// <summary>The room between two tabs, as Default.xaml leaves it after a TabItem.</summary>
@@ -3387,13 +3491,15 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			using (var pen = new Pen(border, line))
 			using (var frame = RoundedRectangle(Inset(pane, line / 2), 0, radius, radius, radius))
 				g.DrawPath(pen, frame);
-			for (var i = 0; i < rects.Length; i++)
+			// A lower row of tabs is drawn after the row above it.
+			foreach (var i in Enumerable.Range(0, rects.Length).OrderBy(x => rects[x].Y))
 			{
 				var selected = i == tabs.SelectedIndex;
-				// Each tab stands on the page's top line; the chosen one comes down over it, open into the page.
+				// Each tab stands on the bottom of its own row, the last row on the page's top line; the chosen one, in the last
+				// row, comes down over it, open into the page.
 				var r = rects[i];
 				var top = Math.Max(0, Math.Min(r.Y, r.Bottom - height));
-				var bounds = new Rectangle(r.X - offset, top, Math.Max(1, r.Width - gap), bottom - top + (selected ? (int)line : 0));
+				var bounds = new Rectangle(r.X - offset, top, Math.Max(1, r.Width - gap), r.Bottom - top + (selected ? (int)line : 0));
 				var fill = selected ? Themed("BackgroundTabSelected", SystemColors.Window)
 					: i == hot && tabs.Enabled ? Themed("BackgroundDarkSelected", SystemColors.ControlLight)
 					: Themed("BackgroundDark", SystemColors.ControlLight);
@@ -3406,7 +3512,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 						g.DrawPath(pen, edge);
 				// The text and image of every tab sit at the same height, below the tab's top edge: the line the chosen one
 				// reaches over into the page is not part of it.
-				var content = new Rectangle(bounds.X, top + (int)line, bounds.Width, bottom - top - (int)line);
+				var content = new Rectangle(bounds.X, top + (int)line, bounds.Width, r.Bottom - top - (int)line);
 				var page = tabs.TabPages[i];
 				var text = !tabs.Enabled ? SystemColors.GrayText
 					: Themed(selected ? "ForegroundTabSelected" : "ForegroundTab", SystemColors.ControlText);
@@ -3430,11 +3536,11 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			g.Restore(saved);
 			// The chosen tab is marked while the strip has the keyboard focus and focus is being shown, as Default.xaml marks
 			// a TabItem: the theme's focus mark round the tab, over the line below it.
-			if (tabs.SelectedIndex >= 0 && tabs.Focused && (bool)(ShowFocusCuesProperty?.GetValue(tabs, null) ?? false))
+			if (tabs.SelectedIndex >= 0)
 			{
 				var r = rects[tabs.SelectedIndex];
 				var top = Math.Max(0, Math.Min(r.Y, r.Bottom - height));
-				DrawFocus(g, new Rectangle(r.X - offset, top, Math.Max(1, r.Width - gap), bottom - top + (int)line), Themed("ForegroundBlack", SystemColors.ControlText));
+				DrawFocus(tabs, g, new Rectangle(r.X - offset, top, Math.Max(1, r.Width - gap), r.Bottom - top + (int)line), Themed("ForegroundBlack", SystemColors.ControlText));
 			}
 		}
 
@@ -3550,11 +3656,12 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var bar = vertical
 				? new Rectangle(thumb.X + (thumb.Width - height) / 2, margin, height, length - margin * 2)
 				: new Rectangle(margin, thumb.Y + (thumb.Height - height) / 2, length - margin * 2, height);
-			using (var brush = new SolidBrush(SliderColor(track, "BorderDark", SystemColors.ControlDark)))
+			using (var brush = new SolidBrush(SliderColor(track, "BackgroundDark", SystemColors.ControlLight)))
 				g.FillRectangle(brush, bar);
 			if (track.TickStyle != TickStyle.None)
 				DrawTicks(track, g, first, last, thumb, vertical);
 			DrawThumb(track, g, box, vertical);
+			DrawFocus(track, g, track.ClientRectangle, track.ForeColor);
 		}
 
 		/// <summary>
@@ -3672,7 +3779,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		{
 			var focused = track.Enabled && track.Focused;
 			var key = !track.Enabled ? "BackgroundLight"
-				: track.Capture && (Control.MouseButtons & MouseButtons.Left) != 0 ? "BackgroundDarkPressed"
+				: track.Capture && (Control.MouseButtons & MouseButtons.Left) != 0 ? "SelectedBackground"
 				: focused || thumb.Contains(track.PointToClient(Control.MousePosition)) ? "BackgroundDarkSelected"
 				: "BackgroundLight";
 			var fill = SliderColor(track, key, SystemColors.Control);
@@ -3945,8 +4052,9 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 
 		/// <summary>
 		/// Paints a grid's headers as Default.xaml does, from the header colour at the top to the page colour at the bottom
-		/// and without lines, and its check boxes Default.xaml's, where the cell takes the click: centred on the box Windows
-		/// Forms would draw, as the column's alignment and the cell's padding place it.
+		/// and without lines, its buttons as <see cref="PaintButtonCell"/> does, and its check boxes Default.xaml's, where the
+		/// cell takes the click: centred on the box Windows Forms would draw, as the column's alignment and the cell's padding
+		/// place it.
 		/// </summary>
 		static void WpfGrid_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
 		{
@@ -3965,6 +4073,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				e.Handled = true;
 				return;
 			}
+			if (!e.Handled && PaintButtonCell(grid, e))
+				return;
 			if (e.ColumnIndex < 0 || !(grid.Columns[e.ColumnIndex] is DataGridViewCheckBoxColumn)
 				|| (e.PaintParts & DataGridViewPaintParts.ContentForeground) == 0)
 				return;
@@ -4081,12 +4191,63 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				}
 		}
 
-		/// <summary>Repaints a check box cell as the mouse comes and goes, so its box shows the hover colour.</summary>
+		/// <summary>Repaints a check box or button cell as the mouse comes and goes, so it shows the hover colour.</summary>
 		static void GridCheckCell_Repaint(object sender, DataGridViewCellEventArgs e)
 		{
 			var grid = (DataGridView)sender;
-			if (e.RowIndex >= 0 && e.ColumnIndex >= 0 && grid.Columns[e.ColumnIndex] is DataGridViewCheckBoxColumn)
+			if (e.RowIndex >= 0 && e.ColumnIndex >= 0
+				&& (grid.Columns[e.ColumnIndex] is DataGridViewCheckBoxColumn || grid.Columns[e.ColumnIndex] is DataGridViewButtonColumn))
 				grid.InvalidateCell(e.ColumnIndex, e.RowIndex);
+		}
+
+		/// <summary>Repaints a button cell as the mouse presses and lets go of it, so it shows the pressed colour.</summary>
+		static void GridButtonCell_Repaint(object sender, DataGridViewCellMouseEventArgs e)
+		{
+			var grid = (DataGridView)sender;
+			if (e.RowIndex >= 0 && e.ColumnIndex >= 0 && grid.Columns[e.ColumnIndex] is DataGridViewButtonColumn)
+				grid.InvalidateCell(e.ColumnIndex, e.RowIndex);
+		}
+
+		/// <summary>
+		/// Paints the button of a themed grid's button cell as <see cref="Button_Paint"/> paints a button, so a button in a list
+		/// looks like any other: a rounded BackgroundDark face without a border, BackgroundDarkSelected while the mouse is on it,
+		/// BackgroundDarkPressed while it is pressed, and its text centred. A program that draws more on the button calls this
+		/// first and draws over it.
+		/// </summary>
+		/// <returns>True when the cell is painted and handled; false for a cell that is no button's, or a grid the theme does not paint.</returns>
+		public static bool PaintButtonCell(DataGridView grid, DataGridViewCellPaintingEventArgs e)
+		{
+			State state;
+			if (e.RowIndex < 0 || e.ColumnIndex < 0 || !(grid.Columns[e.ColumnIndex] is DataGridViewButtonColumn)
+				|| !States.TryGetValue(grid, out state) || !PaintsGrid(grid, state))
+				return false;
+			e.Paint(e.ClipBounds, e.PaintParts & ~(DataGridViewPaintParts.ContentBackground | DataGridViewPaintParts.ContentForeground));
+			e.Handled = true;
+			var bounds = e.CellBounds;
+			var padding = e.CellStyle.Padding;
+			var line = Pixels(1);
+			var face = Rectangle.FromLTRB(bounds.Left + padding.Left, bounds.Top + padding.Top, bounds.Right - padding.Right - line, bounds.Bottom - padding.Bottom - line);
+			if (face.Width <= 0 || face.Height <= 0)
+				return true;
+			var hot = grid.Enabled && bounds.Contains(grid.PointToClient(Control.MousePosition));
+			var pressed = hot && (Control.MouseButtons & MouseButtons.Left) != 0;
+			var fill = Themed(pressed ? "BackgroundDarkPressed" : hot ? "BackgroundDarkSelected" : "BackgroundDark", SystemColors.ControlLight);
+			var text = Themed("ForegroundBlack", SystemColors.ControlText);
+			if (!grid.Enabled)
+			{
+				fill = Half(fill, e.CellStyle.BackColor);
+				text = DisabledText();
+			}
+			var g = e.Graphics;
+			var saved = Smooth(g);
+			var radius = Dip(g, CornerRadius);
+			using (var brush = new SolidBrush(fill))
+			using (var path = RoundedRectangle(face, radius, radius, radius, radius))
+				g.FillPath(brush, path);
+			g.Restore(saved);
+			TextRenderer.DrawText(g, e.FormattedValue as string ?? string.Empty, e.CellStyle.Font, face, text,
+				TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+			return true;
 		}
 
 		/// <summary>Whether a cell has the keyboard: the current cell of a grid that has the focus.</summary>
@@ -4367,6 +4528,9 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		/// <remarks>A box a program draws itself, such as a chart's, is filled with it too, so it looks as the boxes beside it do.</remarks>
 		public static Color FrameFace(Control control)
 		{
+			var lit = LitFace(control);
+			if (!lit.IsEmpty)
+				return lit;
 			return control is ListBox || !IsEditable(control)
 				? Themed("BackgroundDark", SystemColors.Control)
 				: Themed("BackgroundWhite", SystemColors.Window);
@@ -4733,8 +4897,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			TextRenderer.DrawText(e.Graphics, list.GetItemText(list.Items[e.Index]), list.Font, text, fore,
 				TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis
 				| TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
-			if ((e.State & DrawItemState.Focus) != 0 && (e.State & DrawItemState.NoFocusRect) == 0)
-				ControlPaint.DrawFocusRectangle(e.Graphics, e.Bounds, fore, back);
+			if ((e.State & DrawItemState.Focus) != 0)
+				DrawFocus(list, e.Graphics, e.Bounds, fore);
 		}
 
 		/// <summary>The width of a number box's buttons in its Default.xaml template, in device-independent pixels.</summary>

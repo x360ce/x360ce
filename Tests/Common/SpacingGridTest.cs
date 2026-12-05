@@ -107,6 +107,8 @@ namespace x360ce.Tests
 			/// <summary>Whether the layout stretches it to the container's right or bottom: its room there is a gap, not free room.</summary>
 			public bool ReachesRight;
 			public bool ReachesBottom;
+			/// <summary>Whether it is a text drawn at its right edge: the texts of a column end there and start ragged.</summary>
+			public bool RightAligned;
 		}
 
 		static readonly string[] SideNames = { "left", "top", "right", "bottom" };
@@ -207,7 +209,12 @@ namespace x360ce.Tests
 				fault(string.Format("{0} and {1} stand {2} apart {3}, closer than {4}", pair.Item1.Name, pair.Item2.Name, pair.Item3, how, gap));
 			if (seen)
 				return;
-			foreach (var line in pairs.Where(x => x.Item3 >= gap - 1).GroupBy(x => across ? x.Item2.Bounds.Left : x.Item2.Bounds.Top))
+			// Of the texts drawn at their right edge that face the same item, the widest stands the gap from it: the others
+			// end at the same edge and start where their words do.
+			var near = pairs.Where(x => x.Item3 >= gap - 1).ToList();
+			near = near.Where(x => !(across && x.Item2.RightAligned)
+				|| near.Where(y => y.Item2.RightAligned && y.Item1 == x.Item1).All(y => y.Item3 >= x.Item3)).ToList();
+			foreach (var line in near.GroupBy(x => across ? x.Item2.Bounds.Left : x.Item2.Bounds.Top))
 			{
 				var nearest = line.OrderBy(x => x.Item3).First();
 				if (nearest.Item3 < 2 * gap && Math.Abs(nearest.Item3 - gap) > 1)
@@ -287,6 +294,7 @@ namespace x360ce.Tests
 						Button = child is Button,
 						ReachesRight = reachesRight,
 						ReachesBottom = reachesBottom,
+							RightAligned = child is Label label && (label.TextAlign & (ContentAlignment.TopRight | ContentAlignment.MiddleRight | ContentAlignment.BottomRight)) != 0,
 					});
 					continue;
 				}

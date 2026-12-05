@@ -279,10 +279,10 @@ namespace x360ce.Tests
 						SettingsManager.CurrentGame = game;
 						pad.UpdateFromCurrentGame();
 						Assert.AreEqual((int)MapTo.Controller2, setting.MapTo, "Auto Map took the device off the controller.");
-						var autoMap = Field<ToolStripButton>(pad, nameof(PadControl.AutoMapButton));
+						var autoMap = Field<CheckBox>(pad, nameof(PadControl.AutoMapButton));
 						Assert.IsFalse(autoMap.Enabled, "Auto Map can still be pressed.");
-						StringAssert.Contains(autoMap.ToolTipText, "Add");
-						Assert.IsTrue(Field<ToolStripButton>(pad, nameof(PadControl.AddMapButton)).Enabled, "Add is greyed out by a kept Auto Map.");
+						StringAssert.Contains(Field<ToolTip>(pad, "MainToolTip").GetToolTip(autoMap), "Add");
+						Assert.IsTrue(Field<Button>(pad, nameof(PadControl.AddMapButton)).Enabled, "Add is greyed out by a kept Auto Map.");
 
 						var type = Find<ComboBox>(pad, nameof(PadControl.ForceTypeComboBox));
 						var period = Find<TrackBar>(pad, nameof(PadControl.LeftMotorPeriodTrackBar));

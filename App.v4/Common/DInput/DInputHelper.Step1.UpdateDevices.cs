@@ -18,7 +18,6 @@ namespace x360ce.App.DInput
 
 		#endregion
 
-		object UpdateDevicesLock = new object();
 		public int RefreshDevicesCount;
 
 		#region Device list read on a worker
@@ -33,6 +32,8 @@ namespace x360ce.App.DInput
 			public Dictionary<Guid, DirectInputDevice> Made = new Dictionary<Guid, DirectInputDevice>();
 			/// <summary>The Raw Input game controllers the hub read that are not pads of ours, for the device thread to list.</summary>
 			public List<RawInputListing> RawInputDevices = new List<RawInputListing>();
+			/// <summary>The keyboards and mice Raw Input lists, when the option reads them, for the device thread to list.</summary>
+			public List<KeyMouseListing> KeyMouseDevices = new List<KeyMouseListing>();
 			/// <summary>Why the read gave nothing, or null when it succeeded.</summary>
 			public Exception Error;
 			/// <summary>How long the read took, for the engine log.</summary>
@@ -55,6 +56,36 @@ namespace x360ce.App.DInput
 			/// <summary>The same device as DirectInput lists it, or null when DirectInput does not.</summary>
 			public DeviceInstance Twin;
 		}
+
+		/// <summary>A keyboard or a mouse as one read of the machine found it: what the device list shows of it.</summary>
+		internal class KeyMouseListing
+		{
+			/// <summary>Who it is: Raw Input's handle, interface path and numbers. Its interface is never opened.</summary>
+			public RawInputKeyMouse Device;
+			/// <summary>The name the row shows.</summary>
+			public string Name;
+			/// <summary>The objects of the Keyboard or Mouse DirectInput offers, which a keyboard or mouse of its own has the same of.</summary>
+			public KeyMouseObjects Objects;
+		}
+
+		/// <summary>The objects of the Keyboard or the Mouse DirectInput offers, with what the device list works out of them.</summary>
+		internal class KeyMouseObjects
+		{
+			public DeviceObjectItem[] Items;
+			/// <summary>The axes of a mouse, as <see cref="UserDevice.DiAxeMask"/>.</summary>
+			public int AxisMask;
+			/// <summary>The axes of a mouse that report how far they moved.</summary>
+			public int RelativeMask;
+			public int Axes;
+			public int Buttons;
+		}
+
+		/// <summary>The objects of the Keyboard and of the Mouse DirectInput offers, read once: they never change while the program runs.</summary>
+		static KeyMouseObjects _keyboardObjects;
+		static KeyMouseObjects _mouseObjects;
+
+		/// <summary>The option as the last read of the device list took it, so a change of it asks for another read.</summary>
+		bool _keyMouseListed;
 
 		/// <summary>The layout each Raw Input device took from its DirectInput twin since it arrived, so later reads do not take it again.</summary>
 		/// <remarks>
@@ -95,7 +126,8 @@ namespace x360ce.App.DInput
 		/// <param name="knownPaths">Interface path of every listed device, by instance, where one is known.</param>
 		/// <param name="hub">The Raw Input hub, whose devices the read lists beside DirectInput's.</param>
 		/// <param name="twinLayouts">The layout each hub device took from its twin since it arrived; see <see cref="_rawInputTwinLayouts"/>.</param>
-		internal static DeviceListRead ReadDeviceList(Dictionary<Guid, string> knownPaths, RawInputHub hub, Dictionary<RawInputHubDevice, RawInputLayout> twinLayouts)
+		/// <param name="keyMouse">Whether to list each keyboard and mouse as a device of its own (<see cref="Options.RawInputKeyboardMouse"/>).</param>
+		internal static DeviceListRead ReadDeviceList(Dictionary<Guid, string> knownPaths, RawInputHub hub, Dictionary<RawInputHubDevice, RawInputLayout> twinLayouts, bool keyMouse)
 		{
 			var read = new DeviceListRead { Devices = new List<DeviceInstance>() };
 			var started = System.Diagnostics.Stopwatch.StartNew();
@@ -156,6 +188,8 @@ namespace x360ce.App.DInput
 				read.Phases += ";dev:" + (started.ElapsedMilliseconds - phase);
 				phase = started.ElapsedMilliseconds;
 				FindRawInputDevices(read, hub, rawDevices, manager, twins, twinLayouts);
+				if (keyMouse)
+					FindKeyMouseDevices(read, manager, twins);
 				read.Phases += ";raw:" + (started.ElapsedMilliseconds - phase);
 			}
 			catch (Exception ex)
@@ -228,6 +262,76 @@ namespace x360ce.App.DInput
 				twinLayouts.Remove(gone);
 		}
 
+		/// <summary>Lists each keyboard and mouse Raw Input knows, and the Keyboard and Mouse objects they are read by, in <see cref="DeviceListRead.KeyMouseDevices"/>.</summary>
+		/// <remarks>
+		/// Only what Raw Input says of a device is read: its interface is never opened, which Windows keeps for itself. The
+		/// virtual keyboards and mice of remote sessions and virtual machines, and any keyboard or mouse DirectInput lists as
+		/// a device of its own, are left out: that row is the one.
+		/// </remarks>
+		/// <param name="twins">Each DirectInput HID device the read found, by interface path, ignoring case.</param>
+		internal static void FindKeyMouseDevices(DeviceListRead read, DirectInput manager, Dictionary<string, DeviceInstance> twins)
+		{
+			var counts = new Dictionary<string, int>();
+			foreach (var device in RawInputKeyMouse.GetAll())
+			{
+				if (twins.ContainsKey(device.InterfacePath ?? ""))
+					continue;
+				var objects = device.IsKeyboard
+					? _keyboardObjects ?? (_keyboardObjects = ReadKeyMouseObjects(manager, RawInputHub.SystemKeyboardGuid, false, read.Made))
+					: _mouseObjects ?? (_mouseObjects = ReadKeyMouseObjects(manager, RawInputHub.SystemMouseGuid, true, read.Made));
+				if (objects == null)
+					continue;
+				// A device with no numbers is named by the start of its path instead.
+				var numbers = device.VendorId == 0 && device.ProductId == 0
+					? string.Join(" ", device.InterfacePath.TrimStart('\\', '?').Split('#').Take(2))
+					: string.Format("{0:X4}:{1:X4}", device.VendorId, device.ProductId);
+				var name = (device.IsKeyboard ? "Keyboard " : "Mouse ") + numbers;
+				int count;
+				counts.TryGetValue(name, out count);
+				counts[name] = ++count;
+				read.KeyMouseDevices.Add(new KeyMouseListing
+				{
+					Device = device,
+					Name = count > 1 ? name + " (" + count + ")" : name,
+					Objects = objects,
+				});
+			}
+		}
+
+		/// <summary>The objects of the Keyboard or the Mouse DirectInput offers, read without holding the device; null when DirectInput does not answer.</summary>
+		static KeyMouseObjects ReadKeyMouseObjects(DirectInput manager, Guid instanceGuid, bool mouse, Dictionary<Guid, DirectInputDevice> made)
+		{
+			DirectInputDevice kept;
+			var opened = !made.TryGetValue(instanceGuid, out kept);
+			var joystick = opened ? null : kept.Joystick;
+			try
+			{
+				if (opened)
+					joystick = new Joystick(manager, instanceGuid);
+				var items = AppHelper.GetDeviceObjects(joystick);
+				var objects = new KeyMouseObjects { Items = items };
+				int actuatorMask, actuatorCount;
+				if (mouse)
+					SourceState.GetMouseAxisMask(items, joystick, out objects.AxisMask, out objects.RelativeMask);
+				else
+					SourceState.GetJoystickAxisMask(items, joystick, out objects.AxisMask, out actuatorMask, out actuatorCount, out objects.RelativeMask);
+				for (var a = 0; a < 32; a++)
+					if ((objects.AxisMask & (1 << a)) != 0)
+						objects.Axes++;
+				objects.Buttons = items.Count(x => x.Type == SharpDX.DirectInput.ObjectGuid.Button || x.Type == SharpDX.DirectInput.ObjectGuid.Key);
+				return objects;
+			}
+			catch (SharpDX.SharpDXException)
+			{
+				return null;
+			}
+			finally
+			{
+				if (opened && joystick != null)
+					joystick.Dispose();
+			}
+		}
+
 		/// <summary>A DirectInput device's controls, each with the slot DirectInput fills for it, read without acquiring the device; null when DirectInput does not answer.</summary>
 		/// <remarks>
 		/// The slots are those the engine learns when it first reads a device: <see cref="SourceState.GetJoystickAxisMask"/>
@@ -291,10 +395,12 @@ namespace x360ce.App.DInput
 					return;
 				_deviceListReading = true;
 			}
+			_keyMouseListed = SettingsManager.Options.RawInputKeyboardMouse;
+			var keyMouse = _keyMouseListed;
 			var known = new Dictionary<Guid, string>();
 			foreach (var ud in SettingsManager.UserDevices.ItemsToArraySynchronized())
 				known[ud.InstanceGuid] = ud.HidDevicePath;
-			System.Threading.Tasks.Task.Run(() => { _deviceListRead = ReadDeviceList(known, RawInput, _rawInputTwinLayouts); });
+			System.Threading.Tasks.Task.Run(() => { _deviceListRead = ReadDeviceList(known, RawInput, _rawInputTwinLayouts, keyMouse); });
 		}
 
 		/// <summary>Guards the start of a read, which the window and the device thread can both ask for.</summary>
@@ -408,6 +514,7 @@ namespace x360ce.App.DInput
 				RefreshDevice(manager, ud, device, devInfos, intInfos, out hid);
 			}
 			TakeInRawInputDevices(read, uds, insertDevices);
+			TakeInKeyMouseDevices(read, uds, insertDevices);
 			// Pads of ours written down before this was recognised. Every stored device is judged, not
 			// only those this pass enumerated, because the scan otherwise only ever marks a device
 			// offline and nothing once written down is ever taken out again.
@@ -576,12 +683,114 @@ namespace x360ce.App.DInput
 			}
 			foreach (var ud in uds)
 			{
-				if (ud.InputSourceType != (int)InputSourceType.RawInput || !ud.IsOnline)
+				// A keyboard or a mouse of its own is judged with them: TakeInKeyMouseDevices.
+				if (ud.InputSourceType != (int)InputSourceType.RawInput || !ud.IsOnline || ud.IsKeyboard || ud.IsMouse)
 					continue;
 				if (found.Any(x => x.Device.InstanceGuid == ud.InstanceGuid))
 					continue;
 				lock (SettingsManager.UserDevices.SyncRoot)
 					ud.IsOnline = false;
+			}
+		}
+
+		/// <summary>Lists each keyboard and mouse a read found as a device of its own, and marks those it did not find as offline.</summary>
+		/// <remarks>A device thread step. With the option off the read finds none, so every such row goes offline, and stays in the list as an unplugged device does.</remarks>
+		/// <param name="uds">The listed devices when the read was taken in.</param>
+		/// <param name="insertDevices">The devices to add to the list.</param>
+		void TakeInKeyMouseDevices(DeviceListRead read, UserDevice[] uds, List<UserDevice> insertDevices)
+		{
+			foreach (var listing in read.KeyMouseDevices)
+			{
+				var ud = uds.FirstOrDefault(x => x.InstanceGuid == listing.Device.InstanceGuid);
+				if (ud == null)
+				{
+					ud = new UserDevice();
+					insertDevices.Add(ud);
+				}
+				LoadKeyMouseDevice(ud, listing);
+				if (listing.Device.IsKeyboard && !ReferenceEquals(_keySlotsFrom, listing.Objects))
+				{
+					_keySlotsFrom = listing.Objects;
+					RawInput.SetKeySlots(RawInputHubKeyMouse.SlotsOfObjects(listing.Objects.Items));
+				}
+			}
+			foreach (var ud in uds)
+			{
+				if (ud.InputSourceType != (int)InputSourceType.RawInput || !ud.IsOnline || !(ud.IsKeyboard || ud.IsMouse))
+					continue;
+				if (read.KeyMouseDevices.Any(x => x.Device.InstanceGuid == ud.InstanceGuid))
+					continue;
+				lock (SettingsManager.UserDevices.SyncRoot)
+					ud.IsOnline = false;
+			}
+		}
+
+		/// <summary>The objects the key slots of the hub were last made from.</summary>
+		KeyMouseObjects _keySlotsFrom;
+
+		/// <summary>Fills a keyboard's or mouse's row from what a read found of it, and puts it online.</summary>
+		/// <remarks>
+		/// <see cref="UserDevice.Device"/> stays null: the hub reads it, not DirectInput. Its objects are those of the Keyboard or
+		/// the Mouse DirectInput offers, so it is mapped as they are. Windows files keyboards and mice as system devices, so its
+		/// <see cref="UserDevice.ConnectionClass"/> puts it behind the list's Show System Devices switch, and nothing about it
+		/// can be hidden (<see cref="UserDevice.AllowHide"/>).
+		/// </remarks>
+		static void LoadKeyMouseDevice(UserDevice ud, KeyMouseListing listing)
+		{
+			var device = listing.Device;
+			var objects = listing.Objects;
+			var name = EngineHelper.ToXmlText(listing.Name);
+			var type = (int)(device.IsKeyboard ? SharpDX.DirectInput.DeviceType.Keyboard : SharpDX.DirectInput.DeviceType.Mouse);
+			// Lock to avoid Exception: Collection was modified; enumeration operation may not execute.
+			lock (SettingsManager.UserDevices.SyncRoot)
+			{
+				if (ud.InputSourceType != (int)InputSourceType.RawInput)
+					ud.InputSourceType = (int)InputSourceType.RawInput;
+				if (ud.InstanceGuid != device.InstanceGuid)
+					ud.InstanceGuid = device.InstanceGuid;
+				if (ud.ProductGuid != device.ProductGuid)
+					ud.ProductGuid = device.ProductGuid;
+				if (ud.InstanceName != name)
+					ud.InstanceName = name;
+				if (ud.ProductName != name)
+					ud.ProductName = name;
+				if (ud.CapType != type)
+					ud.CapType = type;
+				if (!ud.CapIsHumanInterfaceDevice)
+					ud.CapIsHumanInterfaceDevice = true;
+				if (ud.CapAxeCount != objects.Axes)
+					ud.CapAxeCount = objects.Axes;
+				if (ud.CapButtonCount != objects.Buttons)
+					ud.CapButtonCount = objects.Buttons;
+				if (ud.CapPovCount != 0)
+					ud.CapPovCount = 0;
+				if (ud.DiAxeMask != objects.AxisMask)
+					ud.DiAxeMask = objects.AxisMask;
+				var relative = SourceState.TrustedRelativeMask(ud.CapType, objects.RelativeMask);
+				if (ud.DiRelativeAxisMask != relative)
+					ud.DiRelativeAxisMask = relative;
+				if (ud.HidDevicePath != device.InterfacePath)
+					ud.HidDevicePath = device.InterfacePath;
+				if (ud.HidVendorId != device.VendorId)
+					ud.HidVendorId = device.VendorId;
+				if (ud.HidProductId != device.ProductId)
+					ud.HidProductId = device.ProductId;
+				if (ud.ConnectionClass != JocysCom.ClassLibrary.Win32.DEVCLASS.SYSTEM)
+					ud.ConnectionClass = JocysCom.ClassLibrary.Win32.DEVCLASS.SYSTEM;
+			}
+			if (ud.DeviceObjects != objects.Items)
+			{
+				ud.DeviceObjects = objects.Items;
+				ud.DeviceChanged = true;
+			}
+			if (ud.DeviceEffects == null)
+				ud.DeviceEffects = Array.Empty<DeviceEffectItem>();
+			if (!ud.IsOnline)
+			{
+				ud.DiReadFailures = 0;
+				ud.DiReadFaultReported = false;
+				lock (SettingsManager.UserDevices.SyncRoot)
+					ud.IsOnline = true;
 			}
 		}
 

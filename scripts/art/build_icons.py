@@ -12,9 +12,10 @@ the shapes are G2's hand-tuned pixels and every icon softens by the same measure
 Each icon is written once, at twice the size it shows at 100% (32 pixels; the help bulb 48): light under
 Resources/Images/{shared,v3,v4}/icons, dark under icons/dark, with the same file name. The program brings it
 down to the screen's size, which is a whole number of pixels at every zoom level. Properties/Resources.resx
-names the light icon, and Properties/Icons.resx, which this script writes, the dark one. The list also holds the
-dark controller glyphs that build_controller.py writes and the dark Buttons page pictures that build_buttons.py
-writes, so run those first.
+names the light icon, and Properties/Icons.resx, which this script writes, the dark one. An icon that Resources.resx
+names from Resources/Images/icons/png is the owner's own, drawn once for both themes: the script writes no picture for
+it, and lists the same file as its dark one. The list also holds the
+dark controller glyphs that build_controller.py writes, so run that first.
 
 The controls of the JocysCom class library (the issues list, the hardware list and the message box)
 take their icons from the library itself. Those are written the same way under Controls/Themes/Images
@@ -71,19 +72,16 @@ ICONS = {
     "tip_24x24": ("shared", "information"),
     "cloud_computing_download_16x16": ("v4", "cloud_download"),
     "cloud_computing_upload_16x16": ("v4", "cloud_upload"),
-    "copy_16x16": ("v4", "copy"),
     "edit_note_16x16": ("v4", "edit"),
     "enable_16x16": ("v4", "checks"),
     "error_16x16": ("v4", "error"),
     "fix_off_16x16": ("v4", "@off:sign_warning"),
     "hardware_16x16": ("v4", "toolbox"),
     "information_16x16": ("v4", "information"),
-    "language_16x16": ("v4", "earth"),
     "nav_down_16x16": ("v4", "nav_down"),
     "nav_up_16x16": ("v4", "nav_up"),
     "ok_16x16": ("v4", "ok"),
     "ok_off_16x16": ("v4", "@off:ok"),
-    "paste_16x16": ("v4", "clipboard_paste"),
     "test_16x16": ("v4", "window_oscillograph"),
     "load_16x16": ("v3", "inbox_out"),
     "save_add_16x16": ("v3", "@save_add"),
@@ -122,7 +120,7 @@ DARK_INSIDE = {"checkbox_unchecked", "@undefined"}
 # Icons drawn in their final colour, the same in both themes, which are not made pastel.
 AS_DRAWN = {"@record"}
 
-# The record dot's colour: the B button's red of the Buttons page (build_buttons.py).
+# The record dot's colour.
 RECORD = (0xFF, 0x6B, 0x66)
 
 # Sizes G2 ships, the ones between are reduced from the next larger.
@@ -295,21 +293,29 @@ def write_icons_resx(repo, app):
     resources = (properties / "Resources.resx").read_text(encoding="utf-8-sig")
     header = resources[:resources.index("<data name=", resources.index("</xsd:schema>"))].rstrip(" ")
     entries = []
+    own = own_entries(resources)
     for key, (folder, _) in ICONS.items():
         name = file_name(key, sizes_of(key)[0])
-        # A shared icon is listed for the programs whose Resources.resx names it.
-        if folder not in ("shared", app) or f'<data name="{name[:-4]}"' not in resources:
+        # A shared icon is listed for the programs whose Resources.resx names it, unless the program has its own.
+        if folder not in ("shared", app) or f'<data name="{name[:-4]}"' not in resources or name[:-4] in own:
             continue
         entries.append((name[:-4] + "_dark", f"..\\..\\Resources\\Images\\{folder}\\icons\\dark\\" + name))
+    entries += [(name + "_dark", file) for name, file in own.items()]
     entries += glyph_entries(repo, resources)
     write_resx(properties / "Icons.resx", header, entries)
     return len(entries)
 
 
+def own_entries(resources):
+    """The icons Resources.resx names from Resources/Images/icons/png, the owner's own: drawn once for both themes, so the
+    same file is the dark picture too."""
+    pattern = r'<data name="(\w+)" type="System\.Resources\.ResXFileRef[^>]*>\s*<value>([^;<]*\\Images\\icons\\png\\[^;<]+);'
+    return {name: file for name, file in re.findall(pattern, resources)}
+
+
 def glyph_entries(repo, resources):
     """The dark pictures of those Resources.resx names from an xbox folder: the controller glyphs that
-    build_controller.py writes in Resources/Images/shared/xbox, and the Buttons page pictures that
-    build_buttons.py writes in Resources/Images/v4/xbox."""
+    build_controller.py writes in Resources/Images/shared/xbox."""
     entries = []
     pattern = r'<data name="(\w+)" type="System\.Resources\.ResXFileRef[^>]*>\s*<value>[^;<]*\\Images\\(\w+)\\xbox\\(\w+\.png);'
     for name, images, file in re.findall(pattern, resources):

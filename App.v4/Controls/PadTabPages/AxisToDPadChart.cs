@@ -1,5 +1,4 @@
-﻿using JocysCom.ClassLibrary.Controls.Themes;
-using SharpDX.XInput;
+﻿using SharpDX.XInput;
 using System;
 using System.Drawing;
 using System.Windows.Forms;
@@ -102,11 +101,11 @@ namespace x360ce.App.Controls
 			var left = at(_shift + short.MaxValue - _pressPoint, area.Left, area.Width);
 			var down = at(short.MaxValue + 1 + _shift + _pressPoint, area.Top, area.Height);
 			var up = at(_shift + short.MaxValue - _pressPoint, area.Top, area.Height);
-			// The sides in the theme's normal state colour, and a side pressed in its active one, as the controller picture
-			// marks a control.
+			// The sides in the normal state colour, and a side pressed in the active one, as the controller picture marks a
+			// control.
 			var alpha = Enabled ? 1f : 0.5f;
-			using (var side1 = new SolidBrush(Color.FromArgb((int)(32 * alpha), FormsTheme.GetColor("ColorNormal"))))
-			using (var lit = new SolidBrush(Color.FromArgb((int)(128 * alpha), FormsTheme.GetColor("ColorActive"))))
+			using (var side1 = new SolidBrush(Color.FromArgb((int)(32 * alpha), PadControlImager.LightColor(NavImageType.Normal))))
+			using (var lit = new SolidBrush(Color.FromArgb((int)(128 * alpha), PadControlImager.LightColor(NavImageType.Active))))
 			{
 				g.FillRectangle(Pressed(GamepadButtonFlags.DPadLeft) ? lit : side1, area.Left, area.Top, Math.Max(0, left - area.Left), area.Height);
 				g.FillRectangle(Pressed(GamepadButtonFlags.DPadRight) ? lit : side1, right, area.Top, Math.Max(0, area.Right - right), area.Height);

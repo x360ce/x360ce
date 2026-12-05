@@ -121,7 +121,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("critical")]
-		[Description("The pointer becomes a hand over a chip and is plain between chips, which is how a chip says it can be picked up")]
+		[Description("The pointer becomes an open hand over a chip and is plain between chips, which is how a chip says it can be picked up")]
 		public void Pointer_is_a_hand_over_a_chip()
 		{
 			Ui.OnUiThread(() =>
@@ -133,7 +133,7 @@ namespace x360ce.Tests
 					var group = panel.ButtonChips;
 					var bounds = group.BoundsOf(group.Chips[0]);
 					Ui.Hover(group, new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2));
-					Assert.AreEqual(Cursors.Hand, group.Cursor);
+					Assert.AreSame(CursorArt.OpenHand, group.Cursor);
 					Ui.Hover(group, new Point(group.Width - 1, bounds.Y + bounds.Height / 2));
 					Assert.AreEqual(Cursors.Default, group.Cursor, "Past the last chip there is nothing to pick up.");
 				}

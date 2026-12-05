@@ -1184,7 +1184,7 @@ namespace x360ce.Tests
 				Assert.IsNull(manager.GetGameLaunch(Path.Combine(withLauncher, "ForzaHorizon6.exe")), "Forza Horizon 6 needs no custom launch.");
 				Assert.IsNull(manager.GetGameLaunch(Path.Combine(withLauncher, "F1_25.exe")), "F1 25 needs no custom launch.");
 
-				// 2. Host Game bar placement, visibility, and layout across all 11 languages.
+				// 2. Host Game bar placement, visibility, and layout across every language.
 				Ui.OnUiThread(() =>
 				{
 					if (Global.CloudClient == null)

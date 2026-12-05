@@ -42,6 +42,7 @@ namespace x360ce.App.Controls
 			deadzoneLink.ValueChanged += deadzoneLink_ValueChanged;
 			antiDeadzoneLink = new DeadZoneControlsLink(AntiDeadZoneTrackBar, AntiDeadZoneNumericUpDown, AntiDeadZoneTextBox, maxValue);
 			antiDeadzoneLink.ValueChanged += deadzoneLink_ValueChanged;
+			SliderValueBox.Attach(SensitivityTrackBar, SensitivityTextBox, "{0} %");
 			PresetComboBox.FormattingEnabled = true;
 			PresetComboBox.Format += (sender, e) =>
 				e.Value = (e.ListItem as Preset)?.ToString() ?? UiLanguage.T("AxisMapUserControl.ApplyPreset", "Apply Preset");
@@ -314,11 +315,11 @@ namespace x360ce.App.Controls
 
 		/// <summary>
 		/// Colours the values and their marker lines: each line takes the colour of the value it belongs to. DInput is the
-		/// reading, in the theme's active colour, and XInput what the curve gives for it, in its output colour.
+		/// reading, in green, and XInput what the curve gives for it, in blue.
 		/// </summary>
 		void ApplyValueColors()
 		{
-			var xColor = FormsTheme.GetColor("ForegroundOutput");
+			var xColor = AppHelper.ChartOutputColor;
 			var dColor = AppHelper.ChartReadingColor;
 			XInputValueLabel.ForeColor = xColor;
 			DInputValueLabel.ForeColor = dColor;
@@ -330,7 +331,7 @@ namespace x360ce.App.Controls
 			dInputLine = new Pen(dColor, 1f);
 		}
 
-		/// <summary>The value colours and the curve's are the theme's, so they are taken again in a new one.</summary>
+		/// <summary>The theme's colours are taken again in a new one.</summary>
 		void FormsTheme_ThemeChanged(object sender, EventArgs e)
 		{
 			ApplyValueColors();
@@ -543,9 +544,6 @@ namespace x360ce.App.Controls
 				var percent = (int)control.Value;
 				var invert = SensitivityCheckBox.Checked;
 				var value = invert ? -percent : percent;
-				var percentString = string.Format("{0} %", percent);
-				// Update percent TextBox.
-				if (SensitivityTextBox.Text != percentString) SensitivityTextBox.Text = percentString;
 				// Update NumericUpDown.
 				if (SensitivityNumericUpDown.Value != percent) SensitivityNumericUpDown.Value = value;
 				// Update BheckBox.
@@ -566,9 +564,6 @@ namespace x360ce.App.Controls
 				var value = (int)control.Value;
 				var invert = value < 0;
 				var percent = invert ? -value : value;
-				var percentString = string.Format("{0} %", percent);
-				// Update percent TextBox.
-				if (SensitivityTextBox.Text != percentString) SensitivityTextBox.Text = percentString;
 				// Update TrackBar.
 				if (SensitivityTrackBar.Value != value) SensitivityTrackBar.Value = percent;
 				// Update CheckBox.

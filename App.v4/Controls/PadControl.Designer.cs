@@ -304,13 +304,17 @@
             this.VendorNameColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.ProductNameColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.MapToColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.GamesToolStrip = new System.Windows.Forms.ToolStrip();
             this.PadTableLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
-            this.RemoveMapButton = new System.Windows.Forms.ToolStripButton();
-            this.AddMapButton = new System.Windows.Forms.ToolStripButton();
-            this.AutoMapButton = new System.Windows.Forms.ToolStripButton();
-            this.EnableButton = new System.Windows.Forms.ToolStripButton();
-            this.GetXInputStatesCheckBox = new System.Windows.Forms.ToolStripButton();
+            this.DeviceListPanel = new System.Windows.Forms.TableLayoutPanel();
+            this.DeviceActionsPanel = new System.Windows.Forms.FlowLayoutPanel();
+            this.RemoveMapButton = new System.Windows.Forms.Button();
+            this.AddMapButton = new System.Windows.Forms.Button();
+            this.AutoMapButton = new System.Windows.Forms.CheckBox();
+            this.EnableButton = new System.Windows.Forms.CheckBox();
+            this.GetXInputStatesCheckBox = new System.Windows.Forms.CheckBox();
+            this.DeviceDetailsDataGridView = new System.Windows.Forms.DataGridView();
+            this.DetailNameColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.DetailValueColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.DirectInputTabPage.SuspendLayout();
             this.AdvancedTabPage.SuspendLayout();
             this.AdvancedOptionsPanel.SuspendLayout();
@@ -403,7 +407,9 @@
             this.ButtonsLeftPanel.SuspendLayout();
             this.ButtonsRightPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.MappedDevicesDataGridView)).BeginInit();
-            this.GamesToolStrip.SuspendLayout();
+            this.DeviceListPanel.SuspendLayout();
+            this.DeviceActionsPanel.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.DeviceDetailsDataGridView)).BeginInit();
             this.AxisToButtonLayoutPanel.SuspendLayout();
             this.DPadLayoutPanel.SuspendLayout();
             this.ForceSourceLayoutPanel.SuspendLayout();
@@ -901,16 +907,16 @@
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-            this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 8F));
+            this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 24F));
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-            this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 8F));
+            this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 24F));
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-            this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 8F));
+            this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 24F));
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
             this.GeneralTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
@@ -1915,12 +1921,14 @@
             // 
             this.SavePresetButton.AutoSize = true;
             this.SavePresetButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.SavePresetButton.Image = global::x360ce.App.Properties.Resources.document_save_32x32;
             this.SavePresetButton.Location = new System.Drawing.Point(355, 3);
             this.SavePresetButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.SavePresetButton.Name = "SavePresetButton";
             this.SavePresetButton.Size = new System.Drawing.Size(78, 23);
             this.SavePresetButton.TabIndex = 69;
             this.SavePresetButton.Text = "Save Preset...";
+            this.SavePresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
             this.SavePresetButton.UseVisualStyleBackColor = true;
             this.SavePresetButton.Click += new System.EventHandler(this.SavePresetButton_Click);
             // 
@@ -1928,12 +1936,14 @@
             // 
             this.ResetPresetButton.AutoSize = true;
             this.ResetPresetButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.ResetPresetButton.Image = global::x360ce.App.Properties.Resources.reset_32x32;
             this.ResetPresetButton.Location = new System.Drawing.Point(681, 3);
             this.ResetPresetButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.ResetPresetButton.Name = "ResetPresetButton";
             this.ResetPresetButton.Size = new System.Drawing.Size(75, 23);
             this.ResetPresetButton.TabIndex = 66;
             this.ResetPresetButton.Text = "&Reset";
+            this.ResetPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
             this.ResetPresetButton.UseVisualStyleBackColor = true;
             this.ResetPresetButton.Click += new System.EventHandler(this.ResetPresetButton_Click);
             // 
@@ -1993,7 +2003,7 @@
             this.AxisToButtonPanel.Controls.Add(this.AxisToButtonLayoutPanel);
             this.AxisToButtonPanel.Dock = System.Windows.Forms.DockStyle.Top;
             this.AxisToButtonPanel.Location = new System.Drawing.Point(3, 3);
-            this.AxisToButtonPanel.Margin = new System.Windows.Forms.Padding(3, 3, 3, 3);
+            this.AxisToButtonPanel.Margin = new System.Windows.Forms.Padding(0);
             this.AxisToButtonPanel.Padding = new System.Windows.Forms.Padding(0);
             this.AxisToButtonPanel.Name = "AxisToButtonPanel";
             this.AxisToButtonPanel.Size = new System.Drawing.Size(931, 499);
@@ -2204,7 +2214,7 @@
             this.DPadPanel.Controls.Add(this.DPadLayoutPanel);
             this.DPadPanel.Dock = System.Windows.Forms.DockStyle.Fill;
             this.DPadPanel.Location = new System.Drawing.Point(3, 3);
-            this.DPadPanel.Margin = new System.Windows.Forms.Padding(3, 3, 3, 3);
+            this.DPadPanel.Margin = new System.Windows.Forms.Padding(0);
             this.DPadPanel.Padding = new System.Windows.Forms.Padding(0);
             this.DPadPanel.Name = "DPadPanel";
             this.DPadPanel.Size = new System.Drawing.Size(931, 447);
@@ -2605,7 +2615,6 @@
             this.ForceOverallTrackBar.TabIndex = 10;
             this.ForceOverallTrackBar.TickStyle = System.Windows.Forms.TickStyle.None;
             this.ForceOverallTrackBar.Value = 100;
-            this.ForceOverallTrackBar.ValueChanged += new System.EventHandler(this.ForceOverallTrackBar_ValueChanged);
             //
             // WheelTabPage
             //
@@ -3272,7 +3281,6 @@
             this.LeftMotorStrengthTrackBar.TabIndex = 4;
             this.LeftMotorStrengthTrackBar.TickStyle = System.Windows.Forms.TickStyle.None;
             this.LeftMotorStrengthTrackBar.Value = 100;
-            this.LeftMotorStrengthTrackBar.ValueChanged += new System.EventHandler(this.LeftMotorStrengthTrackBar_ValueChanged);
             // 
             // LeftMotorDirectionComboBox
             // 
@@ -3435,7 +3443,6 @@
             this.RightMotorStrengthTrackBar.TabIndex = 4;
             this.RightMotorStrengthTrackBar.TickStyle = System.Windows.Forms.TickStyle.None;
             this.RightMotorStrengthTrackBar.Value = 100;
-            this.RightMotorStrengthTrackBar.ValueChanged += new System.EventHandler(this.RightMotorStrengthTrackBar_ValueChanged);
             // 
             // RightMotorDirectionComboBox
             // 
@@ -3597,12 +3604,14 @@
             // 
             this.ClearPresetButton.AutoSize = true;
             this.ClearPresetButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.ClearPresetButton.Image = global::x360ce.App.Properties.Resources.cleanup_32x32;
             this.ClearPresetButton.Location = new System.Drawing.Point(601, 3);
             this.ClearPresetButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.ClearPresetButton.Name = "ClearPresetButton";
             this.ClearPresetButton.Size = new System.Drawing.Size(75, 23);
             this.ClearPresetButton.TabIndex = 66;
             this.ClearPresetButton.Text = "&Clear";
+            this.ClearPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
             this.ClearPresetButton.UseVisualStyleBackColor = true;
             this.ClearPresetButton.Click += new System.EventHandler(this.ClearPresetButton_Click);
             // 
@@ -3610,12 +3619,14 @@
             // 
             this.GameControllersButton.AutoSize = true;
             this.GameControllersButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.GameControllersButton.Image = global::x360ce.App.Properties.Resources.window_32x32;
             this.GameControllersButton.Location = new System.Drawing.Point(3, 3);
             this.GameControllersButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.GameControllersButton.Name = "GameControllersButton";
             this.GameControllersButton.Size = new System.Drawing.Size(103, 23);
             this.GameControllersButton.TabIndex = 66;
             this.GameControllersButton.Text = "&Game Controllers...";
+            this.GameControllersButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
             this.GameControllersButton.UseVisualStyleBackColor = true;
             this.GameControllersButton.Click += new System.EventHandler(this.GameControllersButton_Click);
             // 
@@ -3623,12 +3634,14 @@
             // 
             this.AutoPresetButton.AutoSize = true;
             this.AutoPresetButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.AutoPresetButton.Image = global::x360ce.App.Properties.Resources.auto_32x32;
             this.AutoPresetButton.Location = new System.Drawing.Point(521, 3);
             this.AutoPresetButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.AutoPresetButton.Name = "AutoPresetButton";
             this.AutoPresetButton.Size = new System.Drawing.Size(75, 23);
             this.AutoPresetButton.TabIndex = 66;
             this.AutoPresetButton.Text = "&Auto Preset";
+            this.AutoPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
             this.AutoPresetButton.UseVisualStyleBackColor = true;
             this.AutoPresetButton.Click += new System.EventHandler(this.AutoPresetButton_Click);
             // 
@@ -3667,12 +3680,14 @@
             // 
             this.DxTweakButton.AutoSize = true;
             this.DxTweakButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.DxTweakButton.Image = global::x360ce.App.Properties.Resources.window_32x32;
             this.DxTweakButton.Location = new System.Drawing.Point(111, 3);
             this.DxTweakButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.DxTweakButton.Name = "DxTweakButton";
             this.DxTweakButton.Size = new System.Drawing.Size(75, 23);
             this.DxTweakButton.TabIndex = 70;
             this.DxTweakButton.Text = "&DX Tweak...";
+            this.DxTweakButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
             this.DxTweakButton.UseVisualStyleBackColor = true;
             this.DxTweakButton.Click += new System.EventHandler(this.CalibrateButton_Click);
             // 
@@ -3701,12 +3716,14 @@
             // 
             this.LoadPresetButton.AutoSize = true;
             this.LoadPresetButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.LoadPresetButton.Image = global::x360ce.App.Properties.Resources.document_load_32x32;
             this.LoadPresetButton.Location = new System.Drawing.Point(438, 3);
             this.LoadPresetButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.LoadPresetButton.Name = "LoadPresetButton";
             this.LoadPresetButton.Size = new System.Drawing.Size(78, 23);
             this.LoadPresetButton.TabIndex = 66;
             this.LoadPresetButton.Text = "&Load Preset...";
+            this.LoadPresetButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
             this.LoadPresetButton.UseVisualStyleBackColor = true;
             this.LoadPresetButton.Click += new System.EventHandler(this.LoadPresetButton_Click);
             // 
@@ -3768,6 +3785,7 @@
             this.IsOnlineColumn.ReadOnly = true;
             this.IsOnlineColumn.Resizable = System.Windows.Forms.DataGridViewTriState.True;
             this.IsOnlineColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.Automatic;
+            this.IsOnlineColumn.Visible = false;
             this.IsOnlineColumn.Width = 89;
             // 
             // ConnectionClassColumn
@@ -3779,6 +3797,7 @@
             this.ConnectionClassColumn.Name = "ConnectionClassColumn";
             this.ConnectionClassColumn.ReadOnly = true;
             this.ConnectionClassColumn.Resizable = System.Windows.Forms.DataGridViewTriState.True;
+            this.ConnectionClassColumn.Visible = false;
             this.ConnectionClassColumn.Width = 95;
             // 
             // XInputPlaceColumn
@@ -3789,6 +3808,7 @@
             this.XInputPlaceColumn.Name = "XInputPlaceColumn";
             this.XInputPlaceColumn.ReadOnly = true;
             this.XInputPlaceColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.XInputPlaceColumn.Visible = false;
             this.XInputPlaceColumn.ToolTipText = "Which XInput place the real hardware behind this device holds. Blank when nothing" +
     " can say.";
             this.XInputPlaceColumn.Width = 92;
@@ -3797,7 +3817,7 @@
             // 
             this.IsEnabledColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.AllCells;
             this.IsEnabledColumn.DataPropertyName = "IsEnabled";
-            this.IsEnabledColumn.HeaderText = "Enabled";
+            this.IsEnabledColumn.HeaderText = "On";
             this.IsEnabledColumn.MinimumWidth = 6;
             this.IsEnabledColumn.Name = "IsEnabledColumn";
             this.IsEnabledColumn.ReadOnly = true;
@@ -3814,6 +3834,7 @@
             this.SettingIdColumn.Name = "SettingIdColumn";
             this.SettingIdColumn.ReadOnly = true;
             this.SettingIdColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.SettingIdColumn.Visible = false;
             this.SettingIdColumn.Width = 86;
             // 
             // CompletionColumn
@@ -3823,11 +3844,12 @@
             dataGridViewCellStyle1.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
             dataGridViewCellStyle1.NullValue = null;
             this.CompletionColumn.DefaultCellStyle = dataGridViewCellStyle1;
-            this.CompletionColumn.HeaderText = "Map %";
+            this.CompletionColumn.HeaderText = "Mapped %";
             this.CompletionColumn.MinimumWidth = 6;
             this.CompletionColumn.Name = "CompletionColumn";
             this.CompletionColumn.ReadOnly = true;
             this.CompletionColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.CompletionColumn.Visible = false;
             this.CompletionColumn.Width = 63;
             // 
             // InstanceIdColumn
@@ -3840,6 +3862,7 @@
             this.InstanceIdColumn.Name = "InstanceIdColumn";
             this.InstanceIdColumn.ReadOnly = true;
             this.InstanceIdColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.InstanceIdColumn.Visible = false;
             this.InstanceIdColumn.Width = 97;
             // 
             // SourceColumn
@@ -3850,6 +3873,7 @@
             this.SourceColumn.Name = "SourceColumn";
             this.SourceColumn.ReadOnly = true;
             this.SourceColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.SourceColumn.Visible = false;
             this.SourceColumn.ToolTipText = "How the program reads the device: DirectInput or Raw Input.";
             this.SourceColumn.Width = 66;
             //
@@ -3861,6 +3885,7 @@
             this.ScriptNameColumn.Name = "ScriptNameColumn";
             this.ScriptNameColumn.ReadOnly = true;
             this.ScriptNameColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.ScriptNameColumn.Visible = false;
             this.ScriptNameColumn.ToolTipText = "How an AutoHotkey script names this device: c1.d2.b1 is button 1 of device 2 on Controller 1.";
             this.ScriptNameColumn.Width = 60;
             //
@@ -3873,6 +3898,7 @@
             this.VendorNameColumn.Name = "VendorNameColumn";
             this.VendorNameColumn.ReadOnly = true;
             this.VendorNameColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.VendorNameColumn.Visible = false;
             this.VendorNameColumn.Width = 112;
             // 
             // ProductNameColumn
@@ -3894,92 +3920,160 @@
             this.MapToColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             this.MapToColumn.Visible = false;
             this.MapToColumn.Width = 125;
-            // 
-            // GamesToolStrip
-            // 
-            this.GamesToolStrip.GripStyle = System.Windows.Forms.ToolStripGripStyle.Hidden;
-            this.GamesToolStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
-            this.RemoveMapButton,
-            this.AddMapButton,
-            this.AutoMapButton,
-            this.EnableButton,
-            this.GetXInputStatesCheckBox});
-            this.GamesToolStrip.Margin = new System.Windows.Forms.Padding(0);
-            this.GamesToolStrip.Name = "GamesToolStrip";
-            this.GamesToolStrip.Padding = new System.Windows.Forms.Padding(0);
-            this.GamesToolStrip.Size = new System.Drawing.Size(947, 21);
-            this.GamesToolStrip.TabIndex = 3;
-            this.GamesToolStrip.Text = "MySettingsToolStrip";
-            // 
-            // RemoveMapButton
-            // 
-            this.RemoveMapButton.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
-            this.RemoveMapButton.Image = global::x360ce.App.Properties.Resources.delete_32x32;
-            this.RemoveMapButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.RemoveMapButton.Margin = new System.Windows.Forms.Padding(1, 1, 1, 1);
-            this.RemoveMapButton.Name = "RemoveMapButton";
-            this.RemoveMapButton.Size = new System.Drawing.Size(67, 19);
-            this.RemoveMapButton.Text = "&Remove";
-            this.RemoveMapButton.Click += new System.EventHandler(this.RemoveMapButton_Click);
-            // 
+            //
+            // DeviceListPanel
+            //
+            this.DeviceListPanel.ColumnCount = 1;
+            this.DeviceListPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.DeviceListPanel.Controls.Add(this.DeviceActionsPanel, 0, 0);
+            this.DeviceListPanel.Controls.Add(this.MappedDevicesDataGridView, 0, 1);
+            this.DeviceListPanel.Controls.Add(this.AutoMapButton, 0, 2);
+            this.DeviceListPanel.Controls.Add(this.GetXInputStatesCheckBox, 0, 3);
+            this.DeviceListPanel.Controls.Add(this.EnableButton, 0, 4);
+            this.DeviceListPanel.Controls.Add(this.DeviceDetailsDataGridView, 0, 5);
+            this.DeviceListPanel.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.DeviceListPanel.Margin = new System.Windows.Forms.Padding(0);
+            this.DeviceListPanel.Name = "DeviceListPanel";
+            this.DeviceListPanel.RowCount = 6;
+            this.DeviceListPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+            this.DeviceListPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            this.DeviceListPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+            this.DeviceListPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+            this.DeviceListPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+            this.DeviceListPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+            this.DeviceListPanel.Size = new System.Drawing.Size(280, 625);
+            this.DeviceListPanel.TabIndex = 0;
+            //
+            // DeviceActionsPanel
+            //
+            this.DeviceActionsPanel.AutoSize = true;
+            this.DeviceActionsPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.DeviceActionsPanel.Controls.Add(this.AddMapButton);
+            this.DeviceActionsPanel.Controls.Add(this.RemoveMapButton);
+            this.DeviceActionsPanel.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.DeviceActionsPanel.Margin = new System.Windows.Forms.Padding(0);
+            this.DeviceActionsPanel.Name = "DeviceActionsPanel";
+            this.DeviceActionsPanel.Size = new System.Drawing.Size(280, 31);
+            this.DeviceActionsPanel.TabIndex = 0;
+            this.DeviceActionsPanel.WrapContents = false;
+            //
             // AddMapButton
-            // 
-            this.AddMapButton.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
+            //
+            this.AddMapButton.AutoSize = true;
+            this.AddMapButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             this.AddMapButton.Image = global::x360ce.App.Properties.Resources.add_32x32;
-            this.AddMapButton.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.AddMapButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.AddMapButton.Margin = new System.Windows.Forms.Padding(1, 1, 1, 1);
+            this.AddMapButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.AddMapButton.Name = "AddMapButton";
-            this.AddMapButton.Size = new System.Drawing.Size(55, 19);
+            this.AddMapButton.Size = new System.Drawing.Size(75, 23);
+            this.AddMapButton.TabIndex = 0;
             this.AddMapButton.Text = "Add...";
+            this.AddMapButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.AddMapButton.UseVisualStyleBackColor = true;
             this.AddMapButton.Click += new System.EventHandler(this.AddMapButton_Click);
-            // 
+            //
+            // RemoveMapButton
+            //
+            this.RemoveMapButton.AutoSize = true;
+            this.RemoveMapButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            this.RemoveMapButton.Image = global::x360ce.App.Properties.Resources.delete_32x32;
+            this.RemoveMapButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+            this.RemoveMapButton.Name = "RemoveMapButton";
+            this.RemoveMapButton.Size = new System.Drawing.Size(75, 23);
+            this.RemoveMapButton.TabIndex = 1;
+            this.RemoveMapButton.Text = "&Remove";
+            this.RemoveMapButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
+            this.RemoveMapButton.UseVisualStyleBackColor = true;
+            this.RemoveMapButton.Click += new System.EventHandler(this.RemoveMapButton_Click);
+            //
             // AutoMapButton
-            // 
-            this.AutoMapButton.Alignment = System.Windows.Forms.ToolStripItemAlignment.Right;
-            this.AutoMapButton.ImageScaling = System.Windows.Forms.ToolStripItemImageScaling.None;
-            this.AutoMapButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.AutoMapButton.Margin = new System.Windows.Forms.Padding(1, 1, 1, 1);
-            this.AutoMapButton.Name = "AutoMapButton";
-            this.AutoMapButton.Size = new System.Drawing.Size(77, 19);
+            //
+            this.AutoMapButton.AutoSize = true;
+            this.AutoMapButton.Dock = System.Windows.Forms.DockStyle.Fill;
             this.AutoMapButton.Enabled = false;
+            this.AutoMapButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+            this.AutoMapButton.Name = "AutoMapButton";
+            this.AutoMapButton.Size = new System.Drawing.Size(272, 17);
+            this.AutoMapButton.TabIndex = 3;
             this.AutoMapButton.Text = "&Auto Map";
-            this.AutoMapButton.ToolTipText = "Not available yet: x360ce does not map devices by itself. Use Add to map a device.";
-            // 
-            // EnableButton
-            // 
-            this.EnableButton.ImageScaling = System.Windows.Forms.ToolStripItemImageScaling.None;
-            this.EnableButton.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.EnableButton.Margin = new System.Windows.Forms.Padding(1, 1, 1, 1);
-            this.EnableButton.Name = "EnableButton";
-            this.EnableButton.Size = new System.Drawing.Size(59, 19);
-            this.EnableButton.Text = "&Enable";
-            this.EnableButton.Click += new System.EventHandler(this.EnableButton_Click);
-            // 
+            this.MainToolTip.SetToolTip(this.AutoMapButton, "Not available yet: x360ce does not map devices by itself. Use Add to map a device.");
+            this.AutoMapButton.UseVisualStyleBackColor = true;
+            //
             // GetXInputStatesCheckBox
-            // 
-            this.GetXInputStatesCheckBox.ImageScaling = System.Windows.Forms.ToolStripItemImageScaling.None;
-            this.GetXInputStatesCheckBox.ImageTransparentColor = System.Drawing.Color.Magenta;
-            this.GetXInputStatesCheckBox.Margin = new System.Windows.Forms.Padding(1, 1, 1, 1);
+            //
+            this.GetXInputStatesCheckBox.AutoSize = true;
+            this.GetXInputStatesCheckBox.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.GetXInputStatesCheckBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.GetXInputStatesCheckBox.Name = "GetXInputStatesCheckBox";
-            this.GetXInputStatesCheckBox.Size = new System.Drawing.Size(121, 19);
+            this.GetXInputStatesCheckBox.Size = new System.Drawing.Size(272, 17);
+            this.GetXInputStatesCheckBox.TabIndex = 4;
             this.GetXInputStatesCheckBox.Text = "&Show XInput State";
-            this.GetXInputStatesCheckBox.ToolTipText = "Load XInput DLL and query actual state";
+            this.MainToolTip.SetToolTip(this.GetXInputStatesCheckBox, "Load XInput DLL and query actual state");
+            this.GetXInputStatesCheckBox.UseVisualStyleBackColor = true;
+            //
+            // EnableButton
+            //
+            this.EnableButton.AutoSize = true;
+            this.EnableButton.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.EnableButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+            this.EnableButton.Name = "EnableButton";
+            this.EnableButton.Size = new System.Drawing.Size(272, 17);
+            this.EnableButton.TabIndex = 5;
+            this.EnableButton.Text = "&Enable";
+            this.EnableButton.UseVisualStyleBackColor = true;
+            this.EnableButton.CheckedChanged += new System.EventHandler(this.EnableButton_CheckedChanged);
+            //
+            // DeviceDetailsDataGridView
+            //
+            this.DeviceDetailsDataGridView.AllowUserToAddRows = false;
+            this.DeviceDetailsDataGridView.AllowUserToDeleteRows = false;
+            this.DeviceDetailsDataGridView.AllowUserToResizeColumns = false;
+            this.DeviceDetailsDataGridView.AllowUserToResizeRows = false;
+            this.DeviceDetailsDataGridView.ColumnHeadersVisible = false;
+            this.DeviceDetailsDataGridView.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.DetailNameColumn,
+            this.DetailValueColumn});
+            this.DeviceDetailsDataGridView.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.DeviceDetailsDataGridView.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+            this.DeviceDetailsDataGridView.MultiSelect = false;
+            this.DeviceDetailsDataGridView.Name = "DeviceDetailsDataGridView";
+            this.DeviceDetailsDataGridView.ReadOnly = true;
+            this.DeviceDetailsDataGridView.RowHeadersVisible = false;
+            this.DeviceDetailsDataGridView.ScrollBars = System.Windows.Forms.ScrollBars.None;
+            this.DeviceDetailsDataGridView.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+            this.DeviceDetailsDataGridView.Size = new System.Drawing.Size(272, 180);
+            this.DeviceDetailsDataGridView.TabIndex = 6;
+            this.DeviceDetailsDataGridView.TabStop = false;
+            //
+            // DetailNameColumn
+            //
+            this.DetailNameColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.AllCells;
+            this.DetailNameColumn.MinimumWidth = 6;
+            this.DetailNameColumn.Name = "DetailNameColumn";
+            this.DetailNameColumn.ReadOnly = true;
+            this.DetailNameColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.DetailNameColumn.Width = 80;
+            //
+            // DetailValueColumn
+            //
+            this.DetailValueColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+            this.DetailValueColumn.MinimumWidth = 6;
+            this.DetailValueColumn.Name = "DetailValueColumn";
+            this.DetailValueColumn.ReadOnly = true;
+            this.DetailValueColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
             //
             // PadTableLayoutPanel
             //
-            this.PadTableLayoutPanel.ColumnCount = 1;
+            this.PadTableLayoutPanel.ColumnCount = 2;
+            this.PadTableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 280F));
             this.PadTableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-            this.PadTableLayoutPanel.Controls.Add(this.GamesToolStrip, 0, 0);
-            this.PadTableLayoutPanel.Controls.Add(this.MappedDevicesDataGridView, 0, 1);
-            this.PadTableLayoutPanel.Controls.Add(this.PadTabControl, 0, 2);
-            this.PadTableLayoutPanel.Controls.Add(this.ButtonsPanel, 0, 3);
+            this.PadTableLayoutPanel.Controls.Add(this.DeviceListPanel, 0, 0);
+            this.PadTableLayoutPanel.Controls.Add(this.PadTabControl, 1, 0);
+            this.PadTableLayoutPanel.Controls.Add(this.ButtonsPanel, 0, 1);
+            this.PadTableLayoutPanel.SetColumnSpan(this.ButtonsPanel, 2);
             this.PadTableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
             this.PadTableLayoutPanel.Margin = new System.Windows.Forms.Padding(0);
             this.PadTableLayoutPanel.Name = "PadTableLayoutPanel";
-            this.PadTableLayoutPanel.RowCount = 4;
-            this.PadTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
-            this.PadTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+            this.PadTableLayoutPanel.RowCount = 2;
             this.PadTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
             this.PadTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
             this.PadTableLayoutPanel.Size = new System.Drawing.Size(1027, 625);
@@ -4110,8 +4204,11 @@
             this.ButtonsRightPanel.ResumeLayout(false);
             this.ButtonsRightPanel.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.MappedDevicesDataGridView)).EndInit();
-            this.GamesToolStrip.ResumeLayout(false);
-            this.GamesToolStrip.PerformLayout();
+            this.DeviceListPanel.ResumeLayout(false);
+            this.DeviceListPanel.PerformLayout();
+            this.DeviceActionsPanel.ResumeLayout(false);
+            this.DeviceActionsPanel.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.DeviceDetailsDataGridView)).EndInit();
             this.AxisToButtonLayoutPanel.ResumeLayout(false);
             this.AxisToButtonLayoutPanel.PerformLayout();
             this.DPadLayoutPanel.ResumeLayout(false);
@@ -4377,11 +4474,15 @@
 		internal InputUserControl InputPanel;
 		internal System.Windows.Forms.Button LoadPresetButton;
 		public System.Windows.Forms.DataGridView MappedDevicesDataGridView;
-		internal System.Windows.Forms.ToolStrip GamesToolStrip;
-		internal System.Windows.Forms.ToolStripButton AddMapButton;
-		internal System.Windows.Forms.ToolStripButton RemoveMapButton;
-		internal System.Windows.Forms.ToolStripButton AutoMapButton;
-		internal System.Windows.Forms.ToolStripButton EnableButton;
+		internal System.Windows.Forms.TableLayoutPanel DeviceListPanel;
+		private System.Windows.Forms.FlowLayoutPanel DeviceActionsPanel;
+		internal System.Windows.Forms.Button AddMapButton;
+		internal System.Windows.Forms.Button RemoveMapButton;
+		internal System.Windows.Forms.CheckBox AutoMapButton;
+		internal System.Windows.Forms.CheckBox EnableButton;
+		internal System.Windows.Forms.DataGridView DeviceDetailsDataGridView;
+		internal System.Windows.Forms.DataGridViewTextBoxColumn DetailNameColumn;
+		internal System.Windows.Forms.DataGridViewTextBoxColumn DetailValueColumn;
 		internal System.Windows.Forms.TabPage TriggersTabPage;
 		public AxisMapUserControl RightTriggerUserControl;
 		public AxisMapUserControl LeftTriggerUserControl;
@@ -4389,7 +4490,7 @@
 		internal System.Windows.Forms.TabPage DPadTabPage;
 		private System.Windows.Forms.Panel DPadPanel;
 		internal System.Windows.Forms.ComboBox MapNameComboBox;
-        internal System.Windows.Forms.ToolStripButton GetXInputStatesCheckBox;
+		internal System.Windows.Forms.CheckBox GetXInputStatesCheckBox;
 		private System.Windows.Forms.Label label1;
 		internal System.Windows.Forms.Label EffectDescriptionLabel;
         internal System.Windows.Forms.TextBox InforTextBox;

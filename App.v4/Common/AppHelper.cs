@@ -756,6 +756,9 @@ namespace x360ce.App
 
 		static readonly Dictionary<string, Bitmap> StatusIcons = new Dictionary<string, Bitmap>();
 
+		/// <summary>The rounding of the corners of a box the program draws (a chart, a chip, a switch), in device-independent pixels, as the theme rounds its own controls.</summary>
+		public const int CornerRadius = 4;
+
 		/// <summary>The outline of a rectangle with its corners rounded by the radius given, in pixels.</summary>
 		public static GraphicsPath RoundedRectangle(Rectangle r, int radius)
 		{
@@ -771,23 +774,28 @@ namespace x360ce.App
 
 		#region Chart box
 
-		/// <summary>The room round a chart inside its box, and the rounding of the box's corners, in device-independent pixels.</summary>
+		/// <summary>The room round a chart inside its box, in device-independent pixels.</summary>
 		const int ChartPadding = 12;
-		const int ChartCornerRadius = 4;
 
 		/// <summary>The faint grey of a chart's frame and grid lines.</summary>
 		public static readonly Color ChartLineColor = Color.FromArgb(32, Color.Gray);
 
-		/// <summary>The red of a chart's curve: the theme's, and in the dark theme the General tab's red, as bright as in the light.</summary>
+		/// <summary>The red of a chart's curve: the General tab's red, the same in both themes.</summary>
 		public static Color ChartCurveColor
 		{
-			get { return JocysCom.ClassLibrary.Controls.Themes.FormsTheme.IsDark ? Controls.PadControlImager.RecordColor : JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("ColorCurve"); }
+			get { return Controls.PadControlImager.LightColor(NavImageType.Record); }
 		}
 
-		/// <summary>The green of a chart's reading, its line and its value: the theme's, and in the dark theme the General tab's green.</summary>
+		/// <summary>The green of a chart's reading, its line and its value, and of a DirectInput value on any page: the General tab's green, the same in both themes.</summary>
 		public static Color ChartReadingColor
 		{
-			get { return JocysCom.ClassLibrary.Controls.Themes.FormsTheme.IsDark ? Controls.PadControlImager.ActiveColor : JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("ForegroundActive"); }
+			get { return Controls.PadControlImager.LightColor(NavImageType.Active); }
+		}
+
+		/// <summary>The blue of what a chart's curve gives for the reading, its line, its value and its crosshair, and of an XInput value: the General tab's blue, the same in both themes.</summary>
+		public static Color ChartOutputColor
+		{
+			get { return Controls.PadControlImager.LightColor(NavImageType.Normal); }
 		}
 
 		/// <summary>
@@ -921,6 +929,12 @@ namespace x360ce.App
 			return cell + (percent > 0 ? (int)(room * spanned / percent) : 0) - control.Margin.Horizontal;
 		}
 
+		/// <summary>The room round a control on the window's grid, left and above, at the screen's scale: the designers' (8, 8, 0, 0) for a control made after the window was scaled.</summary>
+		public static System.Windows.Forms.Padding ItemMargin { get { return ScaledPadding(8, 8, 0, 0); } }
+
+		/// <summary>The room round the controls of a tab page, right and below, at the screen's scale: the designers' (0, 0, 8, 8) for a page made after the window was scaled.</summary>
+		public static System.Windows.Forms.Padding PagePadding { get { return ScaledPadding(0, 0, 8, 8); } }
+
 		/// <summary>
 		/// Room given in pixels at 100 %, at the screen's scale, for a control made after Windows Forms has scaled the window
 		/// it goes on, which it then does not scale.
@@ -980,7 +994,7 @@ namespace x360ce.App
 		{
 			var smoothing = g.SmoothingMode;
 			g.SmoothingMode = SmoothingMode.AntiAlias;
-			var corner = (int)Math.Round(ChartCornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+			var corner = (int)Math.Round(CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
 			using (var face = new SolidBrush(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.FrameFace(box)))
 			using (var path = RoundedRectangle(new Rectangle(0, 0, box.Width - 1, box.Height - 1), corner))
 				g.FillPath(face, path);

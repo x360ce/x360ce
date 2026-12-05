@@ -24,9 +24,6 @@ namespace x360ce.App.Controls
 		/// <summary>The switch's width, beside its box.</summary>
 		public const int ToggleWidth = 20;
 
-		/// <summary>The rounding of its corners, in device-independent pixels.</summary>
-		const int ToggleRadius = 4;
-
 		/// <summary>The two letters on the face, which are the same on every one of these.</summary>
 		/// <remarks>
 		/// Kept apart from <see cref="Control.Text"/>, which has to say which row this switch belongs
@@ -199,7 +196,7 @@ namespace x360ce.App.Controls
 				// rounded a little, as the boxes beside it are.
 				var smoothing = e.Graphics.SmoothingMode;
 				e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-				var radius = (int)Math.Round(ToggleRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+				var radius = (int)Math.Round(AppHelper.CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
 				using (var pen = new Pen(colour))
 				using (var path = AppHelper.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), radius))
 					e.Graphics.DrawPath(pen, path);

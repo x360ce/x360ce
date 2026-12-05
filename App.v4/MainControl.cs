@@ -32,11 +32,11 @@ namespace x360ce.App
 			// The room round the controls on the pages that scale themselves, given once the pages are scaled: Windows Forms
 			// scales such a control's own margin again each time a table round it resumes, so the designer's would be scaled
 			// several times over.
-			RecorderPanel.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
-			OptionsPanel.RemotePortNumericUpDown.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
+			RecorderPanel.Margin = AppHelper.ItemMargin;
+			OptionsPanel.RemotePortNumericUpDown.Margin = AppHelper.ItemMargin;
 			foreach (var details in new[] { GameSettingsPanel.GameDetailsControl, ProgramsPanel.GameDefaultDetailsControl })
 				foreach (var box in new[] { details.HookModeFakeVidNumericUpDown, details.HookModeFakePidNumericUpDown, details.TimeoutNumericUpDown })
-					box.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
+					box.Margin = AppHelper.ItemMargin;
 			FillBuletImageList();
 			// Before the tab is shown, so it never shows the controller of the tab before, and drawn once the switch is over.
 			MainTabControl.Selecting += (s, e) =>

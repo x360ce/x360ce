@@ -16,6 +16,12 @@ namespace x360ce.Engine
 	{
 		#region Constants
 
+		/// <summary>The device type of a mouse.</summary>
+		public const uint RIM_TYPEMOUSE = 0;
+
+		/// <summary>The device type of a keyboard.</summary>
+		public const uint RIM_TYPEKEYBOARD = 1;
+
 		/// <summary>The device type of a HID device that is neither a keyboard nor a mouse.</summary>
 		public const uint RIM_TYPEHID = 2;
 

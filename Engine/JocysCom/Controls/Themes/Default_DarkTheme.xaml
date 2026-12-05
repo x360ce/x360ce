@@ -36,8 +36,8 @@
 	<!--  Field edge: the line round a box to type in while the mouse and the focus are elsewhere: the light theme's edge (#DEDEDE) with its lightness inverted  -->
 	<SolidColorBrush x:Key="BorderCheck" Color="#131313" />
 	<!--  Check box edge: the line round a check box or radio button that is not ticked or chosen, at rest: the box's own colour (BackgroundWhite), so it shows no edge until it is ticked (the field edge), pointed at or focused (the selection colour), as a box to type in. A box on the field colour, as in a grid's cell, keeps the field edge, or it would not show at all  -->
-	<SolidColorBrush x:Key="BorderShadow" Color="#2D2D2D" />
-	<!--  Shadow line: the outer line of a sunken edge, such as a group's frame, darker than the highlight line inside it  -->
+	<SolidColorBrush x:Key="BorderShadow" Color="#131313" />
+	<!--  Shadow line: the outer line of a sunken edge, such as a group's frame, the field colour, darker than the page and than the highlight line inside it, so the frame is cut into the page  -->
 	<SolidColorBrush x:Key="BorderHighlight" Color="#424242" />
 	<!--  Highlight line: the inner line of a sunken edge, such as a group's frame, and Windows' 3D highlight: lighter than the shadow line  -->
 
@@ -81,17 +81,9 @@
 	<SolidColorBrush x:Key="MouseOverBackground" Color="#2D2D2D" />
 	<!--  Mouse over background  -->
 
-	<!--  Adjusted State Colors  -->
-	<SolidColorBrush x:Key="ColorNormal" Color="#60CDFF" />
-	<!--  Normal state  -->
-	<SolidColorBrush x:Key="ColorActive" Color="#6CCB5F" />
+	<!--  Adjusted State Colors: ColorNormal, ColorActive, ColorOver and ColorRecord are Default.xaml's in both themes  -->
 	<!-- ColorActive dark enough for 3:1 against the page and for a white tick on it: the accent check box. -->
 	<SolidColorBrush x:Key="ColorAccent" Color="#FF2F9D4C" />
-	<!--  Active state  -->
-	<SolidColorBrush x:Key="ColorOver" Color="#FCE100" />
-	<!--  Mouse over  -->
-	<SolidColorBrush x:Key="ColorRecord" Color="#FF99A4" />
-	<!--  Record state  -->
 
 	<!--  Adjusted Chart Colors  -->
 	<SolidColorBrush x:Key="ColorCurve" Color="#FF99A4" />

@@ -227,8 +227,9 @@ namespace x360ce.App.UiTree
 			// Devices and presets.
 			d[nameof(PadControl) + "." + nameof(PadControl.MappedDevicesDataGridView)] = new Text("Mapped devices",
 				"Devices standing in for this controller. Several can be combined into one.");
-			d[nameof(PadControl) + "." + nameof(PadControl.GamesToolStrip)] = new Text("Mapped device actions",
-				"Adds, removes and enables the devices that work this controller.");
+			d[nameof(PadControl) + "." + nameof(PadControl.DeviceDetailsDataGridView)] = new Text("Selected device",
+				"What the list leaves out about the selected device: its vendor and product name, instance and setting IDs, "
+				+ "source, how far it is mapped, whether it is online, its connection and XInput place.");
 			d[nameof(PadControl) + "." + nameof(PadControl.AddMapButton)] = new Text("Add...",
 				"Chooses another device to work this controller.");
 			d[nameof(PadControl) + "." + nameof(PadControl.RemoveMapButton)] = new Text("Remove",

@@ -64,6 +64,7 @@
 			this.DirectInputDevicesGroupBox = new System.Windows.Forms.GroupBox();
 			this.DirectInputDevicesLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
 			this.ReadEveryChangeCheckBox = new System.Windows.Forms.CheckBox();
+			this.RawInputKeyboardMouseCheckBox = new System.Windows.Forms.CheckBox();
 			this.ExcludeVirtualDevicesCheckBox = new System.Windows.Forms.CheckBox();
 			this.ExcludeSupplementalDevicesCheckBox = new System.Windows.Forms.CheckBox();
 			this.VirtualDeviceGroupBox = new System.Windows.Forms.GroupBox();
@@ -656,7 +657,7 @@
 			this.DirectInputDevicesGroupBox.Location = new System.Drawing.Point(3, 201);
 			this.DirectInputDevicesGroupBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.DirectInputDevicesGroupBox.Name = "DirectInputDevicesGroupBox";
-			this.DirectInputDevicesGroupBox.Size = new System.Drawing.Size(254, 88);
+			this.DirectInputDevicesGroupBox.Size = new System.Drawing.Size(254, 111);
 			this.DirectInputDevicesGroupBox.TabIndex = 2;
 			this.DirectInputDevicesGroupBox.TabStop = false;
 			this.DirectInputDevicesGroupBox.Text = "Input Devices";
@@ -671,14 +672,16 @@
 			this.DirectInputDevicesLayoutPanel.Controls.Add(this.ExcludeSupplementalDevicesCheckBox, 0, 0);
 			this.DirectInputDevicesLayoutPanel.Controls.Add(this.ExcludeVirtualDevicesCheckBox, 0, 1);
 			this.DirectInputDevicesLayoutPanel.Controls.Add(this.ReadEveryChangeCheckBox, 0, 2);
+			this.DirectInputDevicesLayoutPanel.Controls.Add(this.RawInputKeyboardMouseCheckBox, 0, 3);
 			this.DirectInputDevicesLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.DirectInputDevicesLayoutPanel.Location = new System.Drawing.Point(3, 16);
 			this.DirectInputDevicesLayoutPanel.Name = "DirectInputDevicesLayoutPanel";
-			this.DirectInputDevicesLayoutPanel.RowCount = 3;
+			this.DirectInputDevicesLayoutPanel.RowCount = 4;
 			this.DirectInputDevicesLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
 			this.DirectInputDevicesLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
 			this.DirectInputDevicesLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
-			this.DirectInputDevicesLayoutPanel.Size = new System.Drawing.Size(248, 69);
+			this.DirectInputDevicesLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
+			this.DirectInputDevicesLayoutPanel.Size = new System.Drawing.Size(248, 92);
 			this.DirectInputDevicesLayoutPanel.TabIndex = 0;
 			// 
 			// ReadEveryChangeCheckBox
@@ -693,6 +696,18 @@
 			this.ReadEveryChangeCheckBox.Text = "Read Every Change";
 			this.ReadEveryChangeCheckBox.UseVisualStyleBackColor = true;
 			// 
+			// RawInputKeyboardMouseCheckBox
+			// 
+			this.RawInputKeyboardMouseCheckBox.Anchor = System.Windows.Forms.AnchorStyles.Left;
+			this.RawInputKeyboardMouseCheckBox.AutoSize = true;
+			this.RawInputKeyboardMouseCheckBox.Location = new System.Drawing.Point(3, 72);
+			this.RawInputKeyboardMouseCheckBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.RawInputKeyboardMouseCheckBox.Name = "RawInputKeyboardMouseCheckBox";
+			this.RawInputKeyboardMouseCheckBox.Size = new System.Drawing.Size(240, 17);
+			this.RawInputKeyboardMouseCheckBox.TabIndex = 3;
+			this.RawInputKeyboardMouseCheckBox.Text = "Read each keyboard and mouse on its own (Raw Input)";
+			this.RawInputKeyboardMouseCheckBox.UseVisualStyleBackColor = true;
+			//
 			// ExcludeVirtualDevicesCheckBox
 			// 
 			this.ExcludeVirtualDevicesCheckBox.Anchor = System.Windows.Forms.AnchorStyles.Left;
@@ -1955,6 +1970,7 @@
 		internal System.Windows.Forms.CheckBox ShowFormInfoCheckBox;
 		internal System.Windows.Forms.CheckBox ShowTestButtonCheckBox;
 		internal System.Windows.Forms.CheckBox ReadEveryChangeCheckBox;
+		internal System.Windows.Forms.CheckBox RawInputKeyboardMouseCheckBox;
 		public System.Windows.Forms.TabControl MainTabControl;
 		public System.Windows.Forms.TabPage VirtualDeviceTabPage;
 		internal System.Windows.Forms.GroupBox groupBox1;

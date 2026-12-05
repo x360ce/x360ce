@@ -1,17 +1,17 @@
 ﻿# Languages
 
-x360ce 4 shows its window in English, 中文 (Simplified Chinese), Українська (Ukrainian), Español, Português (Brazilian),
-Deutsch, 日本語 (Japanese), Français, Polski, 한국어 (Korean) and Türkçe. The globe at the right end of the `[Game]` row
-picks one; [Help.v4](Help.v4.md#language) says how. This page is for whoever corrects a translation or adds the texts
-a language lacks: a person or an AI agent working in the source.
+x360ce 4 shows its window in English, 中文 (Simplified Chinese), 繁體中文 (Traditional Chinese, Taiwan), Українська
+(Ukrainian), Español, Português (Brazilian), Deutsch, 日本語 (Japanese), Français, Polski, 한국어 (Korean) and Türkçe.
+The globe at the right end of the `[Game]` row picks one; [Help.v4](Help.v4.md#language) says how. This page is for
+whoever corrects a translation or adds the texts a language lacks: a person or an AI agent working in the source.
 
 ## Where the words are
 
 - **English** is written where it has always been: in the designer files of each page and in the code. It is what every
   translation is made from, and the only place an English text is changed.
-- **Each other language** is one file, `App.v4/Languages/{culture}.json` (`zh-Hans`, `uk`, `es`, `pt-BR`, `de`, `ja`,
-  `fr`, `pl`, `ko`, `tr`), carried inside `x360ce.exe`. It holds a glossary and the texts, one to a line in the order of
-  their keys:
+- **Each other language** is one file, `App.v4/Languages/{culture}.json` (`zh-Hans`, `zh-TW`, `uk`, `es`, `pt-BR`, `de`,
+  `ja`, `fr`, `pl`, `ko`, `tr`), carried inside `x360ce.exe`. It holds a glossary and the texts, one to a line in
+  the order of their keys:
 
   ```json
   { "Key": "MainControl.SaveAllButton.Text", "Source": "Save All", "Text": "Alle speichern" },

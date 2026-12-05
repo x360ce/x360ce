@@ -6,7 +6,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
+using SharpDX.XInput;
 using x360ce.App;
 using x360ce.App.Controls;
 using x360ce.App.UiTree;
@@ -17,7 +19,8 @@ namespace x360ce.Tests
 {
 	/// <summary>
 	/// A mapping lights its box beside the controller picture and its mark on the picture together, in one colour, by one
-	/// rule: red while it is recorded, yellow while the pointer is on either, green while the control its box names moves.
+	/// rule that does not look at what the box holds: red while it is recorded, yellow while the pointer is on either, green
+	/// while the controller is given something for the part, blue for a mark shown because the pointer is on the picture.
 	/// </summary>
 	[TestClass]
 	public class PadLightsTest
@@ -27,16 +30,16 @@ namespace x360ce.Tests
 		static readonly bool[] Both = { false, true };
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("smoke")]
-		[Description("Recording outranks the pointer, the pointer outranks movement and movement outranks a mark only shown, in every combination; a box takes its state's colour, and none for a mark only shown")]
+		[Description("Red (recording) outranks yellow (the pointer or a dragged chip is over), yellow outranks green (the part is active) and green outranks blue (the default), in every combination")]
 		public void Recording_outranks_the_pointer_and_the_pointer_outranks_movement()
 		{
 			foreach (var recording in Both)
 				foreach (var pointed in Both)
 					foreach (var moving in Both)
-						foreach (var shown in Both)
+						foreach (var normal in Both)
 						{
 							NavImageType? expected = null;
-							if (shown)
+							if (normal)
 								expected = NavImageType.Normal;
 							if (moving)
 								expected = NavImageType.Active;
@@ -44,27 +47,18 @@ namespace x360ce.Tests
 								expected = NavImageType.Over;
 							if (recording)
 								expected = NavImageType.Record;
-							var light = PadControlImager.Light(recording, pointed, moving, shown);
-							Assert.AreEqual(expected, light, string.Format("Recording {0}, pointed {1}, moving {2}, shown {3}.", recording, pointed, moving, shown));
-							var box = PadControlImager.BoxColor(light);
-							if (light == null || light == NavImageType.Normal)
-								Assert.IsTrue(box.IsEmpty, "A box is lit for " + (light == null ? "nothing" : "a mark only shown") + ".");
-							else
-								Assert.AreEqual(PadControlImager.LightColor(light.Value).ToArgb(), box.ToArgb(), "A box is lit in another colour than its mark, " + light + ".");
+							var light = PadControlImager.Light(recording, pointed, moving, normal);
+							Assert.AreEqual(expected, light, string.Format("Recording {0}, pointed {1}, moving {2}, normal {3}.", recording, pointed, moving, normal));
 						}
 		}
 
 		[TestMethod, TestCategory("pad-images")]
-		[Description("The lights are red #FF6B66, yellow #FFCC66 and green #42C765 in both themes, a mark only shown the theme's blue, each a colour of its own, with black text on each readable")]
+		[Description("The lights are red #FF6666, yellow #FFCC66, green #33CC66 and blue #6699FF in both themes, each a colour of its own, with black text on each readable")]
 		public void Lights_are_alike_in_both_themes()
 		{
 			var light = new Dictionary<NavImageType, string>
 			{
-				{ NavImageType.Record, "#FF6B66" }, { NavImageType.Over, "#FFCC66" }, { NavImageType.Active, "#42C765" }, { NavImageType.Normal, "#6699FF" },
-			};
-			var keys = new Dictionary<NavImageType, string>
-			{
-				{ NavImageType.Record, "ColorRecord" }, { NavImageType.Over, "ColorOver" }, { NavImageType.Active, "ColorActive" }, { NavImageType.Normal, "ColorNormal" },
+				{ NavImageType.Record, "#FF6666" }, { NavImageType.Over, "#FFCC66" }, { NavImageType.Active, "#33CC66" }, { NavImageType.Normal, "#6699FF" },
 			};
 			Ui.OnUiThread(() =>
 			{
@@ -73,11 +67,10 @@ namespace x360ce.Tests
 					foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
 					{
 						FormsTheme.SetTheme(theme);
-						var colours = keys.Keys.ToDictionary(x => x, PadControlImager.LightColor);
+						var colours = light.Keys.ToDictionary(x => x, PadControlImager.LightColor);
 						foreach (var pair in colours)
 						{
-							// Recording, the pointer and movement are the light theme's colours in both themes; the rest the theme's.
-							var expected = theme == ThemeType.Light || pair.Key != NavImageType.Normal ? ColorTranslator.FromHtml(light[pair.Key]) : FormsTheme.Palette[keys[pair.Key]];
+							var expected = ColorTranslator.FromHtml(light[pair.Key]);
 							Assert.AreEqual(expected.ToArgb(), pair.Value.ToArgb(), theme + ": " + pair.Key + " is not " + ColorTranslator.ToHtml(expected) + ".");
 							if (pair.Key == NavImageType.Normal)
 								continue;
@@ -177,38 +170,182 @@ namespace x360ce.Tests
 			});
 		}
 
+		/// <summary>What each part's box can hold, as the text a menu pick or a formula leaves in it: a control, one read inverted or as a half, a formula.</summary>
+		static readonly Dictionary<MapCode, string[]> Holdings = new Dictionary<MapCode, string[]>
+		{
+			{ MapCode.ButtonA, new[] { "Button 1", "IButton 1", "Axis 2", "POV 1 Up", "=b1", "=b1*b2", "=max(b1,b2)", "=a1>0" } },
+			{ MapCode.LeftThumbAxisX, new[] { "Axis 1", "IAxis 1", "HAxis 1", "IHAxis 1", "Slider 1", "=a1", "=a1*2", "=-a1" } },
+			{ MapCode.LeftTrigger, new[] { "Axis 3", "HAxis 3", "Button 7", "=x3", "=a3*b1" } },
+			{ MapCode.DPadUp, new[] { "POV 1 Up", "Button 12", "Axis 2", "=d1", "=b3" } },
+		};
+
+		/// <summary>What the controller is given while each part is active: the button pressed, the axis, the trigger or the direction held.</summary>
+		static Gamepad ActiveOutput(MapCode code)
+		{
+			var gp = new Gamepad();
+			switch (code)
+			{
+				case MapCode.ButtonA: gp.Buttons = GamepadButtonFlags.A; break;
+				case MapCode.LeftThumbAxisX: gp.LeftThumbX = 20000; break;
+				case MapCode.LeftTrigger: gp.LeftTrigger = 200; break;
+				case MapCode.DPadUp: gp.Buttons = GamepadButtonFlags.DPadUp; break;
+				default: throw new ArgumentException(code.ToString());
+			}
+			return gp;
+		}
+
 		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
-		[Description("A mapping box and its mark on the controller picture light in one state: green while the control the box names is lit in the Source Input panel, yellow when the pointer is on it too, red when it is recorded too, in both themes")]
-		public void A_box_and_its_mark_light_in_the_same_state()
+		[Description("A part is lit the same, whatever its box holds - a control, one read inverted or half, a button read from an axis, or a formula: green box, green mark and green name while the controller is given something for it, yellow under the pointer, red while recorded, and as before once it rests, in both themes")]
+		public void A_part_lights_the_same_whatever_its_box_holds()
 		{
 			OnGeneralPage((pad, picture, where) =>
 			{
-				var a = Box(pad, MapCode.ButtonA);
-				a.Items.Add("Button 1");
-				a.SelectedIndex = 0;
-				var state = new SourceState();
-				var device = new UserDevice { InstanceGuid = Guid.NewGuid(), CapButtonCount = 2, SourceState = state };
+				var green = PadControlImager.LightColor(NavImageType.Active);
+				foreach (var pair in Holdings)
+				{
+					var info = pad.imageInfos.First(x => x.Code == pair.Key);
+					var box = (ComboBox)info.Control;
+					foreach (var holding in pair.Value)
+					{
+						var when = where + pair.Key + " holding \"" + holding + "\": ";
+						if (holding.StartsWith("="))
+						{
+							box.DropDownStyle = ComboBoxStyle.DropDown;
+							box.Text = holding;
+						}
+						else
+						{
+							box.DropDownStyle = ComboBoxStyle.DropDownList;
+							if (!box.Items.Contains(holding))
+								box.Items.Add(holding);
+							box.SelectedItem = holding;
+						}
+						pad._Imager.DrawState(info, new Gamepad());
+						pad._Imager.UpdateLights();
+						Assert.IsFalse(info.Active, when + "active at rest.");
+						Assert.IsTrue(pad._Imager.GetBoxColor(box).IsEmpty, when + "the box is lit at rest.");
+						pad._Imager.DrawState(info, ActiveOutput(pair.Key));
+						pad._Imager.UpdateLights();
+						Assert.IsTrue(info.Active, when + "not active while the controller is given something.");
+						Assert.AreEqual(green.ToArgb(), pad._Imager.GetBoxColor(box).ToArgb(), when + "the box is not lit green.");
+						AssertBoxFace(when, box, green);
+						Assert.AreEqual(AppHelper.ChartReadingColor.ToArgb(), info.Label.ForeColor.ToArgb(), when + "the name is not lit green.");
+						AssertMark(when, picture, ControllerArt.GetNameCode(pair.Key), green);
+						pad._Imager.PointedBox = pair.Key;
+						pad._Imager.UpdateLights();
+						Assert.AreEqual(PadControlImager.LightColor(NavImageType.Over).ToArgb(), pad._Imager.GetBoxColor(box).ToArgb(), when + "the pointer does not outrank the activity.");
+						pad._Imager.Recorder.StartRecording(new SettingsMapItem { Code = pair.Key, Control = box, MapTo = MapTo.Controller1 });
+						try
+						{
+							pad._Imager.UpdateLights();
+							Assert.AreEqual(PadControlImager.LightColor(NavImageType.Record).ToArgb(), pad._Imager.GetBoxColor(box).ToArgb(), when + "recording does not outrank the pointer.");
+						}
+						finally
+						{
+							pad._Imager.Recorder.Recording = false;
+							pad._Imager.PointedBox = null;
+						}
+						pad._Imager.DrawState(info, new Gamepad());
+						pad._Imager.UpdateLights();
+						Assert.IsTrue(pad._Imager.GetBoxColor(box).IsEmpty, when + "the box stays lit after the part rests.");
+						AssertBoxFace(when + "at rest again, ", box, null);
+					}
+					box.DropDownStyle = ComboBoxStyle.DropDownList;
+				}
+			});
+		}
+
+		/// <summary>Where pictures of the page are written when a person wants to look at them, or null.</summary>
+		static readonly string PictureFolder = Environment.GetEnvironmentVariable("X360CE_TEST_PICTURES");
+
+		static void Save(string name, Control control)
+		{
+			if (string.IsNullOrEmpty(PictureFolder))
+				return;
+			System.IO.Directory.CreateDirectory(PictureFolder);
+			using (var drawn = PadGeometryTest.Draw(control))
+				drawn.Save(System.IO.Path.Combine(PictureFolder, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+		}
+
+		/// <summary>Checks a box is drawn with a colour on its face beside the text, or, with null, in none of the lit colours.</summary>
+		static void AssertBoxFace(string when, ComboBox box, Color? colour)
+		{
+			using (var drawn = PadGeometryTest.Draw(box))
+			{
+				var face = drawn.GetPixel(box.Width - box.Height * 3 / 2, box.Height / 2);
+				if (colour.HasValue)
+					Assert.AreEqual(colour.Value.ToArgb(), face.ToArgb(), when + "the box is drawn " + ColorTranslator.ToHtml(face) + ", not " + ColorTranslator.ToHtml(colour.Value) + ".");
+				else
+					foreach (var lit in new[] { NavImageType.Record, NavImageType.Over, NavImageType.Active })
+						Assert.AreNotEqual(PadControlImager.LightColor(lit).ToArgb(), face.ToArgb(), when + "the box is still drawn " + lit + ".");
+			}
+		}
+
+		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
+		[Description("The pointer on the picture shows all 26 marks in blue at once, the boxes unlit, and the pointer gone hides them again, in both themes")]
+		public void The_overlays_show_blue_while_the_pointer_is_on_the_picture()
+		{
+			OnGeneralPage((pad, picture, where) =>
+			{
+				var blue = PadControlImager.LightColor(NavImageType.Normal);
 				using (var bare = PadGeometryTest.Draw(picture))
 				{
-					pad.InputPanel.UpdateFrom(device);
-					pad._Imager.UpdateLights();
-					AssertUnlit(where + "Button 1 at rest", pad, picture, bare, MapCode.ButtonA);
-					state.Buttons[0] = true;
-					pad.InputPanel.UpdateFrom(device);
-					pad._Imager.UpdateLights();
-					AssertLit(where + "Button 1 pressed", pad, picture, MapCode.ButtonA, NavImageType.Active);
-					Ui.Hover(a, new Point(a.Width / 2, a.Height / 2));
-					AssertLit(where + "Button 1 pressed, the pointer on the A box", pad, picture, MapCode.ButtonA, NavImageType.Over);
-					pad._Imager.Recorder.StartRecording(new SettingsMapItem { Code = MapCode.ButtonA, Control = a, MapTo = MapTo.Controller1 });
-					try
+					Save("general-" + where.TrimEnd(':', ' ') + "-rest", pad);
+					Ui.Hover(picture, new Point(picture.BodyBounds.X + 1, picture.BodyBounds.Y + 1));
+					Save("general-" + where.TrimEnd(':', ' ') + "-pointer-on-picture", pad);
+					foreach (var code in ControllerArt.MarkCodes)
 					{
-						pad._Imager.UpdateLights();
-						AssertLit(where + "Button 1 pressed, the pointer on the A box, A recorded", pad, picture, MapCode.ButtonA, NavImageType.Record);
+						// A stick's own mark has the stick's axis dot at its middle, which is drawn over it.
+						if (code != MapCode.LeftThumbButton && code != MapCode.RightThumbButton)
+							AssertMark(where + "The pointer on the picture", picture, code, blue);
+						foreach (var info in pad.imageInfos.Where(x => ControllerArt.GetNameCode(x.Code) == code))
+							Assert.IsTrue(pad._Imager.GetBoxColor((ComboBox)info.Control).IsEmpty, where + "the " + info.Code + " box is lit by a mark only shown.");
 					}
-					finally
+					Ui.Leave(picture);
+					foreach (var code in ControllerArt.MarkCodes)
+						AssertUnlit(where + "The pointer gone from the picture", pad, picture, bare, code);
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("pad-images")]
+		[Description("The axis dots are drawn in the over colour with no pointer on the picture and while the picture is switched off, where the body is faded, in both themes")]
+		public void The_axis_dots_are_always_drawn_in_yellow()
+		{
+			Ui.OnUiThread(() =>
+			{
+				try
+				{
+					foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
 					{
-						pad._Imager.Recorder.Recording = false;
+						FormsTheme.SetTheme(theme);
+						using (var picture = new XboxImageUserControl { Size = PadGeometryTest.PictureSize(2f) })
+						using (var body = ControllerArt.RenderBody(FormsTheme.IsDark, picture.BodyBounds.Size))
+						{
+							picture.InitializeImages(PadGeometryTest.RealMappings(), null, MapTo.Controller1);
+							foreach (var code in new[] { MapCode.LeftTrigger, MapCode.RightTrigger, MapCode.LeftThumbButton, MapCode.RightThumbButton })
+							{
+								PointF rest;
+								float radius;
+								Assert.IsTrue(ControllerArt.TryGetAxisDot(code, out rest, out radius));
+								var at = Point.Truncate(PadGeometryTest.ToPixels(picture.BodyBounds, rest));
+								picture.SetEnabled(true);
+								using (var drawn = PadGeometryTest.Draw(picture))
+									Assert.AreEqual(ControllerArt.AxisColor.ToArgb(), drawn.GetPixel(at.X, at.Y).ToArgb(), theme + ": the " + code + " dot is not drawn yellow.");
+								picture.SetEnabled(false);
+								using (var drawn = PadGeometryTest.Draw(picture))
+								{
+									var faded = drawn.GetPixel(at.X, at.Y);
+									Assert.AreNotEqual(body.GetPixel(at.X - picture.BodyBounds.X, at.Y - picture.BodyBounds.Y).ToArgb(), faded.ToArgb(), theme + ": the " + code + " dot is not drawn while the picture is switched off.");
+									Assert.IsTrue(faded.R > faded.B + 20, theme + ": the " + code + " dot is not yellow while the picture is switched off: " + ColorTranslator.ToHtml(faded) + ".");
+								}
+							}
+						}
 					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
 				}
 			});
 		}
@@ -230,69 +367,176 @@ namespace x360ce.Tests
 					Assert.IsFalse(PadControlImager.Takes(code, payload), "The " + code + " box takes \"" + payload + "\".");
 		}
 
+		/// <summary>Starts or ends a drag of a chip from the Source Input panel, as the panel tells the page: its payload, or null when it lands or is let go.</summary>
+		static void Dragging(PadControl pad, string payload)
+		{
+			typeof(PadControl).GetMethod("InputPanel_DraggingChanged", BindingFlags.Instance | BindingFlags.NonPublic)
+				.Invoke(pad, new object[] { pad.InputPanel, new JocysCom.ClassLibrary.EventArgs<string>(payload) });
+		}
+
+		/// <summary>Raises a drag event of a control as Windows does, with a chip's payload over a point of the control, and returns the effect the handlers chose.</summary>
+		static DragDropEffects Raise(Control control, string method, string payload, Point client)
+		{
+			var screen = control.PointToScreen(client);
+			var e = new DragEventArgs(new DataObject(DataFormats.Text, payload), 0, screen.X, screen.Y, DragDropEffects.Copy, DragDropEffects.None);
+			typeof(Control).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(control, new object[] { e });
+			return e.Effect;
+		}
+
+		/// <summary>The chip leaves a control.</summary>
+		static void RaiseLeave(Control control)
+		{
+			typeof(Control).GetMethod("OnDragLeave", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(control, new object[] { EventArgs.Empty });
+		}
+
+		static Point Middle(Control control)
+		{
+			return new Point(control.Width / 2, control.Height / 2);
+		}
+
 		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
-		[Description("While a chip of the Source Input panel is dragged, the mapping boxes that take it are drawn yellow and their marks stay off, and a box that does not take it stays as it was; when it lands they are drawn as before, in both themes")]
-		public void The_boxes_a_dragged_chip_may_land_in_turn_yellow()
+		[Description("While a chip of the Source Input panel is dragged, every box and every mark that takes it is drawn blue, and a box or a mark that does not take it stays as it was; when it lands or is let go, all are drawn as before, in both themes")]
+		public void The_places_a_dragged_chip_may_land_turn_blue()
 		{
 			OnGeneralPage((pad, picture, where) =>
 			{
-				var yellow = PadControlImager.LightColor(NavImageType.Over);
+				var places = new[] { MapCode.ButtonA, MapCode.ButtonB, MapCode.LeftShoulder, MapCode.ButtonBack };
 				using (var bare = PadGeometryTest.Draw(picture))
 				{
-					pad._Imager.Dropping = "Button 1";
-					pad._Imager.UpdateLights();
-					Assert.IsTrue(pad._Imager.GetBoxColor(Box(pad, MapCode.DPad)).IsEmpty, where + "the D-Pad box is lit for a button it does not take.");
-					foreach (var code in new[] { MapCode.ButtonA, MapCode.LeftTrigger })
-					{
-						var box = Box(pad, code);
-						Assert.AreEqual(yellow.ToArgb(), pad._Imager.GetBoxColor(box).ToArgb(), where + "the " + code + " box is not lit while a chip is dragged.");
-						using (var drawn = PadGeometryTest.Draw(box))
-						{
-							var face = drawn.GetPixel(box.Width - box.Height * 3 / 2, box.Height / 2);
-							Assert.AreEqual(yellow.ToArgb(), face.ToArgb(), where + "the " + code + " box is drawn " + ColorTranslator.ToHtml(face) + " while a chip is dragged.");
-						}
-						var pixel = BarePixel(picture, code);
-						using (var drawn = PadGeometryTest.Draw(picture))
-							Assert.AreEqual(bare.GetPixel(pixel.X, pixel.Y).ToArgb(), drawn.GetPixel(pixel.X, pixel.Y).ToArgb(), where + "the " + code + " mark is drawn while a chip is dragged.");
-					}
-					// A whole POV lights the D-Pad's box alone.
-					pad._Imager.Dropping = "POV 1";
-					pad._Imager.UpdateLights();
-					Assert.AreEqual(yellow.ToArgb(), pad._Imager.GetBoxColor(Box(pad, MapCode.DPad)).ToArgb(), where + "the D-Pad box is not lit for POV 1.");
-					Assert.IsTrue(pad._Imager.GetBoxColor(Box(pad, MapCode.ButtonA)).IsEmpty, where + "the A box is lit for a whole POV it does not take.");
-					pad._Imager.Dropping = null;
-					pad._Imager.UpdateLights();
-					AssertUnlit(where + "the chip landed", pad, picture, bare, MapCode.ButtonA);
+					Dragging(pad, "Button 1");
+					foreach (var code in places)
+						AssertLit(where + "a button is dragged", pad, picture, code, NavImageType.Normal);
+					foreach (var code in new[] { MapCode.LeftTrigger, MapCode.LeftThumbAxisX, MapCode.LeftThumbRight })
+						Assert.AreEqual(PadControlImager.LightColor(NavImageType.Normal).ToArgb(), pad._Imager.GetBoxColor(Box(pad, code)).ToArgb(), where + "the " + code + " box is not blue while a button is dragged.");
+					AssertUnlit(where + "a button is dragged, the D-Pad takes a whole POV only", pad, picture, bare, MapCode.DPad);
+					// A whole POV is taken by the D-Pad alone.
+					Dragging(pad, "POV 1");
+					AssertLit(where + "a POV is dragged", pad, picture, MapCode.DPad, NavImageType.Normal);
+					foreach (var code in places)
+						AssertUnlit(where + "a POV is dragged", pad, picture, bare, code);
+					Dragging(pad, null);
+					foreach (var code in places.Concat(new[] { MapCode.DPad }))
+						AssertUnlit(where + "the chip landed", pad, picture, bare, code);
 				}
 			});
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
-		[Description("While a dragged chip is over a mapping box, only that box is lit yellow; when it leaves the box, every box it may land in is lit again, in both themes")]
-		public void Only_the_box_a_dragged_chip_is_over_stays_yellow()
+		[Description("A dragged chip over a mapping's box lights the box and its mark yellow together, and over its mark the mark and its box, while every other place it may land stays blue; leaving puts them back to blue, and a mark that does not take the chip shows no drop, in both themes")]
+		public void A_dragged_chip_over_a_box_or_its_mark_lights_both_yellow()
 		{
 			OnGeneralPage((pad, picture, where) =>
 			{
-				var yellow = PadControlImager.LightColor(NavImageType.Over).ToArgb();
+				pad.InitPadControl();
 				var a = Box(pad, MapCode.ButtonA);
-				var trigger = Box(pad, MapCode.LeftTrigger);
-				try
+				using (var bare = PadGeometryTest.Draw(picture))
 				{
-					pad._Imager.Dropping = "Button 1";
-					pad._Imager.DropTarget = MapCode.ButtonA;
-					pad._Imager.UpdateLights();
-					Assert.AreEqual(yellow, pad._Imager.GetBoxColor(a).ToArgb(), where + "the A box the chip is over is not lit.");
-					Assert.IsTrue(pad._Imager.GetBoxColor(trigger).IsEmpty, where + "the LeftTrigger box is lit while the chip is over the A box.");
-					pad._Imager.DropTarget = null;
-					pad._Imager.UpdateLights();
-					Assert.AreEqual(yellow, pad._Imager.GetBoxColor(a).ToArgb(), where + "the A box is not lit after the chip left it.");
-					Assert.AreEqual(yellow, pad._Imager.GetBoxColor(trigger).ToArgb(), where + "the LeftTrigger box is not lit after the chip left the A box.");
+					Dragging(pad, "Button 1");
+					Assert.AreEqual(DragDropEffects.Copy, Raise(a, "OnDragEnter", "Button 1", Middle(a)), where + "the A box does not take Button 1.");
+					AssertLit(where + "over the A box", pad, picture, MapCode.ButtonA, NavImageType.Over);
+					AssertLit(where + "over the A box", pad, picture, MapCode.ButtonB, NavImageType.Normal);
+					RaiseLeave(a);
+					AssertLit(where + "off the A box", pad, picture, MapCode.ButtonA, NavImageType.Normal);
+
+					Assert.AreEqual(DragDropEffects.Copy, Raise(picture, "OnDragEnter", "Button 1", Point.Round(MarkMiddle(picture, MapCode.ButtonA))), where + "the A mark does not take Button 1.");
+					AssertLit(where + "over the A mark", pad, picture, MapCode.ButtonA, NavImageType.Over);
+					AssertLit(where + "over the A mark", pad, picture, MapCode.ButtonB, NavImageType.Normal);
+					Assert.AreEqual(DragDropEffects.Copy, Raise(picture, "OnDragOver", "Button 1", Point.Round(MarkMiddle(picture, MapCode.ButtonB))), where + "the B mark does not take Button 1.");
+					AssertLit(where + "over the B mark", pad, picture, MapCode.ButtonB, NavImageType.Over);
+					AssertLit(where + "over the B mark", pad, picture, MapCode.ButtonA, NavImageType.Normal);
+
+					// The D-Pad's mark takes a whole POV only: no drop, and nothing under the hand.
+					Assert.AreEqual(DragDropEffects.None, Raise(picture, "OnDragOver", "Button 1", Point.Round(MarkMiddle(picture, MapCode.DPad))), where + "the D-Pad mark takes Button 1.");
+					Assert.IsNull(pad._Imager.DropTarget, where + "a mark that refuses the chip is under it.");
+					AssertUnlit(where + "over the D-Pad mark", pad, picture, bare, MapCode.DPad);
+					AssertLit(where + "over the D-Pad mark", pad, picture, MapCode.ButtonB, NavImageType.Normal);
+
+					Raise(picture, "OnDragOver", "Button 1", Point.Round(MarkMiddle(picture, MapCode.ButtonA)));
+					RaiseLeave(picture);
+					AssertLit(where + "off the picture", pad, picture, MapCode.ButtonA, NavImageType.Normal);
+					Dragging(pad, null);
+					AssertUnlit(where + "the chip was let go", pad, picture, bare, MapCode.ButtonA);
+					AssertUnlit(where + "the chip was let go", pad, picture, bare, MapCode.ButtonB);
 				}
-				finally
+			});
+		}
+
+		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
+		[Description("A chip dropped on a mark of the picture is written into the box of the mapping as a chip dropped on the box is, by the same code; an axis dropped on a stick's mark goes to the stick's axis, and a button or a whole POV on a mark that does not take it goes nowhere, in both themes")]
+		public void A_chip_dropped_on_a_mark_goes_where_a_chip_dropped_on_its_box_goes()
+		{
+			OnGeneralPage((pad, picture, where) =>
+			{
+				pad.InitPadControl();
+				var a = Box(pad, MapCode.ButtonA);
+				var b = Box(pad, MapCode.ButtonB);
+				var axisX = Box(pad, MapCode.LeftThumbAxisX);
+				var right = Box(pad, MapCode.LeftThumbRight);
+				var dpad = Box(pad, MapCode.DPad);
+				Dragging(pad, "Button 5");
+				Raise(a, "OnDragEnter", "Button 5", Middle(a));
+				Raise(a, "OnDragDrop", "Button 5", Middle(a));
+				Assert.AreEqual("Button 5", a.Text, where + "the box does not take what is dropped on it.");
+				Assert.IsNull(pad._Imager.DropTarget, where + "the box is still under the chip after the drop.");
+				Dragging(pad, "Button 6");
+				Raise(picture, "OnDragEnter", "Button 6", Point.Round(MarkMiddle(picture, MapCode.ButtonB)));
+				Raise(picture, "OnDragDrop", "Button 6", Point.Round(MarkMiddle(picture, MapCode.ButtonB)));
+				Assert.AreEqual("Button 6", b.Text, where + "the mark does not give the box what is dropped on it.");
+				Assert.AreEqual("Button 5", a.Text, where + "a drop on the B mark changed the A box.");
+				Assert.IsNull(pad._Imager.DropTarget, where + "the mark is still under the chip after the drop.");
+				// The stick's right arrow stands for its axis and for its direction: the kind of chip says which.
+				Dragging(pad, "Axis 1");
+				Raise(picture, "OnDragDrop", "Axis 1", Point.Round(MarkMiddle(picture, MapCode.LeftThumbAxisX)));
+				Assert.AreEqual("Axis 1", axisX.Text, where + "an axis dropped on the stick's mark does not go to its axis.");
+				Assert.AreNotEqual("Axis 1", right.Text, where + "an axis dropped on the stick's mark went to its direction.");
+				Dragging(pad, "Button 7");
+				Raise(picture, "OnDragDrop", "Button 7", Point.Round(MarkMiddle(picture, MapCode.LeftThumbAxisX)));
+				Assert.AreEqual("Button 7", right.Text, where + "a button dropped on the stick's mark does not go to its direction.");
+				Assert.AreEqual("Axis 1", axisX.Text, where + "a button dropped on the stick's mark changed its axis.");
+				// A mark that does not take the chip leaves everything as it was.
+				Dragging(pad, "Button 8");
+				Raise(picture, "OnDragDrop", "Button 8", Point.Round(MarkMiddle(picture, MapCode.DPad)));
+				Assert.AreNotEqual("Button 8", dpad.Text, where + "the D-Pad took a button.");
+				Dragging(pad, null);
+			});
+		}
+
+		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
+		[Description("While a chip is dragged, red outranks yellow, yellow outranks green and green outranks blue on a box and on its mark: a recorded mapping stays red, the part under the chip is yellow though it is active, an active part elsewhere stays green, and when the drag ends nothing stays painted, in both themes")]
+		public void A_dragged_chip_obeys_the_colour_priority()
+		{
+			OnGeneralPage((pad, picture, where) =>
+			{
+				pad.InitPadControl();
+				var a = Box(pad, MapCode.ButtonA);
+				var info = pad.imageInfos.First(x => x.Code == MapCode.ButtonA);
+				using (var bare = PadGeometryTest.Draw(picture))
 				{
-					pad._Imager.Dropping = null;
-					pad._Imager.DropTarget = null;
+					Dragging(pad, "Button 1");
+					info.Active = true;
 					pad._Imager.UpdateLights();
+					AssertLit(where + "A is active, no chip over it", pad, picture, MapCode.ButtonA, NavImageType.Active);
+					Raise(a, "OnDragEnter", "Button 1", Middle(a));
+					AssertLit(where + "A is active, the chip is over it", pad, picture, MapCode.ButtonA, NavImageType.Over);
+					Raise(picture, "OnDragOver", "Button 1", Point.Round(MarkMiddle(picture, MapCode.ButtonB)));
+					AssertLit(where + "A is active, the chip is over B", pad, picture, MapCode.ButtonA, NavImageType.Active);
+					AssertLit(where + "A is active, the chip is over B", pad, picture, MapCode.ButtonB, NavImageType.Over);
+					pad._Imager.Recorder.StartRecording(new SettingsMapItem { Code = MapCode.ButtonB, Control = Box(pad, MapCode.ButtonB), MapTo = MapTo.Controller1 });
+					try
+					{
+						pad._Imager.UpdateLights();
+						Assert.AreEqual(PadControlImager.LightColor(NavImageType.Record).ToArgb(), pad._Imager.GetBoxColor(Box(pad, MapCode.ButtonB)).ToArgb(), where + "the chip over B outranks its recording.");
+					}
+					finally
+					{
+						pad._Imager.Recorder.Recording = false;
+					}
+					info.Active = false;
+					Dragging(pad, null);
+					Assert.IsNull(pad._Imager.DropTarget, where + "a chip is still over a place after the drag ended.");
+					Assert.IsNull(pad._Imager.Dropping, where + "a chip is still dragged after the drag ended.");
+					foreach (var code in new[] { MapCode.ButtonA, MapCode.ButtonB, MapCode.LeftShoulder })
+						AssertUnlit(where + "the drag ended", pad, picture, bare, code);
 				}
 			});
 		}
@@ -314,41 +558,24 @@ namespace x360ce.Tests
 				Assert.AreEqual(false, takesAt(middle(MapCode.DPad), "Button 1"), where + "the D-Pad box takes Button 1.");
 				Assert.AreEqual(true, takesAt(middle(MapCode.DPad), "POV 1"), where + "the D-Pad box refuses POV 1.");
 				Assert.IsNull(takesAt(pad.InputPanel.PointToScreen(new Point(1, 1)), "Button 1"), where + "the Source Input panel answers as a box.");
+				// The marks of the picture answer as their boxes do.
+				Func<MapCode, Point> onMark = code => picture.PointToScreen(Point.Round(MarkMiddle(picture, code)));
+				Assert.AreEqual(true, takesAt(onMark(MapCode.ButtonA), "Button 1"), where + "the A mark refuses Button 1.");
+				Assert.AreEqual(false, takesAt(onMark(MapCode.DPad), "Button 1"), where + "the D-Pad mark takes Button 1.");
+				Assert.AreEqual(true, takesAt(onMark(MapCode.DPad), "POV 1"), where + "the D-Pad mark refuses POV 1.");
+				Assert.IsNull(takesAt(picture.PointToScreen(new Point(picture.BodyBounds.X + 1, picture.BodyBounds.Y + 1)), "Button 1"), where + "the picture answers as a mark off its marks.");
 				var a = Box(pad, MapCode.ButtonA);
 				a.Enabled = false;
 				try
 				{
 					Assert.AreEqual(false, takesAt(middle(MapCode.ButtonA), "Button 1"), where + "the A box takes Button 1 while it is off.");
+					Assert.AreEqual(false, takesAt(onMark(MapCode.ButtonA), "Button 1"), where + "the A mark takes Button 1 while its box is off.");
 				}
 				finally
 				{
 					a.Enabled = true;
 				}
 			});
-		}
-
-		[TestMethod, TestCategory("pad-images")]
-		[Description("The hand a dragged chip is carried in is drawn at the size asked, white outlined in black, holding its middle, with nothing in its corners")]
-		public void The_grabbing_hand_is_drawn_round_its_middle()
-		{
-			foreach (var size in new[] { 32, 48, 64 })
-				using (var hand = InputChipGroup.DrawGrabbing(size))
-				{
-					Assert.AreEqual(new Size(size, size), hand.Size, size + " px: the hand is drawn at another size.");
-					foreach (var corner in new[] { new Point(0, 0), new Point(size - 1, 0), new Point(0, size - 1), new Point(size - 1, size - 1) })
-						Assert.AreEqual(0, hand.GetPixel(corner.X, corner.Y).A, size + " px: the hand reaches the corner " + corner + ".");
-					var colours = new System.Collections.Generic.HashSet<int>();
-					for (var y = 0; y < size; y++)
-						for (var x = 0; x < size; x++)
-						{
-							var c = hand.GetPixel(x, y);
-							if (c.A == 255)
-								colours.Add(c.ToArgb());
-						}
-					Assert.IsTrue(colours.Contains(Color.White.ToArgb()) && colours.Contains(Color.Black.ToArgb()), size + " px: the hand is not white outlined in black.");
-					// The cursor's point is its middle, where the hand holds the chip.
-					Assert.AreEqual(255, hand.GetPixel(size / 2, size / 2).A, size + " px: the middle of the picture is not on the hand.");
-				}
 		}
 
 		/// <summary>Shows a controller page in each theme, off the screens, and hands over the page and its picture.</summary>

@@ -1,0 +1,287 @@
+﻿// @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadControl.Designer.cs
+// @area: mapping   @layer: unit
+using JocysCom.ClassLibrary.Controls;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
+using x360ce.App;
+using x360ce.App.Controls;
+using x360ce.Engine;
+using x360ce.Engine.Data;
+
+namespace x360ce.Tests
+{
+	/// <summary>
+	/// The Controller page's device list: a narrow column to the left of the pages, with Add and Remove above its list, three
+	/// check boxes and the selected device's details below it.
+	/// </summary>
+	[TestClass]
+	public class DeviceListPanelTest
+	{
+		public TestContext TestContext { get; set; }
+
+		/// <summary>A name much longer than the narrow list's room.</summary>
+		const string LongName = "Thrustmaster T.16000M FCS Flight Pack - Joystick, Throttle and Rudder Pedals (Hot Swap)";
+
+		/// <summary>Shows Controller 1's page with two devices mapped, the first selected, and runs the test on it.</summary>
+		static void OnPage(Action<PadControl, UserSetting[], UserDevice[]> test)
+		{
+			Ui.OnUiThread(() =>
+			{
+				var settings = SettingsManager.UserSettings.ItemsToArraySynchronized();
+				var pads = SettingsManager.PadSettings.ItemsToArraySynchronized();
+				var listed = SettingsManager.UserDevices.ItemsToArraySynchronized();
+				var game = SettingsManager.CurrentGame;
+				var status = SettingsManager.Current.NotifySettingsStatus;
+				var scripts = SettingsManager.Options.AllowAutoHotkeyScripts;
+				SettingsManager.Current.NotifySettingsStatus = count => { };
+				// A page adds its boxes to the settings map and nothing takes them out, so the boxes of a page built earlier in
+				// this process would receive the settings instead of this page's own.
+				var settingsMap = SettingsManager.Current.SettingsMap;
+				Predicate<SettingsMapItem> controller1 = x => x.MapTo == MapTo.Controller1;
+				var earlier = settingsMap.Where(x => controller1(x)).ToArray();
+				settingsMap.RemoveAll(controller1);
+				try
+				{
+					SettingsManager.Options.AllowAutoHotkeyScripts = false;
+					var played = DeviceOnTwoTabsTest.NewGame();
+					SettingsManager.UserSettings.Items.Clear();
+					var devices = new[] { DeviceOnTwoTabsTest.NewDevice(LongName), DeviceOnTwoTabsTest.NewDevice("Pad") };
+					devices[0].DevManufacturer = "Thrustmaster";
+					devices[1].DevManufacturer = "Acme";
+					var rows = new List<UserSetting>();
+					foreach (var device in devices)
+					{
+						SettingsManager.UserDevices.Items.Add(device);
+						var row = DeviceOnTwoTabsTest.Map(played, device, MapTo.Controller1);
+						row.IsOnline = device == devices[0];
+						rows.Add(row);
+					}
+					SettingsManager.UpdateCurrentGame(played);
+					using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false, Width = 1400, Height = 1000 })
+					using (var pad = new PadControl(MapTo.Controller1) { Dock = DockStyle.Fill })
+					{
+						form.Controls.Add(pad);
+						pad.InitPadControl();
+						pad.UpdateSettingsMap();
+						pad.InitPadData();
+						form.Show();
+						pad.UpdateFromCurrentGame(rows[0].InstanceGuid);
+						Application.DoEvents();
+						Assert.AreSame(rows[0], pad.GetSelectedSetting(), "The first row is not selected, so the test shows nothing.");
+						test(pad, rows.ToArray(), devices);
+					}
+				}
+				finally
+				{
+					settingsMap.RemoveAll(controller1);
+					settingsMap.AddRange(earlier);
+					SettingsManager.Current.NotifySettingsStatus = status;
+					SettingsManager.Options.AllowAutoHotkeyScripts = scripts;
+					SettingsManager.CurrentGame = game;
+					SettingsManager.UserSettings.Items.Clear();
+					foreach (var item in settings)
+						SettingsManager.UserSettings.Items.Add(item);
+					SettingsManager.PadSettings.Items.Clear();
+					foreach (var item in pads)
+						SettingsManager.PadSettings.Items.Add(item);
+					SettingsManager.UserDevices.Items.Clear();
+					foreach (var item in listed)
+						SettingsManager.UserDevices.Items.Add(item);
+				}
+			});
+		}
+
+		/// <summary>The details panel's pairs, by name.</summary>
+		static Dictionary<string, string> Details(PadControl pad)
+		{
+			return pad.DeviceDetailsDataGridView.Rows.Cast<DataGridViewRow>()
+				.ToDictionary(x => (string)x.Cells[0].Value, x => (string)x.Cells[1].Value);
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
+		[Description("The list shows the On box and the product name and no other column; a name too long for it is cut short and read in full from the mouse")]
+		public void The_list_shows_the_on_box_and_the_name()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				var grid = pad.MappedDevicesDataGridView;
+				var shown = grid.Columns.Cast<DataGridViewColumn>().Where(x => x.Visible).OrderBy(x => x.DisplayIndex).Select(x => x.Name).ToArray();
+				CollectionAssert.AreEqual(new[] { "IsEnabledColumn", nameof(PadControl.ProductNameColumn) }, shown);
+				var name = grid.Columns[nameof(PadControl.ProductNameColumn)];
+				Assert.AreNotEqual(DataGridViewTriState.True, name.DefaultCellStyle.WrapMode, "A long name wraps instead of ending in an ellipsis.");
+				var row = grid.Rows.Cast<DataGridViewRow>().Single(x => ((UserSetting)x.DataBoundItem) == rows[0]);
+				var cell = row.Cells[name.Index];
+				Assert.AreEqual(LongName, cell.FormattedValue);
+				Assert.AreEqual(LongName, cell.ToolTipText, "The mouse does not read the long name in full.");
+			});
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
+		[Description("The details panel names the selected device's vendor, product, instance and setting IDs, source, map %, online state, connection and XInput place, follows the selection and the device's changes, and is blank for no selection; a click on it marks nothing")]
+		public void The_details_say_what_the_list_leaves_out()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				var names = Details(pad).Keys.ToArray();
+				CollectionAssert.AreEqual(new[] { "Vendor Name", "Product Name", "Instance ID", "Setting ID", "Source", "Mapped %", "Online", "Connection", "XInput" }, names);
+				var details = Details(pad);
+				Assert.AreEqual("Thrustmaster", details["Vendor Name"]);
+				Assert.AreEqual(LongName, details["Product Name"]);
+				Assert.AreEqual(EngineHelper.GetID(rows[0].InstanceGuid), details["Instance ID"]);
+				Assert.AreEqual(EngineHelper.GetID(rows[0].PadSettingChecksum), details["Setting ID"]);
+				Assert.AreEqual(AppHelper.GetInputSourceName(devices[0]), details["Source"]);
+				Assert.AreEqual(rows[0].Completion.ToString(), details["Mapped %"]);
+				Assert.AreEqual("Yes", details["Online"]);
+				Assert.AreEqual(AppHelper.GetXInputPlaces(devices[0]), details["XInput"]);
+				// Another row selected.
+				pad.UpdateFromCurrentGame(rows[1].InstanceGuid);
+				Application.DoEvents();
+				Assert.AreSame(rows[1], pad.GetSelectedSetting());
+				details = Details(pad);
+				Assert.AreEqual("Acme", details["Vendor Name"]);
+				Assert.AreEqual("Pad", details["Product Name"]);
+				Assert.AreEqual("No", details["Online"]);
+				// A change of the device while it is selected, which the page's update shows.
+				rows[1].IsOnline = true;
+				pad.UpdateDeviceDetails();
+				Assert.AreEqual("Yes", Details(pad)["Online"]);
+				// A click on the details marks nothing.
+				var grid = pad.DeviceDetailsDataGridView;
+				grid.Rows[2].Selected = true;
+				grid.Rows[3].Cells[1].Selected = true;
+				Assert.AreEqual(0, grid.SelectedCells.Count, "A click on the details marked a cell.");
+			});
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
+		[Description("A selected device shows its AHK name among the details while AutoHotkey scripts are allowed")]
+		public void The_details_name_the_script_while_scripts_are_allowed()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				SettingsManager.Options.AllowAutoHotkeyScripts = true;
+				var details = Details(pad);
+				Assert.IsTrue(details.ContainsKey("AHK"), "The details leave out the AHK name.");
+				SettingsManager.Options.AllowAutoHotkeyScripts = false;
+				Assert.IsFalse(Details(pad).ContainsKey("AHK"));
+			});
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
+		[Description("Ticking Enable turns the controller on for the game and unticking turns it off, as the interface tree sets the box, and the page's own showing of the game's switch changes nothing; Show XInput State is the option")]
+		public void The_check_boxes_act_as_they_are_ticked()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				var game = SettingsManager.CurrentGame;
+				var flag = AppHelper.GetMapFlag(MapTo.Controller1);
+				Assert.IsTrue(pad.EnableButton.Checked);
+				pad.EnableButton.Checked = false;
+				Assert.AreEqual(0, game.EnableMask & (int)flag, "Unticking Enable left the controller on for the game.");
+				pad.EnableButton.Checked = true;
+				Assert.AreEqual((int)flag, game.EnableMask & (int)flag, "Ticking Enable left the controller off for the game.");
+				var mask = game.EnableMask;
+				pad.UpdateFromCurrentGame();
+				Assert.AreEqual(mask, game.EnableMask, "Showing the game's switch changed the game.");
+				var option = SettingsManager.Options.GetXInputStates;
+				try
+				{
+					pad.GetXInputStatesCheckBox.Checked = !option;
+					Assert.AreEqual(!option, SettingsManager.Options.GetXInputStates, "Ticking Show XInput State changed no option.");
+					SettingsManager.Options.GetXInputStates = option;
+					Assert.AreEqual(option, pad.GetXInputStatesCheckBox.Checked, "The option does not show in the box.");
+				}
+				finally
+				{
+					SettingsManager.Options.GetXInputStates = option;
+				}
+				Assert.IsFalse(pad.AutoMapButton.Enabled, "Auto Map can be ticked, though nothing acts on it.");
+			});
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
+		[Description("The column holds Add and Remove above the list, Auto Map, Show XInput State and Enable below it, then the details, as one window each, the details one grid; the column stands left of the pages, 280 px at 100 %, and the bottom buttons run under both")]
+		public void The_column_holds_its_parts_in_order()
+		{
+			var faults = new List<string>();
+			foreach (var zoom in new[] { 1f, 1.25f, 1.5f })
+				ButtonIconTest.OnEverySurface(new Func<Control>[] { () => OptionsLayoutTest.MainWindowAtDefaultSize(new PadControl(MapTo.Controller1), "Controller 1") }, (form, when) =>
+				{
+					var window = (Form)form;
+					window.MinimumSize = Size.Empty;
+					var smallest = PadPageShortWindowTest.MinimumWindowSize();
+					window.Size = new Size((int)Math.Round(smallest.Width / ControlsHelper.DpiScale * zoom), (int)Math.Round(smallest.Height / ControlsHelper.DpiScale * zoom));
+					Application.DoEvents();
+					var page = PadPageShortWindowTest.Descendants(window).OfType<PadControl>().Single();
+					Func<Control, Rectangle> at = c => page.RectangleToClient(c.Parent.RectangleToScreen(c.Bounds));
+					var column = at(page.DeviceListPanel);
+					var tabs = at(page.PadTabControl);
+					var buttons = at(page.ButtonsPanel);
+					var add = at(page.AddMapButton);
+					var remove = at(page.RemoveMapButton);
+					var list = at(page.MappedDevicesDataGridView);
+					var auto = at(page.AutoMapButton);
+					var xinput = at(page.GetXInputStatesCheckBox);
+					var enable = at(page.EnableButton);
+					var details = at(page.DeviceDetailsDataGridView);
+					var wanted = (int)Math.Round(280 * zoom);
+					var line = string.Format("{0}: column {1}, tabs {2}, buttons {3}, add {4}, remove {5}, list {6}, auto {7}, xinput {8}, enable {9}, details {10}", when, column, tabs, buttons, add, remove, list, auto, xinput, enable, details);
+					TestContext.WriteLine(line);
+					if (Math.Abs(column.Width - wanted) > 0.1 * wanted)
+						faults.Add(line + ": the column is " + column.Width + " px wide, not " + wanted + ".");
+					if (column.Right > tabs.Left)
+						faults.Add(line + ": the column is not left of the pages.");
+					if (buttons.Left > column.Left || buttons.Right < tabs.Right || buttons.Top < Math.Max(column.Bottom, tabs.Bottom) - 1)
+						faults.Add(line + ": the bottom buttons do not run under the column and the pages.");
+					if (add.Bottom > list.Top || remove.Bottom > list.Top || add.Right > remove.Left)
+						faults.Add(line + ": Add and Remove are not side by side above the list.");
+					if (list.Bottom > auto.Top || auto.Bottom > xinput.Top || xinput.Bottom > enable.Top || enable.Bottom > details.Top)
+						faults.Add(line + ": the list, the three boxes and the details are not in order.");
+					if (details.Bottom > column.Bottom || list.Height < 3 * page.MappedDevicesDataGridView.RowTemplate.Height)
+						faults.Add(line + ": the column cuts its details or leaves the list no room for three rows.");
+					var windows = PadPageShortWindowTest.Descendants(page.DeviceListPanel).Count(x => x != page.DeviceListPanel && !(x.Parent is DataGridView));
+					if (windows > 8)
+						faults.Add(line + ": the column holds " + windows + " controls, more than the eight it was made with.");
+					var rows = page.GeneralTableLayoutPanel.GetRowHeights();
+					foreach (var spacer in new[] { 3, 8, 12 })
+						if (Math.Abs(rows[spacer] - 24 * zoom) > 0.1 * 24 * zoom)
+							faults.Add(line + ": the General page's gap " + spacer + " is " + rows[spacer] + " px, not " + 24 * zoom + ".");
+				}, zoom: zoom);
+			Assert.AreEqual(0, faults.Count, faults.Count + " fault(s):" + Environment.NewLine + string.Join(Environment.NewLine, faults));
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("At the window's smallest size, at the screen's scale, in both themes, the controller picture's body is as wide as the picture's width, within 2 %, so the rows beside it are tall enough for it, and covers no name or box beside it")]
+		public void The_controller_picture_fills_its_width_at_the_smallest_size()
+		{
+			var faults = new List<string>();
+			ButtonIconTest.OnEverySurface(new Func<Control>[] { () => OptionsLayoutTest.MainWindowAtDefaultSize(new PadControl(MapTo.Controller1), "Controller 1") }, (form, when) =>
+			{
+				var window = (Form)form;
+				window.MinimumSize = Size.Empty;
+				window.Size = PadPageShortWindowTest.MinimumWindowSize();
+				Application.DoEvents();
+				var page = PadPageShortWindowTest.Descendants(window).OfType<PadControl>().Single();
+				var picture = PadPageShortWindowTest.Descendants(page).OfType<XboxImageUserControl>().Single();
+				var body = picture.BodyBounds;
+				var wanted = XboxImageUserControl.DisplayWidth * ControlsHelper.DpiScale;
+				var line = string.Format("{0}: the picture is {1}, its body {2}, wanted {3:0} wide", when, picture.Size, body, wanted);
+				TestContext.WriteLine(line);
+				if (body.Width < wanted * 0.98)
+					faults.Add(line + ": the body is less than 98 % of it, so the picture is limited by its height.");
+				var inside = picture.RectangleToScreen(body);
+				foreach (var control in PadPageShortWindowTest.Descendants(page.GeneralTableLayoutPanel).Where(x => x != picture && x.Visible && x.Parent == page.GeneralTableLayoutPanel))
+				{
+					var box = control.Parent.RectangleToScreen(control.Bounds);
+					if (box.IntersectsWith(inside))
+						faults.Add(line + ": " + control.Name + " is over the picture's body.");
+				}
+			});
+			Assert.AreEqual(0, faults.Count, faults.Count + " fault(s):" + Environment.NewLine + string.Join(Environment.NewLine, faults));
+		}
+	}
+}

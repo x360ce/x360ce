@@ -308,8 +308,8 @@ namespace x360ce.Tests
 		static extern bool IsWindowVisible(IntPtr window);
 
 		[TestMethod, TestCategory("languages")]
-		[Description("The globe's menu lists the eleven languages, each in its own words with its flag, the one shown ticked")]
-		public void Globe_menu_lists_eleven_languages_with_flags()
+		[Description("The globe's menu lists the twelve languages, each in its own words with its flag, the one shown ticked")]
+		public void Globe_menu_lists_twelve_languages_with_flags()
 		{
 			Ui.OnUiThread(() =>
 			{
@@ -319,9 +319,9 @@ namespace x360ce.Tests
 					strip.Items.Add(button);
 					AppLanguages.FillMenu(button, x => { });
 					var items = button.DropDownItems.Cast<ToolStripMenuItem>().ToArray();
-					Assert.AreEqual(11, items.Length);
+					Assert.AreEqual(12, items.Length);
 					CollectionAssert.AreEqual(
-						new[] { "English", "中文", "Українська", "Español", "Português", "Deutsch", "日本語", "Français", "Polski", "한국어", "Türkçe" },
+						new[] { "English", "中文", "繁體中文", "Українська", "Español", "Português", "Deutsch", "日本語", "Français", "Polski", "한국어", "Türkçe" },
 						items.Select(x => x.Text).ToArray());
 					foreach (var item in items)
 					{
@@ -343,9 +343,38 @@ namespace x360ce.Tests
 			Assert.AreEqual("zh-Hans", AppLanguages.For(new CultureInfo("zh-CN")).Culture);
 			Assert.AreEqual("pt-BR", AppLanguages.For(new CultureInfo("pt-PT")).Culture);
 			Assert.AreEqual("uk", AppLanguages.For(new CultureInfo("uk-UA")).Culture);
-			Assert.IsNull(AppLanguages.For(new CultureInfo("zh-TW")), "Chinese in traditional characters is not offered.");
+			Assert.AreEqual("zh-Hans", AppLanguages.For(new CultureInfo("zh-SG")).Culture);
+			Assert.AreEqual("zh-Hans", AppLanguages.For(new CultureInfo("zh-Hans")).Culture);
+			Assert.AreEqual("zh-TW", AppLanguages.For(new CultureInfo("zh-TW")).Culture);
+			Assert.AreEqual("zh-TW", AppLanguages.For(new CultureInfo("zh-Hant")).Culture, "Chinese in traditional characters is the Taiwan one.");
+			Assert.AreEqual("zh-TW", AppLanguages.For(new CultureInfo("zh-HK")).Culture);
+			Assert.AreEqual("zh-TW", AppLanguages.For(new CultureInfo("zh-MO")).Culture);
 			Assert.IsNull(AppLanguages.For(new CultureInfo("ru-RU")));
 			Assert.AreEqual("ko", AppLanguages.For("ko").Culture, "A saved choice wins.");
+		}
+
+		[TestMethod, TestCategory("languages")]
+		[Description("The Taiwan language translates every text of the program, keeps every placeholder, new line and access key, and uses Traditional characters")]
+		public void Taiwan_language_translates_every_text()
+		{
+			var english = UiLanguage.Read(File.ReadAllText(Path.Combine(LanguagesFolder, "en.json"), Encoding.UTF8));
+			var taiwan = UiLanguage.Read(File.ReadAllText(Path.Combine(LanguagesFolder, "zh-TW.json"), Encoding.UTF8));
+			var translated = taiwan.Items.ToDictionary(x => x.Key);
+			var problems = new List<string>();
+			foreach (var item in english.Items)
+			{
+				UiLanguageEntry text;
+				if (!translated.TryGetValue(item.Key, out text) || text.Source != item.Source || string.IsNullOrEmpty(text.Text))
+					problems.Add(item.Key + " is not translated");
+				else if (text.Text.Count(c => c == '\n') != item.Source.Count(c => c == '\n'))
+					problems.Add(item.Key + " changes the lines");
+			}
+			Assert.AreEqual(0, problems.Count, string.Join(Environment.NewLine, problems.Take(30)));
+			Assert.AreEqual(english.Items.Count, taiwan.Items.Count, "The Taiwan language holds a text the program no longer has.");
+			// A few words the mainland writes in the Simplified way, which a Taiwan Windows never shows.
+			var mainland = new[] { "软件", "设置", "设备", "默认", "程序", "鼠标", "游戏", "数据", "信息" };
+			var found = taiwan.Items.Where(x => mainland.Any(y => x.Text.Contains(y))).Select(x => x.Key).ToList();
+			Assert.AreEqual(0, found.Count, "Simplified characters in: " + string.Join(", ", found.Take(10)));
 		}
 
 		/// <summary>The repository's Languages folder.</summary>

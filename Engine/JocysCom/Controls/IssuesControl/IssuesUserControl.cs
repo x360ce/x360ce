@@ -385,6 +385,7 @@ namespace JocysCom.ClassLibrary.Controls.IssuesControl
 		/// Drawn rather than described, because this is the one mark Windows uses everywhere for the
 		/// same thing, and a person reads it without being taught. Without it the prompt arrives after
 		/// the press, which reads as something having gone wrong rather than as the expected question.
+		/// The theme's button is painted first, so the shield lies on it and not under it.
 		/// </remarks>
 		private void WarningsDataGridView_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
 		{
@@ -401,6 +402,7 @@ namespace JocysCom.ClassLibrary.Controls.IssuesControl
 			var bounds = ShieldBounds(e.CellBounds, width);
 			if (bounds.IsEmpty)
 				return;
+			FormsTheme.PaintButtonCell(grid, e);
 			e.Graphics.DrawIcon(System.Drawing.SystemIcons.Shield, bounds);
 		}
 

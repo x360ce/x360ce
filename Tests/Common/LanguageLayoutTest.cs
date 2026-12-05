@@ -67,9 +67,13 @@ namespace x360ce.Tests
 					// At the window's size when it first opens, and at its smallest, both as many pixels as the program makes them
 					// at the zoom measured: the zoom is the font's, so the smallest size is the designer's at that zoom, not at
 					// the screen's own scale.
+					// The controller picture is as wide as the screen's scale makes it at any zoom, so the smallest window at another
+					// zoom is as much wider as the picture is wider than it would be at that zoom.
 					var designer = PadPageShortWindowTest.MinimumWindowSize();
-					var scale = (zoom > 0 ? zoom : JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale) / JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
-					var smallest = new Size((int)Math.Round(designer.Width * scale), (int)Math.Round(designer.Height * scale));
+					var dpi = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
+					var scale = (zoom > 0 ? zoom : dpi) / dpi;
+					var pictureExcess = (int)Math.Round(XboxImageUserControl.DisplayWidth * (dpi - (zoom > 0 ? zoom : dpi)));
+					var smallest = new Size((int)Math.Round(designer.Width * scale) + pictureExcess, (int)Math.Round(designer.Height * scale));
 					var sizes = new[] { form.Size, smallest };
 					foreach (var size in sizes)
 					{
@@ -248,10 +252,10 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("languages"), TestCategory("ui")]
-		[Description("In Chinese, Japanese and Korean, every page shows every control whole, at 100 % and 150 %")]
+		[Description("In Chinese (Simplified and Taiwan), Japanese and Korean, every page shows every control whole, at 100 % and 150 %")]
 		public void Chinese_Japanese_and_Korean_show_every_control_whole()
 		{
-			AssertWhole("zh-Hans", "ja", "ko");
+			AssertWhole("zh-Hans", "zh-TW", "ja", "ko");
 		}
 
 		[TestMethod, TestCategory("languages"), TestCategory("ui")]

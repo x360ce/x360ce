@@ -430,6 +430,7 @@ namespace x360ce.App.Controls
 			SettingsManager.LoadAndMonitor(x => x.EnableShowFormInfo, ShowFormInfoCheckBox);
 			SettingsManager.LoadAndMonitor(x => x.ShowTestButton, ShowTestButtonCheckBox);
 			SettingsManager.LoadAndMonitor(x => x.ReadEveryChange, ReadEveryChangeCheckBox);
+			SettingsManager.LoadAndMonitor(x => x.RawInputKeyboardMouse, RawInputKeyboardMouseCheckBox);
 			SettingsManager.LoadAndMonitor(x => x.HidHideConfigureAutomatically, HidHideConfigureAutomaticallyCheckBox);
 			SettingsManager.LoadAndMonitor(x => x.GuideButtonAction, GuideButtonActionTextBox);
 			SettingsManager.LoadAndMonitor(x => x.XInputEnabled, XInputEnableCheckBox);

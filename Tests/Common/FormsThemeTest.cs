@@ -5,6 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using x360ce.App.Controls;
@@ -49,6 +50,54 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
+		[Description("The Issues list's Solution buttons are drawn like other buttons in both themes: a BackgroundDark face, rounded, and the Administrator shield on the face of a fix that needs it")]
+		public void Issues_list_buttons_look_like_other_buttons()
+		{
+			OnUiThread(() =>
+			{
+				using (var form = new Form { ClientSize = new Size(800, 300), StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
+				using (var control = new JocysCom.ClassLibrary.Controls.IssuesControl.IssuesUserControl { Dock = DockStyle.Fill })
+				{
+					form.Controls.Add(control);
+					var grid = (DataGridView)control.Controls.Find(nameof(JocysCom.ClassLibrary.Controls.IssuesControl.IssuesUserControl.WarningsDataGridView), true).Single();
+					form.Show();
+					control.Warnings.Add(new JocysCom.ClassLibrary.Controls.IssuesControl.IssueItem { Name = "Issue", FixName = "Fix", FixNeedsAdmin = true, Severity = JocysCom.ClassLibrary.Controls.IssuesControl.IssueSeverity.Moderate });
+					for (var i = 0; i < 40 && grid.Rows.Count < 1; i++)
+					{
+						Application.DoEvents();
+						System.Threading.Thread.Sleep(50);
+					}
+					Assert.AreEqual(1, grid.Rows.Count, "The grid did not build its row, so this proves nothing.");
+					foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+					{
+						FormsTheme.SetTheme(theme);
+						FormsTheme.Apply(form);
+						Application.DoEvents();
+						grid.ClearSelection();
+						var cell = grid.GetCellDisplayRectangle(grid.Columns["SolutionColumn"].Index, 0, false);
+						Assert.IsFalse(cell.IsEmpty, theme + ": the grid shows no Solution button.");
+						using (var bitmap = new Bitmap(grid.Width, grid.Height))
+						{
+							grid.DrawToBitmap(bitmap, new Rectangle(Point.Empty, grid.Size));
+							var face = FormsTheme.GetColor("BackgroundDark");
+							var drawn = bitmap.GetPixel(cell.X + cell.Width / 4, cell.Y + cell.Height / 2);
+							Assert.AreEqual(face.ToArgb(), drawn.ToArgb(), theme + ": the Solution button's face is " + ColorTranslator.ToHtml(drawn) + ", not BackgroundDark.");
+							var shield = JocysCom.ClassLibrary.Controls.IssuesControl.IssuesUserControl.ShieldBounds(cell,
+								TextRenderer.MeasureText("Fix", grid.Font).Width);
+							Assert.IsFalse(shield.IsEmpty, theme + ": the button leaves no room for the shield, so this proves nothing.");
+							var inks = 0;
+							for (var x = shield.Left; x < shield.Right; x++)
+								for (var y = shield.Top; y < shield.Bottom; y++)
+									if (bitmap.GetPixel(x, y).ToArgb() != face.ToArgb())
+										inks++;
+							Assert.IsTrue(inks > shield.Width * shield.Height / 4, theme + ": the Administrator shield is not drawn on the button, " + inks + " pixels differ from its face.");
+						}
+					}
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("interface")]
 		[Description("The dark colours are the ones of the WPF dark theme the program carries")]
 		public void Dark_colours_come_from_the_wpf_theme()
 		{
@@ -58,7 +107,7 @@ namespace x360ce.Tests
 				"ForegroundGray", "SelectedBackground", "SelectedForeground", "BackgroundHelp", "ColorBrand",
 				"ForegroundSuccess", "ForegroundWarning", "ForegroundLink", "BackgroundTabSelected", "ForegroundTab", "ForegroundTabSelected",
 				"MouseOverBackground", "BackgroundDarkPressed", "ForegroundCaution", "ForegroundInformation", "ForegroundActive",
-				"ForegroundOutput", "ForegroundCode", "ForegroundCommand", "ColorNormal", "ColorActive", "ColorCurve",
+				"ForegroundOutput", "ForegroundCode", "ForegroundCommand", "ColorCurve",
 				"BackgroundHeader", "BorderField", "BorderCheck", "BorderShadow", "BorderHighlight",
 			};
 			foreach (var key in keys)
@@ -251,13 +300,13 @@ namespace x360ce.Tests
 						FormsTheme.Apply(form);
 						var palette = theme == ThemeType.Dark ? FormsTheme.Palette : FormsTheme.LightPalette;
 						var rail = TrackCentre(track);
-						Assert.AreEqual(palette["BorderDark"].ToArgb(), rail.ToArgb(), "The slider's track is not Default.xaml's in the " + theme + " theme: " + rail);
+						Assert.AreEqual(palette["BackgroundDark"].ToArgb(), rail.ToArgb(), "The slider's track is not Default.xaml's in the " + theme + " theme: " + rail);
 						using (var bitmap = new Bitmap(progress.Width, progress.Height))
 						{
 							progress.DrawToBitmap(bitmap, new Rectangle(Point.Empty, progress.Size));
 							var done = bitmap.GetPixel(progress.Width / 4, progress.Height / 2);
 							var left = bitmap.GetPixel(progress.Width * 3 / 4, progress.Height / 2);
-							Assert.AreEqual(palette["ColorActive"].ToArgb(), done.ToArgb(), "The progress made is not Default.xaml's colour in the " + theme + " theme: " + done);
+							Assert.AreEqual(FormsTheme.GetColor("ColorActive").ToArgb(), done.ToArgb(), "The progress made is not Default.xaml's colour in the " + theme + " theme: " + done);
 							Assert.AreEqual(palette["BackgroundDark"].ToArgb(), left.ToArgb(), "The progress bar's track is not Default.xaml's in the " + theme + " theme: " + left);
 						}
 					}
@@ -774,6 +823,57 @@ namespace x360ce.Tests
 					Assert.AreEqual(0, problems.Count, string.Join(Environment.NewLine, problems));
 				}
 			});
+		}
+
+		[TestMethod, TestCategory("interface")]
+		[Description("A group's frame is a groove cut into the page at 100, 125, 150 and 200 %: its dark line is darker than the page and its light line lighter, in the dark theme, and the light theme's lines are #CCCCCC and #FFFFFF")]
+		public void Group_frame_is_a_groove_in_the_page_at_every_scale()
+		{
+			var paint = typeof(FormsTheme).GetMethod("GroupBox_Paint", BindingFlags.Static | BindingFlags.NonPublic);
+			Assert.IsNotNull(paint, "The theme no longer draws a group box in a method of that name.");
+			var problems = new System.Collections.Generic.List<string>();
+			OnUiThread(() =>
+			{
+				foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+					foreach (var dpi in new[] { 96, 120, 144, 192 })
+					{
+						var at = string.Format("{0} at {1} %: ", theme, dpi * 100 / 96);
+						var scale = dpi / 96f;
+						var line = Math.Max(1, (int)Math.Floor(scale));
+						using (var form = new Form { ClientSize = new Size(260, 120), StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false, Font = new Font("Segoe UI", 9f) })
+						{
+							var group = new GroupBox { Text = "Guide Button", Location = new Point(10, 10), Size = new Size((int)Math.Round(200 * scale), (int)Math.Round(90 * scale)) };
+							form.Controls.Add(group);
+							form.Show();
+							FormsTheme.SetTheme(theme);
+							FormsTheme.Apply(form);
+							using (var picture = new Bitmap(group.Width, group.Height))
+							{
+								picture.SetResolution(dpi, dpi);
+								using (var g = Graphics.FromImage(picture))
+								{
+									g.Clear(group.BackColor);
+									paint.Invoke(null, new object[] { group, new PaintEventArgs(g, new Rectangle(Point.Empty, group.Size)) });
+								}
+								// Along the frame's top line, clear of the caption: the dark line, then the light line below it.
+								var x = group.Width - 30 * line;
+								var y = group.Font.Height / 2;
+								var dark = picture.GetPixel(x, y);
+								var light = picture.GetPixel(x, y + line);
+								var page = group.BackColor;
+								if (dark.GetBrightness() >= page.GetBrightness())
+									problems.Add(at + "the frame's dark line " + Hex(dark) + " is not darker than the page " + Hex(page) + ", so no groove shows.");
+								if (light.GetBrightness() <= page.GetBrightness())
+									problems.Add(at + "the frame's light line " + Hex(light) + " is not lighter than the page " + Hex(page) + ".");
+								if (theme == ThemeType.Light && (dark.ToArgb() != Color.FromArgb(0xCC, 0xCC, 0xCC).ToArgb() || light.ToArgb() != Color.White.ToArgb()))
+									problems.Add(at + "the frame's lines are " + Hex(dark) + " and " + Hex(light) + ", not #CCCCCC and #FFFFFF.");
+								if (theme == ThemeType.Dark && (dark.ToArgb() != FormsTheme.Palette["BorderShadow"].ToArgb() || light.ToArgb() != FormsTheme.Palette["BorderHighlight"].ToArgb()))
+									problems.Add(at + "the frame's lines are " + Hex(dark) + " and " + Hex(light) + ", not the theme's BorderShadow and BorderHighlight.");
+							}
+						}
+					}
+			});
+			Assert.AreEqual(0, problems.Count, string.Join(Environment.NewLine, problems));
 		}
 
 		/// <summary>The size of the box the theme draws a check box or radio button with: Default.xaml's, beside the control's text.</summary>
@@ -1633,13 +1733,13 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("Every tool bar on a controller's page is in the font of what it stands on, as a WPF tool bar is")]
+		[Description("Every tool bar on the Devices page is in the font of what it stands on, as a WPF tool bar is")]
 		public void Tool_bars_take_the_font_of_their_page()
 		{
 			OnUiThread(() =>
 			{
 				using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
-				using (var page = new x360ce.App.Controls.PadControl(x360ce.Engine.MapTo.Controller1))
+				using (var page = new x360ce.App.Controls.UserDevicesUserControl())
 				{
 					page.Dock = DockStyle.Fill;
 					form.ClientSize = page.Size;
@@ -1661,7 +1761,7 @@ namespace x360ce.Tests
 		{
 			OnUiThread(() =>
 			{
-				using (var page = new x360ce.App.Controls.PadControl(x360ce.Engine.MapTo.Controller1))
+				using (var page = new x360ce.App.Controls.UserDevicesUserControl())
 				{
 					// The main window enlarges every picture once its pages exist, and the header's buttons show their 16-pixel
 					// pictures at their own size, which that enlarges by the screen's scale.

@@ -153,7 +153,7 @@ namespace x360ce.Tests
 				// column and every cell under it unreadable to anything not looking at the icons.
 				Assert.AreEqual(0, headers.Count(x => x.Length == 0),
 					"The device list has a column with no heading, so its cells cannot be told apart.");
-				foreach (var expected in new[] { "Online", "Connection", "Enabled" })
+				foreach (var expected in new[] { "Enabled", "Product Name" })
 					Assert.IsTrue(headers.Contains(expected),
 						"The device list has no \"" + expected + "\" column heading.");
 			}

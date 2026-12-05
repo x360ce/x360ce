@@ -1,4 +1,35 @@
-﻿## [4.32.25.0] - 2026-11-29
+﻿## [4.33.34.0] - 2026-12-05
+
+- Fixed: Ticking Centering spring no longer stops the wheel responding.
+- Fixed: A wheel driver that stops answering no longer stops other controllers.
+- Fixed: Switching theme no longer leaks memory on the Buttons tab.
+- Fixed: Tabs on several rows are drawn whole.
+- Fixed: Pages are no longer cut off under two rows of tabs.
+- Fixed: Every control shows the same dotted focus outline.
+- Fixed: Group boxes show their groove in the dark theme.
+- Fixed: A part set by a formula lights green like any other.
+- Fixed: A controller with no device online no longer shows invented stick values.
+- Changed: Brighter red, green and blue in both themes.
+- Changed: A part with nothing mapped shows a grey zero.
+- Changed: Slider tracks are lighter and a grabbed thumb is blue.
+- Changed: Preset, Game Controllers, DX Tweak and language buttons have new icons.
+- Changed: The Map % column is now called Mapped %.
+- Changed: Charts and live values share one red, green and blue.
+- Changed: Buttons in the Issues list look like other buttons.
+- Changed: The device list stands left of the pages, with details below it.
+- Changed: A larger controller picture on the General tab.
+- Changed: Buttons tab pictures stay sharp and turn green when pressed.
+- Changed: A redrawn controller picture shows all its parts when pointed at.
+- Changed: Places a dragged input can land turn blue.
+- Changed: Open hand over inputs, closed hand while dragging, stop sign if refused.
+- Added: Inputs can be dropped onto the controller picture.
+- Added: Traditional Chinese (Taiwan) language.
+- Added: Each keyboard and mouse can be mapped on its own.
+- Added: A Raw Input option for keyboards and mice, off by default.
+- Added: Save Preset and Load Preset use YAML, XML, JSON and SDL files.
+- Added: Click a percentage box beside a slider to type its value.
+
+## [4.32.25.0] - 2026-11-29
 
 - Fixed: The D-Pad box takes only a whole POV when an input is dropped on it.
 - Fixed: The GTA V page links Script Hook V .NET Enhanced to its GitHub releases, and Script Hook V over https.

@@ -331,11 +331,11 @@ namespace x360ce.Tests
 		/// <summary>
 		/// The middle of a button as drawn: the centre of the pixels its cap covers, each counted by how much of it the cap
 		/// covers. The cap's grey and the grey round it are the commonest just inside and just outside its rim; a pixel
-		/// between the two is that far covered, and one darker than the cap wholly, so a letter on the cap, or the Guide's
-		/// logo on its lighter disc, counts as cap and pulls nothing off the middle. The Guide's disc lies between its logo
-		/// and a ring only 12 mm wide each, a pixel and a half at 100 %, so its rim cannot be told from their edges, but its
-		/// covered pixels can. Back and Start are rounded bars, whose middle this is too. The guess then moves to the centre
-		/// found and the cap is measured again, three times.
+		/// between the two is that far covered, and one darker than the cap wholly, so a letter on the cap counts as cap and
+		/// pulls nothing off the middle. The Guide is measured by its dark ring alone, the ring's outer edge being its rim and
+		/// the pixels more than 4 inside it left out, so its logo pulls nothing off the middle either. Back and Start are
+		/// rounded bars, whose middle this is too. The guess then moves to the centre found and the cap is measured again,
+		/// three times.
 		/// </summary>
 		/// <param name="guess">A first guess at the middle, in the picture's pixels.</param>
 		/// <param name="pixelsPerMm">Pixels to a millimetre of the art.</param>
@@ -343,10 +343,11 @@ namespace x360ce.Tests
 		{
 			var guide = code == MapCode.ButtonGuide;
 			var menu = code == MapCode.ButtonBack || code == MapCode.ButtonStart;
-			// The rim's nearest and farthest from the middle, in millimetres: a face button's cap 70.9 round, the Guide's disc
-			// 112.5, and Back's and Start's bar 106 by 83.
-			var near = (guide ? 112.5f : menu ? 41.5f : 70.9f) * pixelsPerMm;
-			var far = (guide ? 112.5f : menu ? 53f : 70.9f) * pixelsPerMm;
+			// The rim's nearest and farthest from the middle, in millimetres: a face button's cap 70.9 round, the Guide's ring
+			// 99.5, and Back's and Start's bar 106 by 83.
+			var near = (guide ? 99.5f : menu ? 41.5f : 70.9f) * pixelsPerMm;
+			var far = (guide ? 99.5f : menu ? 53f : 70.9f) * pixelsPerMm;
+			var inner = guide ? far - 4 : 0.0;
 			var rgb = Pixels(bitmap);
 			var brightness = new int[bitmap.Width * bitmap.Height];
 			for (var i = 0; i < brightness.Length; i++)
@@ -364,7 +365,8 @@ namespace x360ce.Tests
 					for (var x = 0; x < bitmap.Width; x++)
 					{
 						double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-						if (dx * dx + dy * dy > reach * reach)
+						var squared = dx * dx + dy * dy;
+						if (squared > reach * reach || squared < inner * inner)
 							continue;
 						var w = Math.Max(0, Math.Min(1, (round - brightness[y * bitmap.Width + x]) / (double)(round - cap)));
 						sum += w;

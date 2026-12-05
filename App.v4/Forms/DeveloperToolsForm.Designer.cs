@@ -112,7 +112,7 @@
 			this.InformationButton.Location = new System.Drawing.Point(3, 3);
 			this.InformationButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.InformationButton.Name = "InformationButton";
-			this.InformationButton.Size = new System.Drawing.Size(115, 23);
+			this.InformationButton.Size = new System.Drawing.Size(115, 24);
 			this.InformationButton.TabIndex = 0;
 			this.InformationButton.Text = "Information";
 			this.InformationButton.UseVisualStyleBackColor = true;
@@ -124,7 +124,7 @@
 			this.WarningButton.Location = new System.Drawing.Point(124, 3);
 			this.WarningButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.WarningButton.Name = "WarningButton";
-			this.WarningButton.Size = new System.Drawing.Size(115, 23);
+			this.WarningButton.Size = new System.Drawing.Size(115, 24);
 			this.WarningButton.TabIndex = 1;
 			this.WarningButton.Text = "Warning";
 			this.WarningButton.UseVisualStyleBackColor = true;
@@ -136,7 +136,7 @@
 			this.ErrorButton.Location = new System.Drawing.Point(245, 3);
 			this.ErrorButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.ErrorButton.Name = "ErrorButton";
-			this.ErrorButton.Size = new System.Drawing.Size(115, 23);
+			this.ErrorButton.Size = new System.Drawing.Size(115, 24);
 			this.ErrorButton.TabIndex = 2;
 			this.ErrorButton.Text = "Error";
 			this.ErrorButton.UseVisualStyleBackColor = true;
@@ -148,7 +148,7 @@
 			this.QuestionButton.Location = new System.Drawing.Point(366, 3);
 			this.QuestionButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.QuestionButton.Name = "QuestionButton";
-			this.QuestionButton.Size = new System.Drawing.Size(116, 23);
+			this.QuestionButton.Size = new System.Drawing.Size(116, 24);
 			this.QuestionButton.TabIndex = 3;
 			this.QuestionButton.Text = "Question";
 			this.QuestionButton.UseVisualStyleBackColor = true;
@@ -160,7 +160,7 @@
 			this.ExceptionButton.Location = new System.Drawing.Point(3, 32);
 			this.ExceptionButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.ExceptionButton.Name = "ExceptionButton";
-			this.ExceptionButton.Size = new System.Drawing.Size(115, 23);
+			this.ExceptionButton.Size = new System.Drawing.Size(115, 24);
 			this.ExceptionButton.TabIndex = 4;
 			this.ExceptionButton.Text = "Exception";
 			this.ExceptionButton.UseVisualStyleBackColor = true;
@@ -172,7 +172,7 @@
 			this.ErrorReportButton.Location = new System.Drawing.Point(124, 32);
 			this.ErrorReportButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.ErrorReportButton.Name = "ErrorReportButton";
-			this.ErrorReportButton.Size = new System.Drawing.Size(115, 23);
+			this.ErrorReportButton.Size = new System.Drawing.Size(115, 24);
 			this.ErrorReportButton.TabIndex = 5;
 			this.ErrorReportButton.Text = "Error Report...";
 			this.ErrorReportButton.UseVisualStyleBackColor = true;
@@ -184,7 +184,7 @@
 			this.CompressXmlResourcesButton.Location = new System.Drawing.Point(12, 66);
 			this.CompressXmlResourcesButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.CompressXmlResourcesButton.Name = "CompressXmlResourcesButton";
-			this.CompressXmlResourcesButton.Size = new System.Drawing.Size(168, 23);
+			this.CompressXmlResourcesButton.Size = new System.Drawing.Size(168, 24);
 			this.CompressXmlResourcesButton.TabIndex = 1;
 			this.CompressXmlResourcesButton.Text = "Compress XML Resources";
 			this.CompressXmlResourcesButton.UseVisualStyleBackColor = true;

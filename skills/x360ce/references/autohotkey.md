@@ -20,6 +20,8 @@ XButton2 up::dev.b2 := 0
 One script reaches every device on every controller tab, whether x360ce reads it through DirectInput, Raw Input or a
 plugin. It can start and stop while x360ce runs; nothing is copied into games.
 
+A key or click a script sends is never read from a keyboard or mouse row: with `Read each keyboard and mouse on its own (Raw Input)` on, x360ce reads only real keyboards and mice, as Windows reports them.
+
 ## Turning it on
 
 1. `[Options]` tab → `[Plugins]` → tick `Allow AutoHotkey scripts`. x360ce writes `x360ce.ahk` to

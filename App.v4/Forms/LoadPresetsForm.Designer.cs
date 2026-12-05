@@ -164,7 +164,7 @@
 			this.CloseButton.AutoSize = true;
 			this.CloseButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
 			this.CloseButton.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-			this.CloseButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.CloseButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.CloseButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.CloseButton.Name = "CloseButton";
 			this.CloseButton.TabIndex = 4;
@@ -175,7 +175,7 @@
 			//
 			this.OkButton.AutoSize = true;
 			this.OkButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.OkButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.OkButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.OkButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.OkButton.Name = "OkButton";
 			this.OkButton.TabIndex = 3;
@@ -188,7 +188,7 @@
 			//
 			this.OpenFileButton.AutoSize = true;
 			this.OpenFileButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.OpenFileButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.OpenFileButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.OpenFileButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.OpenFileButton.Name = "OpenFileButton";
 			this.OpenFileButton.TabIndex = 0;
@@ -202,7 +202,7 @@
 			this.CopyPresetButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
 			this.CopyPresetButton.Image = global::x360ce.App.Properties.Resources.copy_32x32;
 			this.CopyPresetButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.CopyPresetButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.CopyPresetButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.CopyPresetButton.Name = "CopyPresetButton";
 			this.CopyPresetButton.TabIndex = 1;
 			this.CopyPresetButton.Text = "Copy Preset";
@@ -215,7 +215,7 @@
 			this.CopyPresetFormatButton.AutoSize = true;
 			this.CopyPresetFormatButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
 			this.CopyPresetFormatButton.Margin = new System.Windows.Forms.Padding(0, 8, 0, 0);
-			this.CopyPresetFormatButton.MinimumSize = new System.Drawing.Size(20, 23);
+			this.CopyPresetFormatButton.MinimumSize = new System.Drawing.Size(20, 0);
 			this.CopyPresetFormatButton.Name = "CopyPresetFormatButton";
 			this.CopyPresetFormatButton.TabIndex = 2;
 			this.CopyPresetFormatButton.Text = "▾";

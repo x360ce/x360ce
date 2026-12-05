@@ -144,8 +144,10 @@ namespace x360ce.App.Controls
 			if (width <= 0)
 				return;
 			var widest = new System.Drawing.Size(width, 0);
-			if (ScriptsNoteLabel.MaximumSize != widest)
-				ScriptsNoteLabel.MaximumSize = widest;
+			if (ScriptsNoteLabel.MaximumSize == widest)
+				return;
+			ScriptsNoteLabel.MaximumSize = widest;
+			MainTableLayoutPanel.PerformLayout();
 		}
 
 		bool _refreshing;

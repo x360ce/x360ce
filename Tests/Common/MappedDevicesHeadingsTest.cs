@@ -1,6 +1,7 @@
 // @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadControl.Designer.cs
 // @area: mapping   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using System.Linq;
 using System.Windows.Forms;
 using x360ce.App;
 using x360ce.App.Controls;
@@ -10,8 +11,8 @@ namespace x360ce.Tests
 {
 	/// <summary>
 	/// The list of devices on a controller tab heads its icon columns as the Devices page does, short or blank, while a
-	/// screen reader still hears each column's full name, and shows the AHK column, before Instance ID, while AutoHotkey
-	/// scripts are allowed.
+	/// screen reader still hears each column's full name, and the details below it name the AHK column's pair, before
+	/// Instance ID, while AutoHotkey scripts are allowed.
 	/// </summary>
 	[TestClass]
 	public class MappedDevicesHeadingsTest
@@ -38,9 +39,26 @@ namespace x360ce.Tests
 			});
 		}
 
+		[TestMethod, TestCategory("mapping"), TestCategory("accessibility")]
+		[Description("The list's On column is the device's Enabled box, and still gives a screen reader its full name")]
+		public void The_on_column_is_the_enabled_box()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var pad = new PadControl(MapTo.Controller1))
+				{
+					var enabled = pad.MappedDevicesDataGridView.Columns["IsEnabledColumn"];
+					Assert.IsInstanceOfType(enabled, typeof(DataGridViewCheckBoxColumn));
+					Assert.AreEqual("On", enabled.HeaderText);
+					Assert.AreEqual("Enabled", enabled.HeaderCell.AccessibilityObject.Name, "A screen reader does not hear the Enabled column's name.");
+					Assert.AreEqual("Enabled", enabled.ToolTipText, "The short heading does not name its column on hover.");
+				}
+			});
+		}
+
 		[TestMethod, TestCategory("mapping")]
-		[Description("The AHK column sits before Instance ID and shows while AutoHotkey scripts are allowed")]
-		public void AHK_column_shows_while_scripts_are_allowed()
+		[Description("The AHK column sits before Instance ID and stays out of the list; the details name its pair while AutoHotkey scripts are allowed")]
+		public void AHK_name_shows_in_the_details_while_scripts_are_allowed()
 		{
 			Ui.OnUiThread(() =>
 			{
@@ -54,11 +72,14 @@ namespace x360ce.Tests
 						var ahk = grid.Columns[nameof(PadControl.ScriptNameColumn)];
 						Assert.AreEqual("AHK", ahk.HeaderText);
 						Assert.AreEqual(grid.Columns[nameof(PadControl.InstanceIdColumn)].DisplayIndex - 1, ahk.DisplayIndex, "The AHK column is not just before Instance ID.");
-						Assert.IsFalse(ahk.Visible, "The AHK column shows while scripts are not allowed.");
+						var details = pad.DeviceDetailsDataGridView.Rows.Cast<DataGridViewRow>();
+						Assert.IsFalse(ahk.Visible, "The list is too narrow for the AHK column.");
+						Assert.IsFalse(details.Any(x => x.Tag == ahk), "The details name the AHK name while scripts are not allowed.");
 						SettingsManager.Options.AllowAutoHotkeyScripts = true;
-						Assert.IsTrue(ahk.Visible, "Allowing scripts did not show the AHK column.");
+						Assert.IsFalse(ahk.Visible, "Allowing scripts put the AHK column in the narrow list.");
+						Assert.IsTrue(details.Any(x => x.Tag == ahk), "Allowing scripts did not add the AHK name to the details.");
 						SettingsManager.Options.AllowAutoHotkeyScripts = false;
-						Assert.IsFalse(ahk.Visible, "Not allowing scripts did not hide the AHK column.");
+						Assert.IsFalse(details.Any(x => x.Tag == ahk), "Not allowing scripts did not take the AHK name from the details.");
 					}
 				}
 				finally

@@ -1,6 +1,5 @@
 using JocysCom.ClassLibrary.Controls.UiTree;
 using JocysCom.ClassLibrary.Controls;
-using JocysCom.ClassLibrary.Controls.Themes;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -333,12 +332,6 @@ namespace x360ce.App.Controls
 		readonly Stopwatch _clock = new Stopwatch();
 		bool _playing;
 
-		/// <summary>True from Play until the script ends or Play is pressed again.</summary>
-		public bool IsPlaying
-		{
-			get { return _playing; }
-		}
-
 		/// <summary>Plays the script once from its start, as when a style is chosen, unless Windows' Show animations is off.</summary>
 		public void PlayChosenStyle()
 		{
@@ -529,7 +522,7 @@ namespace x360ce.App.Controls
 			using (var line = new Pen(SystemColors.ControlDark, Math.Max(1f, unit / 2)))
 			using (var ink = new Pen(SystemColors.ControlText, Math.Max(1f, unit / 2)))
 			using (var field = new SolidBrush(SystemColors.Window))
-			using (var lit = new SolidBrush(FormsTheme.GetColor("ColorActive")))
+			using (var lit = new SolidBrush(PadControlImager.LightColor(NavImageType.Active)))
 			{
 				if (_run.Stick.Settings.Style == MouseStyle.Screen)
 					DrawScreen(g, pad, unit, line, ink, field);
