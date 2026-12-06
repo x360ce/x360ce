@@ -348,7 +348,7 @@ namespace x360ce.App.Controls
 
 		void setLabelColor(bool on, Control label)
 		{
-			var c = on ? AppHelper.ChartReadingColor : SystemColors.ControlText;
+			var c = on ? AppHelper.VirtualOutputColor : SystemColors.ControlText;
 			if (label.ForeColor != c)
 				label.ForeColor = c;
 		}

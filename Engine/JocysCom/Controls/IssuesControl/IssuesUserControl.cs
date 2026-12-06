@@ -356,12 +356,11 @@ namespace JocysCom.ClassLibrary.Controls.IssuesControl
 		/// <summary>Space between the shield and the label it belongs to.</summary>
 		const int ShieldGap = 3;
 
-		/// <summary>Where the shield goes on a button whose label is centred.</summary>
+		/// <summary>Where the shield goes on a button: the shield and its label stand side by side, centred together.</summary>
 		/// <remarks>
-		/// Worked out from where the label actually lands, not from the edge of the cell. The button
-		/// centres its own label, so the only place certain to be free is immediately beside it: an icon
-		/// at a fixed distance from the left is under the label as soon as the label grows or the column
-		/// narrows, which is what happened.
+		/// Worked out from where the label actually lands, not from the edge of the cell: the label is drawn
+		/// <see cref="ShieldTextShift"/> to the right of the middle, so the shield is always immediately beside it
+		/// and never under it, whatever the label's length or the column's width.
 		///
 		/// Empty when the label leaves no room. Losing the warning in a column too narrow to hold it is
 		/// better than drawing it over the word it is warning about.
@@ -370,14 +369,20 @@ namespace JocysCom.ClassLibrary.Controls.IssuesControl
 		/// <param name="textWidth">Width of the label, as it will be drawn.</param>
 		public static System.Drawing.Rectangle ShieldBounds(System.Drawing.Rectangle cell, int textWidth)
 		{
-			var textLeft = cell.Left + (cell.Width - textWidth) / 2;
-			var left = textLeft - ShieldSize - ShieldGap;
+			var left = cell.Left + (cell.Width - textWidth - ShieldSize - ShieldGap) / 2;
 			if (left < cell.Left + ShieldGap)
 				return System.Drawing.Rectangle.Empty;
 			return new System.Drawing.Rectangle(
 				left,
 				cell.Top + (cell.Height - ShieldSize) / 2,
 				ShieldSize, ShieldSize);
+		}
+
+		/// <summary>How far to the right of the middle the label of a button with a shield is drawn, so the shield and the label are centred together.</summary>
+		public static int ShieldTextShift(System.Drawing.Rectangle cell, int textWidth)
+		{
+			var shield = ShieldBounds(cell, textWidth);
+			return shield.IsEmpty ? 0 : shield.Left + ShieldSize + ShieldGap - (cell.Left + (cell.Width - textWidth) / 2);
 		}
 
 		/// <summary>Puts the Windows shield on a fix that will ask for Administrator.</summary>
@@ -402,7 +407,7 @@ namespace JocysCom.ClassLibrary.Controls.IssuesControl
 			var bounds = ShieldBounds(e.CellBounds, width);
 			if (bounds.IsEmpty)
 				return;
-			FormsTheme.PaintButtonCell(grid, e);
+			FormsTheme.PaintButtonCell(grid, e, ShieldTextShift(e.CellBounds, width));
 			e.Graphics.DrawIcon(System.Drawing.SystemIcons.Shield, bounds);
 		}
 

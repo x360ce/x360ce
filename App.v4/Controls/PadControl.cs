@@ -30,6 +30,8 @@ namespace x360ce.App.Controls
 			// Forms scales their room with the page's other sizes.
 			SuspendLayout();
 			InitializeComponent();
+			AppHelper.AlignCheckBoxColumnsLeft(MappedDevicesDataGridView);
+			AddActivityColumn();
 			var designMode = ControlsHelper.IsDesignMode(this);
 			if (!designMode)
 				AddValueLabels();
@@ -168,6 +170,7 @@ namespace x360ce.App.Controls
 			IconColumnHeaderCell.Apply(IsOnlineColumn, "Online");
 			IconColumnHeaderCell.Apply(ConnectionClassColumn, "Connection");
 			IconColumnHeaderCell.Apply(IsEnabledColumn, "Enabled");
+			AppHelper.AlignCheckBoxColumnsLeft(MappedDevicesDataGridView);
 			UpdateScriptColumn();
 			// Axis to Button DeadZones
 			AxisToButtonADeadZonePanel.MonitorComboBox = ButtonAComboBox;
@@ -336,10 +339,80 @@ namespace x360ce.App.Controls
 			}
 		}
 
+		/// <summary>The last, narrow column of the device list: green while any control of its device is pressed or moved.</summary>
+		DataGridViewTextBoxColumn ActivityColumn;
+
+		void AddActivityColumn()
+		{
+			ActivityColumn = new DataGridViewTextBoxColumn
+			{
+				Name = nameof(ActivityColumn),
+				HeaderText = "",
+				AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+				Resizable = DataGridViewTriState.False,
+				SortMode = DataGridViewColumnSortMode.NotSortable,
+				ReadOnly = true,
+				MinimumWidth = 4,
+				Width = 8,
+			};
+			ActivityColumn.HeaderCell.ToolTipText = "";
+			MappedDevicesDataGridView.Columns.Add(ActivityColumn);
+		}
+
+		/// <summary>What the activity column needs of one device: the chips that say whether any of its controls is in use.</summary>
+		sealed class DeviceActivity
+		{
+			public List<InputChip> Chips;
+			public int Buttons, Axes, Sliders, Povs;
+			public bool Active;
+		}
+
+		readonly Dictionary<Guid, DeviceActivity> _Activity = new Dictionary<Guid, DeviceActivity>();
+
+		/// <summary>Reads every listed device for a pressed button, a moved axis or slider or a pushed hat, and shows it in the activity column.</summary>
+		/// <remarks>
+		/// The chips are the ones the Source Input panel lights, one set for each listed device, so a control counts as in use
+		/// here exactly when it lights there. It tells a person moving a control of a device which is not the one selected.
+		/// </remarks>
+		void UpdateDeviceActivity()
+		{
+			var grid = MappedDevicesDataGridView;
+			var changed = false;
+			for (var r = 0; r < grid.Rows.Count; r++)
+			{
+				var item = AppHelper.BoundItem<Engine.Data.UserSetting>(grid, r);
+				var ud = item == null ? null : SettingsManager.GetDevice(item.InstanceGuid);
+				if (ud == null)
+					continue;
+				DeviceActivity activity;
+				if (!_Activity.TryGetValue(ud.InstanceGuid, out activity))
+					_Activity[ud.InstanceGuid] = activity = new DeviceActivity();
+				if (activity.Chips == null || activity.Buttons != ud.CapButtonCount || activity.Axes != ud.DiAxeMask
+					|| activity.Sliders != ud.DiSliderMask || activity.Povs != ud.CapPovCount)
+				{
+					activity.Buttons = ud.CapButtonCount;
+					activity.Axes = ud.DiAxeMask;
+					activity.Sliders = ud.DiSliderMask;
+					activity.Povs = ud.CapPovCount;
+					activity.Chips = InputChips.Create(activity.Buttons, activity.Axes, activity.Sliders, activity.Povs);
+				}
+				InputChips.Update(activity.Chips, ud.SourceState, InputChips.Now, ud.ButtonPresses);
+				var active = activity.Chips.Any(x => x.Lit);
+				if (active != activity.Active)
+				{
+					activity.Active = active;
+					changed = true;
+				}
+			}
+			if (changed)
+				grid.InvalidateColumn(ActivityColumn.Index);
+		}
+
 		private void UpdateControlFromDInput()
 		{
 			lock (updateFromDirectInputLock)
 			{
+				UpdateDeviceActivity();
 				var ud = GetSelectedDevice();
 				var instanceGuid = Guid.Empty;
 				var enable = ud != null;
@@ -4176,6 +4249,15 @@ namespace x360ce.App.Controls
 			var device = SettingsManager.GetDevice(item.InstanceGuid);
 			// Tinted by the source the device is read through, as on the Devices page.
 			e.CellStyle.BackColor = AppHelper.GetInputSourceTint(device);
+			if (column == ActivityColumn)
+			{
+				DeviceActivity activity;
+				if (device != null && _Activity.TryGetValue(device.InstanceGuid, out activity) && activity.Active)
+				{
+					e.CellStyle.BackColor = e.CellStyle.SelectionBackColor = PadControlImager.LightColor(NavImageType.Active);
+				}
+				return;
+			}
 			if (column == IsOnlineColumn)
 			{
 				e.Value = AppHelper.GetOnlineIcon(item.IsOnline);

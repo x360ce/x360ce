@@ -480,11 +480,18 @@ namespace x360ce.App.Controls
 				: UiLanguage.T("MapExpressionToggle.WorkingFormula", "This formula is understood and is driving the row."));
 		}
 
+		/// <summary>What a box held before its formula was written, so switching the formula off gives it back.</summary>
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ComboBox, string> PlainText =
+			new System.Runtime.CompilerServices.ConditionalWeakTable<ComboBox, string>();
+
 		/// <summary>Turns writing an expression on or off for one mapping box.</summary>
 		private static void Switch(ComboBox box, bool on)
 		{
 			if (on)
 			{
+				PlainText.Remove(box);
+				if (!MapExpression.IsExpression(box.Text) && !string.IsNullOrEmpty(box.Text))
+					PlainText.Add(box, box.Text);
 				// Editable, because an expression is typed. The list still works, and now inserts a
 				// control name where the cursor is rather than replacing everything.
 				box.DropDownStyle = ComboBoxStyle.DropDown;
@@ -507,10 +514,17 @@ namespace x360ce.App.Controls
 				// Leaving expression mode discards the expression: a half-written one is not a mapping,
 				// and keeping it while the box says otherwise would be worse than losing it. Cleared
 				// before the shape changes, so the clearing is reported and the row stops at once.
+				string plain;
 				if (MapExpression.IsExpression(box.Text))
 					box.Text = "";
 				box.DropDownStyle = ComboBoxStyle.DropDownList;
 				SettingsManager.Current.RewireControl(box);
+				// The mapping the box had before the formula comes back, so the row works again and its box lights again.
+				if (PlainText.TryGetValue(box, out plain) && string.IsNullOrEmpty(box.Text))
+				{
+					box.Text = plain;
+					PlainText.Remove(box);
+				}
 			}
 			ShowValidity(box);
 		}

@@ -55,7 +55,7 @@ namespace x360ce.Tests
 								FormsTheme.Apply(form);
 								Application.DoEvents();
 								var where = (programFonts ? "In the program's fonts" : "In Windows' fonts") + ", " + theme + ": ";
-								var green = AppHelper.ChartReadingColor;
+								var green = AppHelper.VirtualOutputColor;
 								var table = (TableLayoutPanel)Find(pad, nameof(PadControl.GeneralTableLayoutPanel));
 								Func<Control, Rectangle> at = c => table.RectangleToClient(c.Parent.RectangleToScreen(c.Bounds));
 								var valueGap = (int)Math.Round(4 * ControlsHelper.DpiScale, MidpointRounding.AwayFromZero);
@@ -785,11 +785,11 @@ namespace x360ce.Tests
 						update.Invoke(pad, null);
 						Application.DoEvents();
 						Assert.AreEqual("12000", axis.ValueLabel.Text, "The mapped axis does not show its value.");
-						Assert.AreEqual(AppHelper.ChartReadingColor.ToArgb(), axis.ValueLabel.ForeColor.ToArgb(), "The mapped axis's number is not green.");
+						Assert.AreEqual(AppHelper.VirtualOutputColor.ToArgb(), axis.ValueLabel.ForeColor.ToArgb(), "The mapped axis's number is not green.");
 						Assert.IsTrue(axis.Active, "The mapped axis is not lit.");
 						Assert.AreEqual("0", right.ValueLabel.Text, "A part with an empty box shows another number than 0.");
 						Assert.AreNotEqual(axis.ValueLabel.ForeColor.ToArgb(), right.ValueLabel.ForeColor.ToArgb(), "A part with an empty box is not drawn in a muted colour apart from a mapped one.");
-						Assert.AreNotEqual(AppHelper.ChartReadingColor.ToArgb(), right.ValueLabel.ForeColor.ToArgb(), "A part with an empty box is green.");
+						Assert.AreNotEqual(AppHelper.VirtualOutputColor.ToArgb(), right.ValueLabel.ForeColor.ToArgb(), "A part with an empty box is green.");
 						Assert.IsFalse(right.Active, "A part with an empty box is lit.");
 					}
 				}
@@ -838,15 +838,15 @@ namespace x360ce.Tests
 							var green = ColorTranslator.FromHtml("#33CC66").ToArgb();
 							var blue = ColorTranslator.FromHtml("#6699FF").ToArgb();
 							Assert.AreEqual(red, AppHelper.ChartCurveColor.ToArgb(), theme + ": the curve is not red.");
-							Assert.AreEqual(green, AppHelper.ChartReadingColor.ToArgb(), theme + ": a DirectInput value is not green.");
+							Assert.AreEqual(blue, AppHelper.DeviceInputColor.ToArgb(), theme + ": a device input value is not blue.");
 							MapAll(pad);
-							Assert.AreEqual(blue, AppHelper.ChartOutputColor.ToArgb(), theme + ": an XInput value is not blue.");
+							Assert.AreEqual(green, AppHelper.VirtualOutputColor.ToArgb(), theme + ": a virtual XInput value is not green.");
 							foreach (var ii in pad.imageInfos)
 								Assert.AreEqual(green, ii.ValueLabel.ForeColor.ToArgb(), theme + ": a General value is not green.");
 							var expected = new[]
 							{
-								new { Name = "DInputValueLabel", Colour = green }, new { Name = "XInputValueLabel", Colour = blue },
-								new { Name = "AngleValueLabel", Colour = green }, new { Name = "ForceValueLabel", Colour = blue },
+								new { Name = "DInputValueLabel", Colour = blue }, new { Name = "XInputValueLabel", Colour = green },
+								new { Name = "AngleValueLabel", Colour = blue }, new { Name = "ForceValueLabel", Colour = green },
 							};
 							foreach (var e in expected)
 							{

@@ -419,14 +419,14 @@ namespace x360ce.Tests
 			// A link.
 			{ "ForegroundLink", new[] { "Engine/JocysCom/Controls/Themes/Default.Forms.cs", "Engine/Common/MarkdownRtf.cs" } },
 			// What a controller does now, in v3: a pressed control's name, a value read from it, a chart's line at the reading.
-			// v4 draws these in the General tab's green, AppHelper.ChartReadingColor.
+			// v4 draws these in the General tab's green, AppHelper.VirtualOutputColor, and a device input in its blue, AppHelper.DeviceInputColor.
 			{ "ForegroundActive", new[]
 			{
 				"App.v3/Controls/PadControl.cs",
 				"App.v3/Controls/AxisToButtonUserControl.cs",
 				"App.v3/Controls/ThumbUserControl.cs",
 			} },
-			// What a chart's curve gives for the reading, and the line at it, in v3; v4's is AppHelper.ChartOutputColor.
+			// What a chart's curve gives for the reading, and the line at it, in v3; v4's is AppHelper.VirtualOutputColor.
 			{ "ForegroundOutput", new[] { "App.v3/Controls/ThumbUserControl.cs" } },
 			// A value as it is typed, and the name of a button to use, in a help document.
 			{ "ForegroundCode", new[] { "Engine/Common/MarkdownRtf.cs" } },

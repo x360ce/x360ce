@@ -2018,7 +2018,7 @@
             this.AxisToButtonNoteLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.AxisToButtonNoteLabel.Name = "AxisToButtonNoteLabel";
             this.AxisToButtonNoteLabel.TabIndex = 0;
-            this.AxisToButtonNoteLabel.Text = "DInput Axis To Virtual XInput Button Dead Zones (Map on [General] Tab First)";
+            this.AxisToButtonNoteLabel.Text = "Device Input Axis To Virtual XInput Button Dead Zones (Map on [General] Tab First)";
             // 
             // AxisToButtonTableLayoutPanel
             // 

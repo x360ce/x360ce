@@ -118,7 +118,7 @@ namespace x360ce.App
 			if (ValueLabel == null || !force && mapped == _ShownMapped)
 				return;
 			_ShownMapped = mapped;
-			ValueLabel.ForeColor = mapped ? AppHelper.ChartReadingColor : MutedColor(ValueLabel);
+			ValueLabel.ForeColor = mapped ? AppHelper.VirtualOutputColor : MutedColor(ValueLabel);
 		}
 
 		/// <summary>The text colour of the control's surroundings, faded two thirds towards what it stands on: grey in either theme, and readable on it.</summary>

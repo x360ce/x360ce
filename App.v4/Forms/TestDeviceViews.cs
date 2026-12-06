@@ -17,7 +17,7 @@ namespace x360ce.App.Forms
 		public static Color Edge { get { return FormsTheme.GetColor("BorderGray"); } }
 		public static Color Filling { get { return FormsTheme.GetColor("ForegroundInformation"); } }
 		public static Color Full { get { return FormsTheme.GetColor("ForegroundSuccess"); } }
-		public static Color Now { get { return AppHelper.ChartReadingColor; } }
+		public static Color Now { get { return AppHelper.DeviceInputColor; } }
 
 		/// <summary>
 		/// A grade's colour on the usual quality scale, always beside its word: Best dark green, Good green, Average amber,

@@ -92,6 +92,8 @@ namespace x360ce.App
 		{
 			var o = SettingsManager.Options;
 			EmulationToolStripMenuItem.Checked = o.XInputEnabled;
+			// The menu's own black check cannot be seen in the dark theme, so a green one stands in its place while it is on.
+			EmulationToolStripMenuItem.Image = o.XInputEnabled ? Properties.Resources.check_32x32 : null;
 			EmulationToolStripMenuItem.ShortcutKeyDisplayString = o.EmulationHotkeyEnabled ? o.EmulationHotkey : null;
 		}
 
@@ -138,7 +140,7 @@ namespace x360ce.App
 			EmulationStatusLabel.Text = on
 				? UiLanguage.T("MainForm.EmulationStatusOn", "Emulation: ON")
 				: UiLanguage.T("MainForm.EmulationStatusOff", "Emulation: OFF");
-			EmulationStatusLabel.ForeColor = on ? AppHelper.ChartReadingColor : AppHelper.ChartCurveColor;
+			EmulationStatusLabel.ForeColor = on ? AppHelper.VirtualOutputColor : AppHelper.ChartCurveColor;
 			EmulationStatusLabel.ToolTipText = UiLanguage.T("MainForm.EmulationStatusTip", "Click to switch the emulated controllers on or off.");
 		}
 

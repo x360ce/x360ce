@@ -25,6 +25,7 @@ namespace x360ce.App.Controls
 		public GamesGridUserControl()
 		{
 			InitializeComponent();
+			AppHelper.AlignCheckBoxColumnsLeft(GamesDataGridView);
 			if (IsDesignMode)
 				return;
 			JocysCom.ClassLibrary.Controls.ControlsHelper.ApplyBorderStyle(GamesDataGridView);

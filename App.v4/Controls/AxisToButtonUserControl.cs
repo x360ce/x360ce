@@ -196,7 +196,7 @@ namespace x360ce.App.Controls
 			if (_shownOn == on)
 				return;
 			_shownOn = on;
-			ButtonNameLabel.ForeColor = on ? AppHelper.ChartReadingColor : SystemColors.ControlText;
+			ButtonNameLabel.ForeColor = on ? AppHelper.VirtualOutputColor : SystemColors.ControlText;
 			ButtonImagePictureBox.Invalidate();
 		}
 

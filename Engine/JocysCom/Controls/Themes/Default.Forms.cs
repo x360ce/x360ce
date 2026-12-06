@@ -2896,6 +2896,11 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			State state;
 			if (States.TryGetValue((Control)sender, out state) && state.Dark != null)
 				ApplyStyle((Control)sender, state);
+			// The window is made again in its new shape, and the colour a program lit it in is shown in it at once.
+			var combo = (ComboBox)sender;
+			if (combo.IsHandleCreated && !LitFace(combo).IsEmpty)
+				NativeMethods.RedrawWindow(combo.Handle, IntPtr.Zero, IntPtr.Zero,
+					NativeMethods.RDW_FRAME | NativeMethods.RDW_INVALIDATE | NativeMethods.RDW_ERASE | NativeMethods.RDW_ALLCHILDREN);
 		}
 
 		/// <summary>
@@ -4214,8 +4219,9 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		/// BackgroundDarkPressed while it is pressed, and its text centred. A program that draws more on the button calls this
 		/// first and draws over it.
 		/// </summary>
+		/// <param name="textShift">How many pixels to the right of the middle the text is drawn, for a program that puts a picture beside it.</param>
 		/// <returns>True when the cell is painted and handled; false for a cell that is no button's, or a grid the theme does not paint.</returns>
-		public static bool PaintButtonCell(DataGridView grid, DataGridViewCellPaintingEventArgs e)
+		public static bool PaintButtonCell(DataGridView grid, DataGridViewCellPaintingEventArgs e, int textShift = 0)
 		{
 			State state;
 			if (e.RowIndex < 0 || e.ColumnIndex < 0 || !(grid.Columns[e.ColumnIndex] is DataGridViewButtonColumn)
@@ -4245,7 +4251,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			using (var path = RoundedRectangle(face, radius, radius, radius, radius))
 				g.FillPath(brush, path);
 			g.Restore(saved);
-			TextRenderer.DrawText(g, e.FormattedValue as string ?? string.Empty, e.CellStyle.Font, face, text,
+			var textBounds = new Rectangle(face.X + textShift, face.Y, face.Width, face.Height);
+			TextRenderer.DrawText(g, e.FormattedValue as string ?? string.Empty, e.CellStyle.Font, textBounds, text,
 				TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 			return true;
 		}
@@ -4819,6 +4826,10 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				return Themed("BorderDark", SystemColors.ControlDark);
 			if (!IsEditable(control))
 				return Color.Empty;
+			// A box a program lit has its edge in the colour it lit it in, as a drop-down list of the same colour has no edge.
+			var lit = LitFace(control);
+			if (!lit.IsEmpty)
+				return lit;
 			NativeMethods.RECT r;
 			NativeMethods.GetWindowRect(control.Handle, out r);
 			var hot = control.ContainsFocus || Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom).Contains(Control.MousePosition);

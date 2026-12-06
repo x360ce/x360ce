@@ -772,6 +772,18 @@ namespace x360ce.App
 			return path;
 		}
 
+		/// <summary>Puts the check boxes of a list, and the titles over them, at the left of their cells, as the text of the other columns is.</summary>
+		public static void AlignCheckBoxColumnsLeft(System.Windows.Forms.DataGridView grid)
+		{
+			foreach (System.Windows.Forms.DataGridViewColumn column in grid.Columns)
+			{
+				if (!(column is System.Windows.Forms.DataGridViewCheckBoxColumn))
+					continue;
+				column.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+				column.HeaderCell.Style.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+			}
+		}
+
 		#region Chart box
 
 		/// <summary>The room round a chart inside its box, in device-independent pixels.</summary>
@@ -786,14 +798,14 @@ namespace x360ce.App
 			get { return Controls.PadControlImager.LightColor(NavImageType.Record); }
 		}
 
-		/// <summary>The green of a chart's reading, its line and its value, and of a DirectInput value on any page: the General tab's green, the same in both themes.</summary>
-		public static Color ChartReadingColor
+		/// <summary>The green of a virtual XInput value, line and lit name, and of what is on: the General tab's green, the same in both themes.</summary>
+		public static Color VirtualOutputColor
 		{
 			get { return Controls.PadControlImager.LightColor(NavImageType.Active); }
 		}
 
-		/// <summary>The blue of what a chart's curve gives for the reading, its line, its value and its crosshair, and of an XInput value: the General tab's blue, the same in both themes.</summary>
-		public static Color ChartOutputColor
+		/// <summary>The blue of a device input value and its line, however the device is read: the General tab's blue, the same in both themes.</summary>
+		public static Color DeviceInputColor
 		{
 			get { return Controls.PadControlImager.LightColor(NavImageType.Normal); }
 		}

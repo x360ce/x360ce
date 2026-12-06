@@ -99,9 +99,11 @@ namespace x360ce.App.Controls
 			return ArrowPieces;
 		}
 
-		/// <summary>The square a picture is drawn in inside a box: as large as fits, in the middle.</summary>
+		/// <summary>The square a picture is drawn in inside a box: as large as fits, in the middle, a twenty-fourth of the box inside its edges so the outline's last anti-aliased pixels are not cut off.</summary>
 		public static RectangleF Fit(RectangleF box)
 		{
+			var margin = Math.Max(1f, Math.Min(box.Width, box.Height) / 24f);
+			box = RectangleF.Inflate(box, -margin, -margin);
 			var side = Math.Min(box.Width, box.Height);
 			return new RectangleF(box.X + (box.Width - side) / 2, box.Y + (box.Height - side) / 2, side, side);
 		}

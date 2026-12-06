@@ -110,13 +110,51 @@ namespace x360ce.Tests
 			{
 				var grid = pad.MappedDevicesDataGridView;
 				var shown = grid.Columns.Cast<DataGridViewColumn>().Where(x => x.Visible).OrderBy(x => x.DisplayIndex).Select(x => x.Name).ToArray();
-				CollectionAssert.AreEqual(new[] { "IsEnabledColumn", nameof(PadControl.ProductNameColumn) }, shown);
+				CollectionAssert.AreEqual(new[] { "IsEnabledColumn", nameof(PadControl.ProductNameColumn), "ActivityColumn" }, shown);
 				var name = grid.Columns[nameof(PadControl.ProductNameColumn)];
 				Assert.AreNotEqual(DataGridViewTriState.True, name.DefaultCellStyle.WrapMode, "A long name wraps instead of ending in an ellipsis.");
 				var row = grid.Rows.Cast<DataGridViewRow>().Single(x => ((UserSetting)x.DataBoundItem) == rows[0]);
 				var cell = row.Cells[name.Index];
 				Assert.AreEqual(LongName, cell.FormattedValue);
 				Assert.AreEqual(LongName, cell.ToolTipText, "The mouse does not read the long name in full.");
+			});
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
+		[Description("The list's last column, narrow, is green on the row of a device while one of its controls is pressed or moved and is not on any other row, and the On boxes and their title stand at the left of their cells")]
+		public void The_last_column_is_green_for_a_device_in_use_and_the_boxes_stand_left()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				var grid = pad.MappedDevicesDataGridView;
+				var last = grid.Columns.Cast<DataGridViewColumn>().Where(x => x.Visible).OrderBy(x => x.DisplayIndex).Last();
+				Assert.AreEqual("ActivityColumn", last.Name);
+				Assert.IsTrue(last.Width < 24 * 2, "The last column is not narrow: " + last.Width + " pixels.");
+				var on = grid.Columns["IsEnabledColumn"];
+				Assert.AreEqual(DataGridViewContentAlignment.MiddleLeft, on.DefaultCellStyle.Alignment, "The On boxes are not at the left of their cells.");
+				Assert.AreEqual(DataGridViewContentAlignment.MiddleLeft, on.HeaderCell.Style.Alignment, "The On title is not at the left.");
+				var update = typeof(PadControl).GetMethod("UpdateControlFromDInput", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+				var format = typeof(PadControl).GetMethod("MappedDevicesDataGridView_CellFormatting", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+				Func<int, Color> shown = rowIndex =>
+				{
+					var args = new DataGridViewCellFormattingEventArgs(last.Index, rowIndex, null, typeof(string), new DataGridViewCellStyle(grid.DefaultCellStyle));
+					format.Invoke(pad, new object[] { grid, args });
+					return args.CellStyle.BackColor;
+				};
+				var index = grid.Rows.Cast<DataGridViewRow>().Where(x => x.DataBoundItem == rows[0]).Select(x => x.Index).Single();
+				var other = grid.Rows.Cast<DataGridViewRow>().Where(x => x.DataBoundItem == rows[1]).Select(x => x.Index).Single();
+				var green = PadControlImager.LightColor(NavImageType.Active);
+				devices[0].CapButtonCount = 4;
+				devices[1].CapButtonCount = 4;
+				devices[0].SourceState = new SourceState();
+				devices[1].SourceState = new SourceState();
+				update.Invoke(pad, null);
+				Assert.AreNotEqual(green.ToArgb(), shown(index).ToArgb(), "A device at rest is green.");
+				devices[0].SourceState = new SourceState();
+				devices[0].SourceState.Buttons[1] = true;
+				update.Invoke(pad, null);
+				Assert.AreEqual(green.ToArgb(), shown(index).ToArgb(), "A device with a button pressed is not green.");
+				Assert.AreNotEqual(green.ToArgb(), shown(other).ToArgb(), "The other device, at rest, is green.");
 			});
 		}
 

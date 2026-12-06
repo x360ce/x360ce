@@ -196,7 +196,7 @@ namespace x360ce.Tests
 										var expected = Expected(button, pieces[i].Role, dark, on);
 										if (!enabled)
 											expected = ButtonArt.Faded(expected, page);
-										AssertColor(expected, Sample(bitmap, Clear(pieces, i, 7f)),
+										AssertColor(expected, Sample(bitmap, Clear(pieces, i, 9f)),
 											string.Format("{0} {1}, {2}, {3}, its {4}", dark ? "Dark" : "Light", on ? "pressed" : "at rest", enabled ? "enabled" : "greyed out", button, pieces[i].Role));
 									}
 								}
@@ -212,7 +212,7 @@ namespace x360ce.Tests
 				var pieces = ButtonArt.GetArrowPieces();
 				foreach (var dark in new[] { false, true })
 					using (var bitmap = Render(GamepadButtonFlags.None, 192, dark, false, Color.Gray, true))
-						AssertColor(Expected(GamepadButtonFlags.None, ButtonArt.PieceRole.Arrow, dark, false), Sample(bitmap, Clear(pieces, 0, 7f)),
+						AssertColor(Expected(GamepadButtonFlags.None, ButtonArt.PieceRole.Arrow, dark, false), Sample(bitmap, Clear(pieces, 0, 9f)),
 							(dark ? "Dark" : "Light") + " arrow");
 			});
 		}
@@ -269,7 +269,7 @@ namespace x360ce.Tests
 					var pieces = ButtonArt.GetPieces(button);
 					var face = Array.FindIndex(pieces, x => x.Role == ButtonArt.PieceRole.Face);
 					// A clear point is about a pixel from every edge, as the picture is small.
-					var clear = 1.2f * ButtonArt.CellSide / Math.Min(picture.Width, picture.Height);
+					var clear = 1.6f * ButtonArt.CellSide / Math.Min(picture.Width, picture.Height);
 					var facePoint = Clear(pieces, face, clear);
 					Action<bool, string> look = (on, state) =>
 					{
@@ -331,7 +331,7 @@ namespace x360ce.Tests
 				var picture = row.ButtonImagePictureBox;
 				var pieces = ButtonArt.GetPieces(GamepadButtonFlags.Y);
 				var face = Array.FindIndex(pieces, x => x.Role == ButtonArt.PieceRole.Face);
-				var point = Clear(pieces, face, 1.2f * ButtonArt.CellSide / Math.Min(picture.Width, picture.Height));
+				var point = Clear(pieces, face, 1.6f * ButtonArt.CellSide / Math.Min(picture.Width, picture.Height));
 				var expected = Expected(GamepadButtonFlags.Y, ButtonArt.PieceRole.Face, FormsTheme.IsDark, false);
 				row.Enabled = false;
 				using (var bitmap = PadGeometryTest.Draw(picture))
@@ -359,7 +359,7 @@ namespace x360ce.Tests
 						var picture = row.ButtonImagePictureBox;
 						var pieces = ButtonArt.GetPieces(GamepadButtonFlags.LeftThumb);
 						// The dark theme keeps the face and changes the edge and the dot on the face, which is the one to look at.
-						var point = Clear(pieces, Array.FindIndex(pieces, x => x.Role == ButtonArt.PieceRole.Symbol), 1.2f * ButtonArt.CellSide / Math.Min(picture.Width, picture.Height));
+						var point = Clear(pieces, Array.FindIndex(pieces, x => x.Role == ButtonArt.PieceRole.Symbol), 1.6f * ButtonArt.CellSide / Math.Min(picture.Width, picture.Height));
 						using (var bitmap = PadGeometryTest.Draw(picture))
 							AssertColor(Expected(GamepadButtonFlags.LeftThumb, ButtonArt.PieceRole.Symbol, false, false), Sample(bitmap, picture.Size, point), "Light theme");
 						FormsTheme.SetTheme(ThemeType.Dark);
@@ -390,8 +390,8 @@ namespace x360ce.Tests
 							using (var bitmap = Render(button, 192, dark, false, page, enabled))
 							{
 								var pieces = ButtonArt.GetPieces(button);
-								var letter = Sample(bitmap, Clear(pieces, Array.FindIndex(pieces, x => x.Role == ButtonArt.PieceRole.Symbol), 7f));
-								var face = Sample(bitmap, Clear(pieces, Array.FindIndex(pieces, x => x.Role == ButtonArt.PieceRole.Face), 7f));
+								var letter = Sample(bitmap, Clear(pieces, Array.FindIndex(pieces, x => x.Role == ButtonArt.PieceRole.Symbol), 9f));
+								var face = Sample(bitmap, Clear(pieces, Array.FindIndex(pieces, x => x.Role == ButtonArt.PieceRole.Face), 9f));
 								var contrast = TextColourTest.Contrast(letter, face);
 								TestContext.WriteLine(string.Format("{0}, {1}, {2}: letter to colour {3:0.00}", dark ? "dark" : "light", enabled ? "shown" : "greyed out", button, contrast));
 								if (contrast < (enabled ? 1.5 : 1.2))

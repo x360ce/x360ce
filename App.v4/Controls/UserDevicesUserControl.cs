@@ -22,6 +22,7 @@ namespace x360ce.App.Controls
 		public UserDevicesUserControl()
 		{
 			InitializeComponent();
+			AppHelper.AlignCheckBoxColumnsLeft(DevicesDataGridView);
 			JocysCom.ClassLibrary.Controls.ControlsHelper.ApplyBorderStyle(DevicesDataGridView);
 			// The device list is the program's and outlives this control. The Map Device window makes
 			// one of these each time it opens, and left subscribed, every later device change was

@@ -229,7 +229,7 @@ namespace x360ce.Tests
 						Assert.IsTrue(info.Active, when + "not active while the controller is given something.");
 						Assert.AreEqual(green.ToArgb(), pad._Imager.GetBoxColor(box).ToArgb(), when + "the box is not lit green.");
 						AssertBoxFace(when, box, green);
-						Assert.AreEqual(AppHelper.ChartReadingColor.ToArgb(), info.Label.ForeColor.ToArgb(), when + "the name is not lit green.");
+						Assert.AreEqual(AppHelper.VirtualOutputColor.ToArgb(), info.Label.ForeColor.ToArgb(), when + "the name is not lit green.");
 						AssertMark(when, picture, ControllerArt.GetNameCode(pair.Key), green);
 						pad._Imager.PointedBox = pair.Key;
 						pad._Imager.UpdateLights();

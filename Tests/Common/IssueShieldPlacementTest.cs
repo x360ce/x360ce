@@ -21,7 +21,7 @@ namespace x360ce.Tests
 
 		static int TextLeft(Rectangle cell, int textWidth)
 		{
-			return cell.Left + (cell.Width - textWidth) / 2;
+			return cell.Left + (cell.Width - textWidth) / 2 + IssuesUserControl.ShieldTextShift(cell, textWidth);
 		}
 
 		[TestMethod, TestCategory("diagnostics"), TestCategory("critical")]

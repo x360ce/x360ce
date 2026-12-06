@@ -177,8 +177,8 @@ namespace x360ce.App.Controls
 			gridPen = new Pen(AppHelper.ChartLineColor, 1f);
 			// The angle is the reading and the force what the curve gives for it, coloured as the thumb charts colour their
 			// two values; the crosshair takes the force's colour.
-			var forceColor = AppHelper.ChartOutputColor;
-			var angleColor = AppHelper.ChartReadingColor;
+			var forceColor = AppHelper.VirtualOutputColor;
+			var angleColor = AppHelper.DeviceInputColor;
 			crossPen = new Pen(forceColor, 1f);
 			ForceValueLabel.ForeColor = forceColor;
 			AngleValueLabel.ForeColor = angleColor;

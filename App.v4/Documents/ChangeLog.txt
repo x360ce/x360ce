@@ -1,4 +1,4 @@
-﻿## [4.33.37.0] - 2026-12-05
+﻿## [4.33.38.0] - 2026-12-06
 
 - Fixed: Ticking Centering spring no longer stops the wheel responding.
 - Fixed: A wheel driver that stops answering no longer stops other controllers.
@@ -14,6 +14,13 @@
 - Added: A clickable Emulation: ON or OFF label in the status bar.
 - Changed: Enable XInput is now called Enable Emulation.
 - Changed: Show XInput State is a list: combined devices or the XInput controller.
+- Added: The device list shows a green bar at its end while any control of that device is pressed or moved.
+- Changed: Device input values and lines are blue and virtual XInput ones green; they are named Device Input and Virtual XInput.
+- Changed: The On boxes and the Enable check in the lists stand at the left.
+- Changed: The tray menu shows a green check for Enable Emulation.
+- Changed: The Issues buttons with a shield centre the shield and the name together.
+- Fixed: Pictures on the Buttons page were cut at the right and bottom.
+- Fixed: A mapping box lit green has a green edge too, and switching its formula off gives back the mapping it had.
 - Changed: Slider tracks are lighter and a grabbed thumb is blue.
 - Changed: Preset, Game Controllers, DX Tweak and language buttons have new icons.
 - Changed: The Map % column is now called Mapped %.

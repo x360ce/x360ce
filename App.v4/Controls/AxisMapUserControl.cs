@@ -314,13 +314,13 @@ namespace x360ce.App.Controls
 		}
 
 		/// <summary>
-		/// Colours the values and their marker lines: each line takes the colour of the value it belongs to. DInput is the
-		/// reading, in green, and XInput what the curve gives for it, in blue.
+		/// Colours the values and their marker lines: each line takes the colour of the value it belongs to. The device input
+		/// is the reading, in blue, and the virtual XInput what the curve gives for it, in green.
 		/// </summary>
 		void ApplyValueColors()
 		{
-			var xColor = AppHelper.ChartOutputColor;
-			var dColor = AppHelper.ChartReadingColor;
+			var xColor = AppHelper.VirtualOutputColor;
+			var dColor = AppHelper.DeviceInputColor;
 			XInputValueLabel.ForeColor = xColor;
 			DInputValueLabel.ForeColor = dColor;
 			if (xInputLine != null)

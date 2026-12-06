@@ -1860,14 +1860,14 @@ namespace x360ce.Tests
 							chart.DrawToBitmap(bitmap, new Rectangle(Point.Empty, chart.Size));
 							for (var y = area.Top; y < area.Bottom; y++)
 							{
-								var blue = 0;
+								var green = 0;
 								for (var x = area.Left; x < area.Right; x++)
 								{
 									var c = bitmap.GetPixel(x, y);
-									if (c.B - c.R > 60 && c.B - c.G > 30)
-										blue++;
+									if (c.G - c.R > 60 && c.G - c.B > 60)
+										green++;
 								}
-								if (blue > area.Width / 2)
+								if (green > area.Width / 2)
 									rows.Add(y);
 							}
 						}
