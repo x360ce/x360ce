@@ -2,7 +2,39 @@
 <AxialisIconCollection>
   <Name>x360ce</Name>
   <Icon>
-    <Name>clipboard-copy</Name>
+    <Name>folder_open</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>folder-open.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>115</ResourceIDValue>
+    <ResourceID>ID_FOLDER-OPEN</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>gear</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>gear.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>116</ResourceIDValue>
+    <ResourceID>ID_GEAR</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>4</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>copy</Name>
     <HasBackground>0</HasBackground>
     <StockIconName>clipboard-copy.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
@@ -14,11 +46,11 @@
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
     <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
+    <StockOverlayPos>531</StockOverlayPos>
     <DarkMode>0</DarkMode>
   </Icon>
   <Icon>
-    <Name>clipboard-paste</Name>
+    <Name>paste</Name>
     <HasBackground>0</HasBackground>
     <StockIconName>clipboard-paste.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
@@ -26,6 +58,38 @@
     <StockOverlayName></StockOverlayName>
     <ResourceIDValue>101</ResourceIDValue>
     <ResourceID>ID_CLIPBOARD-PASTE</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>document_save</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>document-gray-text.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName>save.axvi</StockOverlayName>
+    <ResourceIDValue>141</ResourceIDValue>
+    <ResourceID>ID_DOCUMENT-GRAY-TEXT-SAVE</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>4</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>document_load</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>document-blue-text.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName>folder.axvi</StockOverlayName>
+    <ResourceIDValue>146</ResourceIDValue>
+    <ResourceID>ID_DOCUMENT-BLUE-TEXT-FOLDER_2</ResourceID>
     <LineStroke>0.000000</LineStroke>
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
@@ -46,18 +110,242 @@
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
     <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
+    <StockOverlayPos>531</StockOverlayPos>
     <DarkMode>0</DarkMode>
   </Icon>
   <Icon>
-    <Name>cloud-download</Name>
+    <Name>auto</Name>
     <HasBackground>0</HasBackground>
-    <StockIconName>cloud-download.axvi</StockIconName>
+    <StockIconName>magic-wand.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>119</ResourceIDValue>
+    <ResourceID>ID_MAGIC-WAND</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>reset</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>history.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>118</ResourceIDValue>
+    <ResourceID>ID_HISTORY</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>play</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>media-play.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>137</ResourceIDValue>
+    <ResourceID>ID_MEDIA-PLAY</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>pause</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>media-pause.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>138</ResourceIDValue>
+    <ResourceID>ID_MEDIA-PAUSE</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>stop</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>media-stop.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>122</ResourceIDValue>
+    <ResourceID>ID_MEDIA-STOP</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>record</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>media-record.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>120</ResourceIDValue>
+    <ResourceID>ID_MEDIA-RECORD</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>add</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>symbol-add.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>125</ResourceIDValue>
+    <ResourceID>ID_SYMBOL-ADD</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>remove</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>symbol-remove.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>139</ResourceIDValue>
+    <ResourceID>ID_SYMBOL-REMOVE</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>ok</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>symbol-ok.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>140</ResourceIDValue>
+    <ResourceID>ID_SYMBOL-OK</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>cancel</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>symbol-cancel.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
     <StockIconSet>Basic</StockIconSet>
     <StockOverlayName></StockOverlayName>
     <ResourceIDValue>103</ResourceIDValue>
-    <ResourceID>ID_CLOUD-DOWNLOAD</ResourceID>
+    <ResourceID>ID_CANCEL</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>update</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>symbol-update.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>126</ResourceIDValue>
+    <ResourceID>ID_SYMBOL-UPDATE</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>refresh</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>symbol-refresh.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>127</ResourceIDValue>
+    <ResourceID>ID_SYMBOL-REFRESH</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>forbidden</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>symbol-forbidden.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>143</ResourceIDValue>
+    <ResourceID>ID_SYMBOL-FORBIDDEN</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>link</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>world.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>130</ResourceIDValue>
+    <ResourceID>ID_WORLD</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>language</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>language.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>121</ResourceIDValue>
+    <ResourceID>ID_LANGUAGE</ResourceID>
     <LineStroke>0.000000</LineStroke>
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
@@ -66,14 +354,46 @@
     <DarkMode>0</DarkMode>
   </Icon>
   <Icon>
-    <Name>cloud-upload</Name>
+    <Name>info</Name>
     <HasBackground>0</HasBackground>
-    <StockIconName>cloud-upload.axvi</StockIconName>
+    <StockIconName>button-info.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
     <StockIconSet>Basic</StockIconSet>
     <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>104</ResourceIDValue>
-    <ResourceID>ID_CLOUD-UPLOAD</ResourceID>
+    <ResourceIDValue>134</ResourceIDValue>
+    <ResourceID>ID_BUTTON-INFO</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>help</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>button-help.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>133</ResourceIDValue>
+    <ResourceID>ID_BUTTON-HELP</ResourceID>
+    <LineStroke>0.000000</LineStroke>
+    <OverlayOffset>1</OverlayOffset>
+    <Opacity>255</Opacity>
+    <ColorizeMode>1</ColorizeMode>
+    <StockOverlayPos>531</StockOverlayPos>
+    <DarkMode>0</DarkMode>
+  </Icon>
+  <Icon>
+    <Name>warning</Name>
+    <HasBackground>0</HasBackground>
+    <StockIconName>warning.axvi</StockIconName>
+    <StockIconFamily>Axialis Flat Design</StockIconFamily>
+    <StockIconSet>Basic</StockIconSet>
+    <StockOverlayName></StockOverlayName>
+    <ResourceIDValue>131</ResourceIDValue>
+    <ResourceID>ID_WARNING</ResourceID>
     <LineStroke>0.000000</LineStroke>
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
@@ -82,142 +402,30 @@
     <DarkMode>0</DarkMode>
   </Icon>
   <Icon>
-    <Name>button-cancel</Name>
+    <Name>error</Name>
     <HasBackground>0</HasBackground>
-    <StockIconName>button-cancel.axvi</StockIconName>
+    <StockIconName>button-error.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
     <StockIconSet>Basic</StockIconSet>
     <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>105</ResourceIDValue>
-    <ResourceID>ID_BUTTON-CANCEL</ResourceID>
+    <ResourceIDValue>132</ResourceIDValue>
+    <ResourceID>ID_BUTTON-ERROR</ResourceID>
     <LineStroke>0.000000</LineStroke>
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
     <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
+    <StockOverlayPos>531</StockOverlayPos>
     <DarkMode>0</DarkMode>
   </Icon>
   <Icon>
-    <Name>button-ok</Name>
+    <Name>save</Name>
     <HasBackground>0</HasBackground>
-    <StockIconName>button-ok.axvi</StockIconName>
+    <StockIconName>save.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
     <StockIconSet>Basic</StockIconSet>
     <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>106</ResourceIDValue>
-    <ResourceID>ID_BUTTON-OK</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-add</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-add.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>107</ResourceIDValue>
-    <ResourceID>ID_BUTTON-ADD</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-remove</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-remove.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>108</ResourceIDValue>
-    <ResourceID>ID_BUTTON-REMOVE</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-update</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-update.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>109</ResourceIDValue>
-    <ResourceID>ID_BUTTON-UPDATE</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-refresh</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-refresh.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>110</ResourceIDValue>
-    <ResourceID>ID_BUTTON-REFRESH</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-arrow-up</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-arrow-up.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>111</ResourceIDValue>
-    <ResourceID>ID_BUTTON-ARROW-UP</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-arrow-down</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-arrow-down.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>112</ResourceIDValue>
-    <ResourceID>ID_BUTTON-ARROW-DOWN</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>dashboard</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>dashboard.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>113</ResourceIDValue>
-    <ResourceID>ID_DASHBOARD</ResourceID>
+    <ResourceIDValue>123</ResourceIDValue>
+    <ResourceID>ID_SAVE</ResourceID>
     <LineStroke>0.000000</LineStroke>
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
@@ -242,14 +450,14 @@
     <DarkMode>0</DarkMode>
   </Icon>
   <Icon>
-    <Name>folder-open</Name>
+    <Name>support</Name>
     <HasBackground>0</HasBackground>
-    <StockIconName>folder-open.axvi</StockIconName>
+    <StockIconName>support.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
     <StockIconSet>Basic</StockIconSet>
     <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>115</ResourceIDValue>
-    <ResourceID>ID_FOLDER-OPEN</ResourceID>
+    <ResourceIDValue>104</ResourceIDValue>
+    <ResourceID>ID_SUPPORT</ResourceID>
     <LineStroke>0.000000</LineStroke>
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
@@ -258,14 +466,14 @@
     <DarkMode>0</DarkMode>
   </Icon>
   <Icon>
-    <Name>gear</Name>
+    <Name>stats</Name>
     <HasBackground>0</HasBackground>
-    <StockIconName>gear.axvi</StockIconName>
+    <StockIconName>stats.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
     <StockIconSet>Basic</StockIconSet>
     <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>116</ResourceIDValue>
-    <ResourceID>ID_GEAR</ResourceID>
+    <ResourceIDValue>105</ResourceIDValue>
+    <ResourceID>ID_STATS</ResourceID>
     <LineStroke>0.000000</LineStroke>
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
@@ -274,334 +482,14 @@
     <DarkMode>0</DarkMode>
   </Icon>
   <Icon>
-    <Name>game</Name>
+    <Name>window</Name>
     <HasBackground>0</HasBackground>
-    <StockIconName>game.axvi</StockIconName>
+    <StockIconName>window.axvi</StockIconName>
     <StockIconFamily>Axialis Flat Design</StockIconFamily>
     <StockIconSet>Basic</StockIconSet>
     <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>117</ResourceIDValue>
-    <ResourceID>ID_GAME</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>history</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>history.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>118</ResourceIDValue>
-    <ResourceID>ID_HISTORY</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>language</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>language.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>121</ResourceIDValue>
-    <ResourceID>ID_LANGUAGE</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>magic-wand</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>magic-wand.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>119</ResourceIDValue>
-    <ResourceID>ID_MAGIC-WAND</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>media-record</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>media-record.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>120</ResourceIDValue>
-    <ResourceID>ID_MEDIA-RECORD</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>media-stop</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>media-stop.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>122</ResourceIDValue>
-    <ResourceID>ID_MEDIA-STOP</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>save</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>save.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>123</ResourceIDValue>
-    <ResourceID>ID_SAVE</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>symbol-cancel</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>symbol-cancel.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>124</ResourceIDValue>
-    <ResourceID>ID_SYMBOL-CANCEL</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>symbol-add</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>symbol-add.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>125</ResourceIDValue>
-    <ResourceID>ID_SYMBOL-ADD</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>symbol-update</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>symbol-update.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>126</ResourceIDValue>
-    <ResourceID>ID_SYMBOL-UPDATE</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>symbol-refresh</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>symbol-refresh.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>127</ResourceIDValue>
-    <ResourceID>ID_SYMBOL-REFRESH</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>symbol-download</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>symbol-download.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>128</ResourceIDValue>
-    <ResourceID>ID_SYMBOL-DOWNLOAD</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>symbol-upload</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>symbol-upload.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>129</ResourceIDValue>
-    <ResourceID>ID_SYMBOL-UPLOAD</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>world</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>world.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>130</ResourceIDValue>
-    <ResourceID>ID_WORLD</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>warning</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>warning.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>131</ResourceIDValue>
-    <ResourceID>ID_WARNING</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-error</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-error.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>132</ResourceIDValue>
-    <ResourceID>ID_BUTTON-ERROR</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-help</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-help.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>133</ResourceIDValue>
-    <ResourceID>ID_BUTTON-HELP</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-info</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-info.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>134</ResourceIDValue>
-    <ResourceID>ID_BUTTON-INFO</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-download</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-download.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>135</ResourceIDValue>
-    <ResourceID>ID_BUTTON-DOWNLOAD</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>button-upload</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>button-upload.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>136</ResourceIDValue>
-    <ResourceID>ID_BUTTON-UPLOAD</ResourceID>
-    <LineStroke>0.000000</LineStroke>
-    <OverlayOffset>1</OverlayOffset>
-    <Opacity>255</Opacity>
-    <ColorizeMode>1</ColorizeMode>
-    <StockOverlayPos>4</StockOverlayPos>
-    <DarkMode>0</DarkMode>
-  </Icon>
-  <Icon>
-    <Name>media-play</Name>
-    <HasBackground>0</HasBackground>
-    <StockIconName>media-play.axvi</StockIconName>
-    <StockIconFamily>Axialis Flat Design</StockIconFamily>
-    <StockIconSet>Basic</StockIconSet>
-    <StockOverlayName></StockOverlayName>
-    <ResourceIDValue>137</ResourceIDValue>
-    <ResourceID>ID_MEDIA-PLAY</ResourceID>
+    <ResourceIDValue>106</ResourceIDValue>
+    <ResourceID>ID_WINDOW</ResourceID>
     <LineStroke>0.000000</LineStroke>
     <OverlayOffset>1</OverlayOffset>
     <Opacity>255</Opacity>
