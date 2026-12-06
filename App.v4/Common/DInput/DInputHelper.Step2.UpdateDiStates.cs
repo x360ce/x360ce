@@ -616,6 +616,8 @@ namespace x360ce.App.DInput
 					// Such a device is read into its own reserved state, and the one shown is worked out from it below.
 					var read = moving ? ud.SourceStateRead ?? (ud.SourceStateRead = new SourceState()) : newState;
 					read.Load(ud.JoState);
+					if (ud.IsDirectInput && ud.InstanceGuid == RawInputHub.SystemMouseGuid)
+						ReadSideButtons(read);
 					var newTime = watch.ElapsedTicks;
 					if (moving)
 						ToMouseState(ud, read, newState, newTime);
@@ -678,6 +680,23 @@ namespace x360ce.App.DInput
 		}
 
 		#region Keyboards and mice
+
+		[System.Runtime.InteropServices.DllImport("user32.dll")]
+		static extern short GetAsyncKeyState(int virtualKey);
+
+		const int VkXButton1 = 0x05;
+		const int VkXButton2 = 0x06;
+
+		/// <summary>Puts the mouse's two side buttons, its fourth and fifth, as Windows holds them into a state DirectInput filled.</summary>
+		/// <remarks>
+		/// DirectInput's Mouse shows a side button only once it is let go, where the first three show at once, so the
+		/// two are read from Windows' own state of the buttons, which is right as long as the button is held.
+		/// </remarks>
+		internal static void ReadSideButtons(SourceState state)
+		{
+			state.Buttons[3] = (GetAsyncKeyState(VkXButton1) & 0x8000) != 0;
+			state.Buttons[4] = (GetAsyncKeyState(VkXButton2) & 0x8000) != 0;
+		}
 
 		/// <summary>Whether the engine has asked the hub to read keyboards and mice. Engine thread only.</summary>
 		bool _keyMouseAsked;

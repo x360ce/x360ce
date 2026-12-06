@@ -230,6 +230,20 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("devices")]
+		[Description("The fourth and fifth buttons of the DirectInput Mouse are what Windows holds, not what DirectInput showed, so a side button DirectInput shows only at its release does not light while it is up")]
+		public void Side_buttons_of_the_system_mouse_follow_windows()
+		{
+			var state = new SourceState();
+			state.Buttons[0] = true;
+			state.Buttons[3] = true;
+			state.Buttons[4] = true;
+			DInputHelper.ReadSideButtons(state);
+			Assert.IsTrue(state.Buttons[0], "The left button was changed.");
+			Assert.IsFalse(state.Buttons[3], "The fourth button shows as held with no button held in Windows.");
+			Assert.IsFalse(state.Buttons[4], "The fifth button shows as held with no button held in Windows.");
+		}
+
+		[TestMethod, TestCategory("devices")]
 		[Description("A keyboard or mouse of its own can never be hidden, whatever its path and class say")]
 		public void They_can_never_be_hidden()
 		{
