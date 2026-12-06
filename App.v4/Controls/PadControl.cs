@@ -1013,11 +1013,11 @@ namespace x360ce.App.Controls
 				ShowStateComboBox.SelectedIndexChanged -= ShowStateComboBox_SelectedIndexChanged;
 				{
 					ShowStateComboBox.Items.Clear();
-					ShowStateComboBox.Items.Add(UiLanguage.T("PadControl.ShowStateCombined", "Show: Combined devices (calculated)"));
-					ShowStateComboBox.Items.Add(UiLanguage.T("PadControl.ShowStateXInput", "Show: XInput controller (real or virtual)"));
+					ShowStateComboBox.Items.Add(UiLanguage.T("PadControl.ShowStateXInput", "Show: XInput Controller State"));
+					ShowStateComboBox.Items.Add(UiLanguage.T("PadControl.ShowStateCombined", "Show: Combined Calculated State"));
 				}
 				var o = SettingsManager.Options;
-				ShowStateComboBox.SelectedIndex = o.GetXInputStates ? 1 : 0;
+				ShowStateComboBox.SelectedIndex = o.GetXInputStates ? 0 : 1;
 				// Enable events.
 				ShowStateComboBox.SelectedIndexChanged += ShowStateComboBox_SelectedIndexChanged;
 			}
@@ -1029,7 +1029,7 @@ namespace x360ce.App.Controls
 			var index = ShowStateComboBox.SelectedIndex;
 			if (index < 0)
 				return;
-			SettingsManager.Options.GetXInputStates = index == 1;
+			SettingsManager.Options.GetXInputStates = index == 0;
 		}
 
 		public void InitPadData()

@@ -678,7 +678,7 @@ namespace x360ce.App
 			get { return _GetXInputStates; }
 			set { _GetXInputStates = value; OnPropertyChanged(); }
 		}
-		bool _GetXInputStates;
+		bool _GetXInputStates = true;
 		#region Get Programs 
 
 		[DefaultValue(2)]

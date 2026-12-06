@@ -228,10 +228,10 @@ namespace x360ce.Tests
 				var option = SettingsManager.Options.GetXInputStates;
 				try
 				{
-					pad.ShowStateComboBox.SelectedIndex = option ? 0 : 1;
+					pad.ShowStateComboBox.SelectedIndex = option ? 1 : 0;
 					Assert.AreEqual(!option, SettingsManager.Options.GetXInputStates, "Ticking Show XInput State changed no option.");
 					SettingsManager.Options.GetXInputStates = option;
-					Assert.AreEqual(option ? 1 : 0, pad.ShowStateComboBox.SelectedIndex, "The option does not show in the box.");
+					Assert.AreEqual(option ? 0 : 1, pad.ShowStateComboBox.SelectedIndex, "The option does not show in the box.");
 				}
 				finally
 				{
