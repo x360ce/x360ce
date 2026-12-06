@@ -1,4 +1,4 @@
-﻿## [4.33.38.0] - 2026-12-06
+﻿## [4.33.40.0] - 2026-12-06
 
 - Fixed: Ticking Centering spring no longer stops the wheel responding.
 - Fixed: A wheel driver that stops answering no longer stops other controllers.
@@ -13,7 +13,9 @@
 - Changed: A part with nothing mapped shows a grey zero.
 - Added: A clickable Emulation: ON or OFF label in the status bar.
 - Changed: Enable XInput is now called Enable Emulation.
-- Changed: Show XInput State is a list: combined devices or the XInput controller.
+- Changed: The state list reads Show: XInput Controller State (default) and Show: Combined Calculated State.
+- Changed: The language button shows the globe link icon.
+- Fixed: The mouse side buttons 4 and 5 show while held, not only when let go.
 - Added: The device list shows a green bar at its end while any control of that device is pressed or moved.
 - Changed: Device input values and lines are blue and virtual XInput ones green; they are named Device Input and Virtual XInput.
 - Changed: The On boxes and the Enable check in the lists stand at the left.
