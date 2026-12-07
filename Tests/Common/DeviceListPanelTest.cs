@@ -103,6 +103,60 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
+		[Description("The details list says its names and its Yes and No in the language shown, also when the language is switched after a device was selected, and in English again when switched back")]
+		public void The_details_follow_a_language_switch()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				var en = AppLanguages.All.First(x => x.Culture == "en");
+				var de = AppLanguages.All.First(x => x.Culture == "de");
+				try
+				{
+					// Registered as the main window registers its pages, so a switch translates the page's headings.
+					JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.Register(pad);
+					AppLanguages.Use(de);
+					Application.DoEvents();
+					var german = Details(pad).Keys.ToArray();
+					var headers = pad.DetailHeaderNames();
+					CollectionAssert.AreEqual(headers, german, "The details still name their rows in the language shown before.");
+					Assert.IsTrue(german.Any(x => !new[] { "Vendor Name", "Product Name", "Instance ID", "Setting ID", "Source", "Mapped %", "Online", "Connection", "XInput" }.Contains(x)),
+						"No name of the details is in German, so this proves nothing.");
+					AppLanguages.Use(en);
+					Application.DoEvents();
+					CollectionAssert.AreEqual(pad.DetailHeaderNames(), Details(pad).Keys.ToArray(), "The details did not come back to English.");
+					Assert.IsTrue(Details(pad).ContainsKey("Vendor Name"), "The details did not come back to English.");
+				}
+				finally
+				{
+					AppLanguages.Use(en);
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping"), TestCategory("pad-images")]
+		[Description("The details list's four corners are rounded as the boxes beside it are: the page shows in each corner, and the first and last rows fill the rest of the edge")]
+		public void The_details_list_has_rounded_corners()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				var grid = pad.DeviceDetailsDataGridView;
+				Assert.IsTrue(grid.Width > 40 && grid.Height > 40 && grid.Rows.Count > 2, "The details list shows no rows, so this proves nothing.");
+				using (var picture = new Bitmap(grid.Width, grid.Height))
+				{
+					grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
+					var behind = AppHelper.ColorBehind(grid).ToArgb();
+					var corners = new[] { new Point(0, 0), new Point(grid.Width - 1, 0), new Point(0, grid.Height - 1), new Point(grid.Width - 1, grid.Height - 1) };
+					foreach (var corner in corners)
+						Assert.AreEqual(behind, picture.GetPixel(corner.X, corner.Y).ToArgb(), "The corner " + corner + " shows the list and not the page: " + picture.GetPixel(corner.X, corner.Y) + " against " + AppHelper.ColorBehind(grid) + ".");
+					var face = picture.GetPixel(grid.Width / 2, 1).ToArgb();
+					Assert.AreNotEqual(behind, face, "The top edge, between the corners, shows the page.");
+					Assert.AreEqual(face, picture.GetPixel(grid.Width / 2, grid.Height - 2).ToArgb(), "The bottom edge is not the colour of the top.");
+					Assert.AreEqual(face, picture.GetPixel(5, grid.Height / 2).ToArgb(), "The sides are not the list's colour.");
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
 		[Description("The list shows the On box and the product name and no other column; a name too long for it is cut short and read in full from the mouse")]
 		public void The_list_shows_the_on_box_and_the_name()
 		{

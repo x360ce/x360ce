@@ -1,5 +1,10 @@
-﻿## [4.33.40.0] - 2026-12-06
+﻿## [4.33.48.0] - 2026-12-07
 
+- Fixed: The Fx switch is a field with the check box edge in both themes.
+- Fixed: A mapping given back after switching its formula off is saved and lights green again.
+- Fixed: The outline of the focused button is rounded with its corners.
+- Fixed: The selected device details follow a language switch.
+- Fixed: A mouse side button sent as a click stays shown for a tenth of a second.
 - Fixed: Ticking Centering spring no longer stops the wheel responding.
 - Fixed: A wheel driver that stops answering no longer stops other controllers.
 - Fixed: Switching theme no longer leaks memory on the Buttons tab.
@@ -9,20 +14,21 @@
 - Fixed: Group boxes show their groove in the dark theme.
 - Fixed: A part set by a formula lights green like any other.
 - Fixed: A controller with no device online no longer shows invented stick values.
+- Fixed: The mouse side buttons 4 and 5 show while held, not only when let go.
+- Fixed: Pictures on the Buttons page were cut at the right and bottom.
+- Fixed: A mapping box lit green has a green edge too, and switching its formula off gives back the mapping it had.
+- Changed: New open hand and closed hand pointers.
+- Changed: The selected device details list has rounded corners.
+- Changed: Charts with nothing mapped are faded like disabled controls.
 - Changed: Brighter red, green and blue in both themes.
 - Changed: A part with nothing mapped shows a grey zero.
-- Added: A clickable Emulation: ON or OFF label in the status bar.
 - Changed: Enable XInput is now called Enable Emulation.
 - Changed: The state list reads Show: XInput Controller State (default) and Show: Combined Calculated State.
 - Changed: The language button shows the globe link icon.
-- Fixed: The mouse side buttons 4 and 5 show while held, not only when let go.
-- Added: The device list shows a green bar at its end while any control of that device is pressed or moved.
-- Changed: Device input values and lines are blue and virtual XInput ones green; they are named Device Input and Virtual XInput.
+- Changed: Device input values and lines are blue, virtual XInput ones green, as Device Input and Virtual XInput.
 - Changed: The On boxes and the Enable check in the lists stand at the left.
 - Changed: The tray menu shows a green check for Enable Emulation.
 - Changed: The Issues buttons with a shield centre the shield and the name together.
-- Fixed: Pictures on the Buttons page were cut at the right and bottom.
-- Fixed: A mapping box lit green has a green edge too, and switching its formula off gives back the mapping it had.
 - Changed: Slider tracks are lighter and a grabbed thumb is blue.
 - Changed: Preset, Game Controllers, DX Tweak and language buttons have new icons.
 - Changed: The Map % column is now called Mapped %.
@@ -34,6 +40,8 @@
 - Changed: A redrawn controller picture shows all its parts when pointed at.
 - Changed: Places a dragged input can land turn blue.
 - Changed: Open hand over inputs, closed hand while dragging, stop sign if refused.
+- Added: A clickable Emulation: ON or OFF label in the status bar.
+- Added: The device list shows a green bar at its end while any control of that device is pressed or moved.
 - Added: Inputs can be dropped onto the controller picture.
 - Added: Traditional Chinese (Taiwan) language.
 - Added: Each keyboard and mouse can be mapped on its own.

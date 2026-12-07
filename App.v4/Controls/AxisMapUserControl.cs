@@ -127,6 +127,19 @@ namespace x360ce.App.Controls
 		}
 		bool _TuningEnabled = true;
 
+		/// <summary>
+		/// Fades the chart as a disabled control is faded while its row maps nothing: with no input there is no reading to show,
+		/// only the line, which stays.
+		/// </summary>
+		public void SetNothingToShow(bool nothing)
+		{
+			if (_NothingToShow == nothing)
+				return;
+			_NothingToShow = nothing;
+			MainPictureBox.Invalidate();
+		}
+		bool _NothingToShow;
+
 		/// <summary>The header, which says why the settings are greyed out while they are.</summary>
 		void UpdateHeader()
 		{
@@ -490,7 +503,7 @@ namespace x360ce.App.Controls
 			g.FillEllipse(brush, x - radius - 0.5f, h - y - radius - 0.5f, radius * 2f, radius * 2f);
 		}
 
-		/// <summary>Draws the chart's line, and the reading over it. Disabled, the line stays, faded, and no reading is shown.</summary>
+		/// <summary>Draws the chart's line, and the reading over it. Disabled or with nothing mapped, the line stays, faded, and no reading is shown.</summary>
 		private void LinearPictureBox_Paint(object sender, PaintEventArgs e)
 		{
 			var g = e.Graphics;
@@ -498,7 +511,7 @@ namespace x360ce.App.Controls
 			var image = LastBackgroundImage;
 			if (image == null) return;
 			var chart = AppHelper.ChartBounds(MainPictureBox);
-			if (!Enabled)
+			if (!Enabled || _NothingToShow)
 			{
 				// Pixel for pixel: the picture is the chart's own size.
 				g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;

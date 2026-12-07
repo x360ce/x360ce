@@ -1013,6 +1013,41 @@ namespace x360ce.App
 			g.SmoothingMode = smoothing;
 		}
 
+		/// <summary>
+		/// Rounds the corners of a control that fills its whole area, as the boxes beside it are rounded: what it drew at its
+		/// corners is painted over, smoothly, with the colour behind it. Called from the control's Paint event, which comes after
+		/// the control has drawn itself.
+		/// </summary>
+		public static void PaintRoundedCorners(Graphics g, System.Windows.Forms.Control control)
+		{
+			var smoothing = g.SmoothingMode;
+			var offset = g.PixelOffsetMode;
+			g.SmoothingMode = SmoothingMode.AntiAlias;
+			g.PixelOffsetMode = PixelOffsetMode.Half;
+			var corner = (int)Math.Round(CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+			var bounds = new Rectangle(0, 0, control.Width, control.Height);
+			var behind = ColorBehind(control);
+			using (var corners = new GraphicsPath(FillMode.Alternate))
+			using (var face = RoundedRectangle(bounds, corner))
+			using (var brush = new SolidBrush(behind))
+			{
+				corners.AddRectangle(bounds);
+				corners.AddPath(face, false);
+				g.FillPath(brush, corners);
+			}
+			g.PixelOffsetMode = offset;
+			g.SmoothingMode = smoothing;
+		}
+
+		/// <summary>The colour a control stands on: the first of the controls round it that has a colour of its own, which a transparent panel does not.</summary>
+		public static Color ColorBehind(System.Windows.Forms.Control control)
+		{
+			for (var c = control.Parent; c != null; c = c.Parent)
+				if (c.BackColor.A == 255)
+					return c.BackColor;
+			return SystemColors.Control;
+		}
+
 		#endregion
 
 		/// <summary>A status light in the colour given, as "#RRGGBB".</summary>

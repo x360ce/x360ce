@@ -677,7 +677,7 @@ namespace BuildControllerVector
 		#region Cursors
 
 		/// <summary>The masters of the pointer's art, in scripts/art/cursors: the open hand, the closed hand, and the closed hand with its stop sign.</summary>
-		static readonly string[] CursorMasters = { "Open_Hand.svg", "Grabbing_Hand.svg", "Grabbing_Hand_Sign_2.svg" };
+		static readonly string[] CursorMasters = { "Open_Hand.svg", "Grabbing_Hand.svg", "Grabbing_Hand_Sign.svg" };
 
 		static XDocument ReadSvg(string file)
 		{

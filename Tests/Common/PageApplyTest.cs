@@ -214,6 +214,31 @@ namespace x360ce.Tests
 			});
 		}
 
+		[TestMethod, TestCategory("mapping"), TestCategory("critical")]
+		[Description("A mapping box switched to a formula and back is the mapping it was: the box shows it, it is saved, and the part lights from it")]
+		public void A_box_switched_to_a_formula_and_back_keeps_its_mapping()
+		{
+			OnFourPages(fixture =>
+			{
+				var page = fixture.Pages[0];
+				var box = (ComboBox)page.Controls.Find("ButtonAComboBox", true).Single();
+				var toggle = MapExpressionToggle.For(box);
+				Assert.IsNotNull(toggle, "The box has no formula switch, so this proves nothing.");
+				Func<string> saved = () => SettingsManager.GetPadSetting(fixture.Rows[0].PadSettingChecksum).ButtonA;
+				SettingsManager.Current.SetComboBoxValue(box, "Button 2");
+				Assert.AreEqual("Button 2", box.Text, "The box does not show the mapping chosen.");
+				Assert.AreEqual("2", saved(), "The mapping chosen was not saved.");
+				toggle.Checked = true;
+				Assert.AreEqual("=b2", box.Text, "The formula is not the mapping it replaced.");
+				Assert.AreEqual("=b2", saved(), "The formula was not saved.");
+				toggle.Checked = false;
+				Assert.AreEqual("Button 2", box.Text, "Switching the formula off did not give the mapping back to the box.");
+				Assert.IsTrue(box.SelectedIndex >= 0, "The box shows the mapping as text only, with nothing selected in its list.");
+				Assert.AreEqual("2", saved(), "Switching the formula off did not save the mapping it gave back.");
+				Assert.AreEqual(ComboBoxStyle.DropDownList, box.DropDownStyle);
+			});
+		}
+
 		[TestMethod, TestCategory("mapping"), TestCategory("engine"), TestCategory("critical")]
 		[Description("One box change builds the engine's routing once")]
 		public void A_box_change_builds_the_routing_once()

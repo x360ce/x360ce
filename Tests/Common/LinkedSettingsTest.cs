@@ -3,6 +3,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Win32;
 using System;
+using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
@@ -224,6 +225,58 @@ namespace x360ce.Tests
 					chart.SetTuningEnabled(true);
 					Assert.IsTrue(Find<TrackBar>(chart, "DeadZoneTrackBar").Enabled);
 					Assert.AreEqual("Left Trigger", header.Text);
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("options")]
+		[Description("An axis chart whose row maps nothing is drawn faded, as the chart of a disabled control is, and is whole again when the row maps an input")]
+		public void An_axis_chart_with_nothing_mapped_is_faded()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
+				using (var chart = new AxisMapUserControl { TargetType = TargetType.LeftThumbX, Dock = DockStyle.Fill })
+				{
+					form.ClientSize = chart.Size;
+					form.Controls.Add(chart);
+					form.Show();
+					Application.DoEvents();
+					var box = Find<PictureBox>(chart, "MainPictureBox");
+					// The chart's line is drawn off the screen first, and shown when it is ready.
+					var line = typeof(AxisMapUserControl).GetField("LastBackgroundImage", BindingFlags.Instance | BindingFlags.NonPublic);
+					for (var i = 0; i < 250 && line.GetValue(chart) == null; i++)
+					{
+						System.Threading.Thread.Sleep(20);
+						Application.DoEvents();
+					}
+					Assert.IsNotNull(line.GetValue(chart), "The chart's line was not drawn.");
+					Func<long> ink = () =>
+					{
+						using (var bitmap = new Bitmap(box.Width, box.Height))
+						{
+							box.DrawToBitmap(bitmap, new Rectangle(Point.Empty, box.Size));
+							// The line and the lines of the chart, against the colour of the chart's own plate.
+							var area = AppHelper.ChartBounds(box);
+							var back = bitmap.GetPixel(area.Left + 2, area.Top + 2);
+							long sum = 0;
+							for (var x = area.Left + 1; x < area.Right - 1; x++)
+								for (var y = area.Top + 1; y < area.Bottom - 1; y++)
+								{
+									var c = bitmap.GetPixel(x, y);
+									sum += Math.Abs(c.R - back.R) + Math.Abs(c.G - back.G) + Math.Abs(c.B - back.B);
+								}
+							return sum;
+						}
+					};
+					chart.SetNothingToShow(false);
+					var whole = ink();
+					Assert.IsTrue(whole > 0, "The chart shows nothing at all, so this proves nothing.");
+					chart.SetNothingToShow(true);
+					var faded = ink();
+					Assert.IsTrue(faded < whole * 0.8, "A chart with nothing mapped is as strong as one with an input: " + faded + " of " + whole + ".");
+					chart.SetNothingToShow(false);
+					Assert.AreEqual(whole, ink(), "The chart did not come back whole.");
 				}
 			});
 		}

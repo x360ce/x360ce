@@ -894,7 +894,7 @@ namespace x360ce.App
 		/// shown as it was saved: it may map one control twice, and clearing a box here emptied a
 		/// mapping the preset holds.
 		/// </remarks>
-		static void ShowComboBoxValue(ComboBox cbx, string text)
+		internal static void ShowComboBoxValue(ComboBox cbx, string text)
 		{
 			// Filled again, the box reports a change to everything watching it, a dead zone among them.
 			if (cbx.SelectedIndex == 0 && cbx.Items.Count == 1 && cbx.Items[0] as string == text)

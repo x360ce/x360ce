@@ -34,7 +34,7 @@ namespace x360ce.Tests
 		{
 			var off = MainForm.ControllerStateHint(1, true, false, false, true, -1, false);
 			StringAssert.Contains(off, "switched off");
-			StringAssert.Contains(off, "Enable XInput");
+			StringAssert.Contains(off, "Enable Emulation");
 			var on = MainForm.ControllerStateHint(1, true, false, false, true, -1, true);
 			Assert.IsFalse(on.Contains("switched off"), "With the switch on, a missing controller is a fault and must be reported as one.");
 		}
@@ -56,7 +56,7 @@ namespace x360ce.Tests
 				game.EmulationType = (int)EmulationType.Library;
 				StringAssert.Contains(MainForm.EmulationOffReason(game, 1), "Library emulation");
 				o.XInputEnabled = false;
-				StringAssert.Contains(MainForm.EmulationOffReason(game, 1), "Enable XInput");
+				StringAssert.Contains(MainForm.EmulationOffReason(game, 1), "Enable Emulation");
 			}
 			finally
 			{

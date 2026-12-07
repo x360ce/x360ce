@@ -527,6 +527,8 @@ namespace x360ce.App.Controls
 			}
 			if (setting == null)
 			{
+				foreach (var axisChart in _AxisCharts)
+					axisChart.SetNothingToShow(true);
 				AxisToDPadChart.ClearReading();
 				return;
 			}
@@ -554,6 +556,7 @@ namespace x360ce.App.Controls
 		{
 			var map = reading.Map;
 			chart.SetExpression(map == null ? null : map.Expression);
+			chart.SetNothingToShow(map == null);
 			chart.SetTuningEnabled(map != null && map.Expression == null && (map.IsAxis || map.IsSlider));
 			if (!reading.HasInput)
 				return;
@@ -4339,6 +4342,24 @@ namespace x360ce.App.Controls
 			grid.RowHeightChanged += (s, e) => FitDetailsHeight();
 			// Only the list's selection is a selection: a click on the details marks nothing.
 			grid.SelectionChanged += (s, e) => grid.ClearSelection();
+			// The list's corners are rounded, as the boxes beside it are: the first row's top corners and the last row's bottom corners.
+			// The names and the Yes and No are set when a device is selected, so a language switched after that leaves them in the old one.
+			// Run after the switch has translated the grid's headings, which the names are read from.
+			EventHandler languageChanged = (s, e) => { if (IsHandleCreated) BeginInvoke(new Action(UpdateDeviceDetails)); };
+			UiLanguage.Changed += languageChanged;
+			Disposed += (s, e) => UiLanguage.Changed -= languageChanged;
+			// The grid draws its cells after its Paint event, so the corners are rounded as the cells of those rows are drawn.
+			grid.CellPainting += (s, e) =>
+			{
+				if (e.RowIndex < 0 || (e.RowIndex != 0 && e.RowIndex != grid.Rows.Count - 1))
+					return;
+				e.Paint(e.ClipBounds, e.PaintParts);
+				e.Handled = true;
+				var state = e.Graphics.Save();
+				e.Graphics.SetClip(e.CellBounds, System.Drawing.Drawing2D.CombineMode.Intersect);
+				AppHelper.PaintRoundedCorners(e.Graphics, grid);
+				e.Graphics.Restore(state);
+			};
 		}
 
 		/// <summary>Draws the details panel in the theme's colours: the darker panel colour, the names in the dimmer text colour.</summary>
@@ -4389,6 +4410,13 @@ namespace x360ce.App.Controls
 			if (column == CompletionColumn)
 				return item.Completion.ToString();
 			return DeviceText(column, item, device);
+		}
+
+		/// <summary>The names the details panel's rows should have now, in the language shown.</summary>
+		internal string[] DetailHeaderNames()
+		{
+			return DeviceDetailsDataGridView.Rows.Cast<DataGridViewRow>().Select(x => (DataGridViewColumn)x.Tag)
+				.Select(column => column == IsOnlineColumn || column == ConnectionClassColumn ? column.ToolTipText : column.HeaderText).ToArray();
 		}
 
 		/// <summary>Shows the selected device's details: each pair of what the list leaves out, as the list's columns would say it.</summary>

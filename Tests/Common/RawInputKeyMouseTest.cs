@@ -244,6 +244,21 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("devices")]
+		[Description("A side button a driver reports only as a click stays shown for a tenth of a second, a held one follows Windows exactly, and a released one does not linger")]
+		public void A_side_button_sent_as_a_click_stays_shown_for_a_moment()
+		{
+			var pulse = unchecked((short)0x0001);
+			var held = unchecked((short)0x8001);
+			Assert.IsTrue(DInputHelper.SideButtonHeld(0, pulse, 1000), "A click is not shown.");
+			Assert.IsTrue(DInputHelper.SideButtonHeld(0, 0, 1050), "A click is gone before a tenth of a second.");
+			Assert.IsFalse(DInputHelper.SideButtonHeld(0, 0, 1000 + DInputHelper.SideButtonPulseMs), "A click is shown beyond a tenth of a second.");
+			Assert.IsFalse(DInputHelper.SideButtonHeld(1, 0, 1050), "The fifth button shows the fourth's click.");
+			Assert.IsTrue(DInputHelper.SideButtonHeld(1, held, 5000), "A held button is not shown.");
+			Assert.IsTrue(DInputHelper.SideButtonHeld(1, unchecked((short)0x8000), 7000), "A button held on is not shown.");
+			Assert.IsFalse(DInputHelper.SideButtonHeld(1, 0, 7000 + DInputHelper.SideButtonPulseMs), "A button let go of lingers.");
+		}
+
+		[TestMethod, TestCategory("devices")]
 		[Description("A keyboard or mouse of its own can never be hidden, whatever its path and class say")]
 		public void They_can_never_be_hidden()
 		{

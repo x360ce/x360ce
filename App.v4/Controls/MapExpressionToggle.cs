@@ -1,4 +1,5 @@
-﻿using JocysCom.ClassLibrary.Controls.UiTree;
+﻿using JocysCom.ClassLibrary.Controls.Themes;
+using JocysCom.ClassLibrary.Controls.UiTree;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -14,9 +15,10 @@ namespace x360ce.App.Controls
 	/// spreadsheet formula bar.
 	/// </summary>
 	/// <remarks>
-	/// It is nearly invisible until it is wanted: faint while off, plain while hovered, and fully drawn
-	/// with a border while on. Somebody who never writes an expression should barely notice a row of
-	/// them, and somebody looking for one should find it immediately.
+	/// It is quiet until it is wanted: a plate like the boxes beside it with faint letters while off,
+	/// plainer letters and the selection edge while hovered, and a green or red edge while on. Somebody
+	/// who never writes an expression should barely notice a row of them, and somebody looking for one
+	/// should find it immediately.
 	/// </remarks>
 	public class MapExpressionToggle : CheckBox
 	{
@@ -182,27 +184,35 @@ namespace x360ce.App.Controls
 			var background = Parent == null ? SystemColors.Control : Parent.BackColor;
 			using (var brush = new SolidBrush(background))
 				e.Graphics.FillRectangle(brush, ClientRectangle);
-			// Faint until it is wanted. Blending towards the background rather than using a fixed grey
-			// keeps it faint under any theme, including a dark one.
-			// While it is on, the colour answers the one question somebody writing a formula has and
-			// cannot see anywhere else: is this working? Green while the row is being driven by it, red
-			// while it is written down but not understood.
+			// A plate in the field colour with the edge of the theme's check box, rounded as the boxes beside it are, so it sits
+			// in a row of boxes as one of them. At rest the edge is the check box's, which in the dark theme is the field
+			// colour itself; under the mouse it is the selection colour.
+			var plate = FormsTheme.GetColor("BackgroundWhite");
+			// While it is on, the edge answers the one question somebody writing a formula has and cannot see anywhere else:
+			// is this working? Green while the row is being driven by it, red while it is written down but not understood.
+			// A switch that is on has to be unmistakable, because everything the box accepts changes.
+			var edge = Checked
+				? StateColour(_state)
+				: FormsTheme.GetColor(_hovered ? "BackgroundDarkSelected" : "BorderCheck");
+			// Faint until it is wanted. Blending towards the plate rather than using a fixed grey keeps it faint under any
+			// theme, including a dark one.
 			var colour = Checked
 				? StateColour(_state)
-				: Blend(background, SystemColors.WindowText, _hovered ? 0.55 : 0.22);
-			if (Checked)
+				: Blend(plate, SystemColors.WindowText, _hovered ? 0.55 : 0.22);
+			var alpha = Enabled ? 255 : 64;
+			var smoothing = e.Graphics.SmoothingMode;
+			e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+			var radius = (int)Math.Round(AppHelper.CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+			using (var path = AppHelper.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), radius))
+			using (var brush = new SolidBrush(Color.FromArgb(alpha, plate)))
+			using (var pen = new Pen(Color.FromArgb(alpha, edge)))
 			{
-				// A switch that is on has to be unmistakable, because everything the box accepts changes. Its corners are
-				// rounded a little, as the boxes beside it are.
-				var smoothing = e.Graphics.SmoothingMode;
-				e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-				var radius = (int)Math.Round(AppHelper.CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
-				using (var pen = new Pen(colour))
-				using (var path = AppHelper.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), radius))
-					e.Graphics.DrawPath(pen, path);
-				e.Graphics.SmoothingMode = smoothing;
+				e.Graphics.FillPath(brush, path);
+				e.Graphics.DrawPath(pen, path);
 			}
-			TextRenderer.DrawText(e.Graphics, Label, Font, ClientRectangle, colour,
+			e.Graphics.SmoothingMode = smoothing;
+			// The text is drawn without transparency, so a switch that cannot be used has its colour faded towards the plate instead.
+			TextRenderer.DrawText(e.Graphics, Label, Font, ClientRectangle, Enabled ? colour : Blend(plate, colour, 0.25),
 				TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 		}
 
@@ -520,10 +530,14 @@ namespace x360ce.App.Controls
 				box.DropDownStyle = ComboBoxStyle.DropDownList;
 				SettingsManager.Current.RewireControl(box);
 				// The mapping the box had before the formula comes back, so the row works again and its box lights again.
-				if (PlainText.TryGetValue(box, out plain) && string.IsNullOrEmpty(box.Text))
+				// It is put in as the list puts a chosen mapping in. A list that changed shape, or whose text was set, selects its
+				// matching item without reporting it, which leaves the box showing a mapping that was never saved; so nothing is
+				// left selected, and the selecting is what reports.
+				if (PlainText.TryGetValue(box, out plain) && (string.IsNullOrEmpty(box.Text) || box.Text == plain))
 				{
-					box.Text = plain;
 					PlainText.Remove(box);
+					box.SelectedIndex = -1;
+					SettingsManager.ShowComboBoxValue(box, plain);
 				}
 			}
 			ShowValidity(box);

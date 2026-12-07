@@ -694,8 +694,30 @@ namespace x360ce.App.DInput
 		/// </remarks>
 		internal static void ReadSideButtons(SourceState state)
 		{
-			state.Buttons[3] = (GetAsyncKeyState(VkXButton1) & 0x8000) != 0;
-			state.Buttons[4] = (GetAsyncKeyState(VkXButton2) & 0x8000) != 0;
+			var now = SideClock.ElapsedMilliseconds;
+			state.Buttons[3] = SideButtonHeld(0, GetAsyncKeyState(VkXButton1), now);
+			state.Buttons[4] = SideButtonHeld(1, GetAsyncKeyState(VkXButton2), now);
+		}
+
+		/// <summary>How long a side button that Windows reports only as a click, never as held, stays shown as pressed, in milliseconds.</summary>
+		internal const long SideButtonPulseMs = 100;
+
+		static readonly System.Diagnostics.Stopwatch SideClock = System.Diagnostics.Stopwatch.StartNew();
+		static readonly long[] SidePulseUntil = new long[2];
+
+		/// <summary>
+		/// Whether a side button is pressed: held while Windows says so, and also for <see cref="SideButtonPulseMs"/> after a press
+		/// Windows reports only as having happened since the last look, which is all a mouse driver that sends the button as a
+		/// click on release leaves. Such a press lasts less than a reading, so it was shown for one frame, or missed.
+		/// </summary>
+		/// <param name="index">0 for the fourth button, 1 for the fifth.</param>
+		/// <param name="keyState">What <c>GetAsyncKeyState</c> returned: the high bit while held, the low bit for a press since its last call.</param>
+		/// <param name="now">The time, in milliseconds.</param>
+		internal static bool SideButtonHeld(int index, short keyState, long now)
+		{
+			if ((keyState & 0x0001) != 0)
+				SidePulseUntil[index] = now + SideButtonPulseMs;
+			return (keyState & 0x8000) != 0 || now < SidePulseUntil[index];
 		}
 
 		/// <summary>Whether the engine has asked the hub to read keyboards and mice. Engine thread only.</summary>

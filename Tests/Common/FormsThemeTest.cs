@@ -169,6 +169,48 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
+		[Description("The line Windows Forms draws round the button that has the focus, or is its form's accept button, runs round the button's rounded corners in both themes, and a button without it has none")]
+		public void The_default_button_outline_is_rounded_with_the_button()
+		{
+			OnUiThread(() =>
+			{
+				foreach (var dark in new[] { false, true })
+				{
+					FormsTheme.SetTheme(dark ? ThemeType.Dark : ThemeType.Light);
+					var theme = dark ? "Dark" : "Light";
+					using (var form = new Form { ClientSize = new Size(200, 80), StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
+					using (var button = new Button { Text = "Add...", Location = new Point(20, 20), Size = new Size(90, 32), UseVisualStyleBackColor = true })
+					{
+						form.Controls.Add(button);
+						FormsTheme.Apply(form);
+						form.Show();
+						Application.DoEvents();
+						Func<Bitmap> draw = () =>
+						{
+							var picture = new Bitmap(button.Width, button.Height);
+							button.DrawToBitmap(picture, new Rectangle(Point.Empty, button.Size));
+							return picture;
+						};
+						// The button that has the focus is the default button, so the first button of a shown form is one at once.
+						button.NotifyDefault(false);
+						Application.DoEvents();
+						using (var picture = draw())
+							Assert.AreEqual(button.BackColor.ToArgb(), picture.GetPixel(2, 2).ToArgb(), theme + ": the button, with nothing about it, is not its face right inside its corner.");
+						button.NotifyDefault(true);
+						Application.DoEvents();
+						using (var picture = draw())
+						{
+							var line = SystemColors.WindowFrame.ToArgb();
+							Assert.AreEqual(line, picture.GetPixel(button.Width / 2, 0).ToArgb(), theme + ": the outline is not along the top edge.");
+							Assert.AreEqual(button.Parent.BackColor.ToArgb(), picture.GetPixel(0, 0).ToArgb(), theme + ": the outline is square, so it shows in the corner outside the rounded button.");
+							Assert.AreNotEqual(button.BackColor.ToArgb(), picture.GetPixel(1, 1).ToArgb(), theme + ": the outline does not turn into the corner: the face reaches it.");
+						}
+					}
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("interface")]
 		[Description("A grid check box is drawn dark in the dark theme and light in the light one, in a grid x360ce sets up as it sets up its own")]
 		public void Grid_check_box_goes_dark()
 		{

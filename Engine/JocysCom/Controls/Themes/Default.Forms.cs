@@ -2053,6 +2053,17 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 					g.Clip = clip;
 				}
 			}
+			// Windows Forms outlines the button that has the focus, or is its form's accept button, as the default button, with a
+			// square line round the outer edge, which the corners above cover. The line goes round the rounded face instead, in
+			// the colour Windows draws it in, so it runs on into the corners. Where the focus mark is shown it is the only mark,
+			// so the line is painted over with the face.
+			if (button.Enabled && (bool)(IsDefaultProperty?.GetValue(button, null) ?? false))
+			{
+				var line = Line(g);
+				using (var pen = new Pen(ShowsFocus(button) ? FaceColor(button) : SystemColors.WindowFrame, line))
+				using (var path = RoundedRectangle(Inset(bounds, line / 2), left, right, right, left))
+					g.DrawPath(pen, path);
+			}
 			if (ShowsFocus(button))
 			{
 				EraseButtonFocus(button, e);
@@ -2127,6 +2138,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		static readonly PropertyInfo AdapterProperty = typeof(ButtonBase).GetProperty("Adapter", BindingFlags.Instance | BindingFlags.NonPublic);
 		static readonly PropertyInfo MouseIsDownProperty = typeof(ButtonBase).GetProperty("MouseIsDown", BindingFlags.Instance | BindingFlags.NonPublic);
 		static readonly PropertyInfo MouseIsOverProperty = typeof(ButtonBase).GetProperty("MouseIsOver", BindingFlags.Instance | BindingFlags.NonPublic);
+		static readonly PropertyInfo IsDefaultProperty = typeof(ButtonBase).GetProperty("IsDefault", BindingFlags.Instance | BindingFlags.NonPublic);
 
 		/// <summary>Whether a check box or radio button is checked; a push button never is.</summary>
 		static CheckState CheckStateOf(ButtonBase button)

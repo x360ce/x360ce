@@ -1,7 +1,9 @@
 ﻿// @under-test: Engine/Common/MapExpressionUnits.cs, Engine/Maps/Map.cs
 // @area: mapping   @layer: unit
+using JocysCom.ClassLibrary.Controls.Themes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SharpDX.XInput;
+using System;
 using x360ce.App.Controls;
 using x360ce.Engine;
 
@@ -209,6 +211,48 @@ namespace x360ce.Tests
 				Assert.AreEqual(System.Windows.Forms.AccessibleRole.CheckButton, toggle.AccessibleRole);
 			}
 			finally { toggle.Dispose(); }
+		}
+
+		[TestMethod, TestCategory("mapping"), TestCategory("pad-images")]
+		[Description("An fx switch that is off is a plate in the field colour edged as the check box is, in both themes, so in the dark theme it is the colour of the box beside it and not the page's; switched on its edge is the state colour")]
+		public void The_switch_is_a_plate_in_the_field_colour_in_both_themes()
+		{
+			Ui.OnUiThread(() =>
+			{
+				try
+				{
+					foreach (var dark in new[] { false, true })
+					{
+						FormsTheme.SetTheme(dark ? ThemeType.Dark : ThemeType.Light);
+						var theme = dark ? "Dark" : "Light";
+						using (var page = new System.Windows.Forms.Panel { BackColor = FormsTheme.GetColor("BackgroundLight"), Size = new System.Drawing.Size(60, 40) })
+						using (var toggle = new x360ce.App.Controls.MapExpressionToggle { Location = new System.Drawing.Point(20, 8), Size = new System.Drawing.Size(x360ce.App.Controls.MapExpressionToggle.ToggleWidth, 24) })
+						{
+							page.Controls.Add(toggle);
+							var plate = FormsTheme.GetColor("BackgroundWhite");
+							Func<System.Drawing.Bitmap> draw = () =>
+							{
+								var picture = new System.Drawing.Bitmap(page.Width, page.Height);
+								page.DrawToBitmap(picture, new System.Drawing.Rectangle(0, 0, page.Width, page.Height));
+								return picture;
+							};
+							using (var picture = draw())
+							{
+								Assert.AreEqual(plate.ToArgb(), picture.GetPixel(20 + 4, 8 + 12).ToArgb(), theme + ": the switch is not filled with the field colour.");
+								Assert.AreEqual(FormsTheme.GetColor("BorderCheck").ToArgb(), picture.GetPixel(20 + 10, 8).ToArgb(), theme + ": the switch is not edged as a check box is.");
+								Assert.AreEqual(page.BackColor.ToArgb(), picture.GetPixel(20, 8).ToArgb(), theme + ": the corner is not rounded, so it shows the plate and not the page.");
+							}
+							toggle.Checked = true;
+							using (var picture = draw())
+								Assert.AreEqual(System.Drawing.SystemColors.WindowText.ToArgb(), picture.GetPixel(20 + 10, 8).ToArgb(), theme + ": the edge of a switch that is on is not its state colour.");
+						}
+					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+			}, "Drawing the formula switch");
 		}
 
 		[TestMethod, TestCategory("mapping")]

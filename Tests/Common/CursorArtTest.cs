@@ -34,7 +34,7 @@ namespace x360ce.Tests
 			var recorded = Regex.Matches(generated, @"^// (\S+\.svg) sha256 ([0-9a-f]{64})\r?$", RegexOptions.Multiline).Cast<Match>()
 				.ToDictionary(x => x.Groups[1].Value, x => x.Groups[2].Value);
 			var masters = Directory.GetFiles(folder, "*.svg").Select(Path.GetFileName).ToArray();
-			CollectionAssert.AreEquivalent(new[] { "Open_Hand.svg", "Grabbing_Hand.svg", "Grabbing_Hand_Sign_2.svg" }, masters, "scripts/art/cursors holds other art than the hands and the sign.");
+			CollectionAssert.AreEquivalent(new[] { "Open_Hand.svg", "Grabbing_Hand.svg", "Grabbing_Hand_Sign.svg" }, masters, "scripts/art/cursors holds other art than the hands and the sign.");
 			CollectionAssert.AreEquivalent(masters, recorded.Keys.ToArray(), "The generated file does not record every SVG in scripts/art/cursors, and no other.");
 			foreach (var name in masters)
 				Assert.AreEqual(recorded[name], ControllerArtTest.Sha256(Path.Combine(folder, name)),

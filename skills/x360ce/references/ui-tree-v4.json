@@ -1,8 +1,8 @@
 {
 	"Name":"X360 Controller Emulator",
 	"Role":"Program",
-	"Version":"4.33.38.0",
-	"Built":"2026-12-06",
+	"Version":"4.33.48.0",
+	"Built":"2026-12-07",
 	"Items":[
 		{
 			"Name":"Controls",
