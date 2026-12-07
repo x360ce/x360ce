@@ -499,7 +499,7 @@ namespace x360ce.App.Controls
 					RemapAllButton.Enabled = false;
 					// Every part rests, so no name, box or mark stays lit.
 					foreach (var ii in imageInfos)
-						_Imager.DrawState(ii, default(State).Gamepad);
+						_Imager.DrawRest(ii);
 				}
 				// If device connected then show enabled images.
 				if (newConnected && !oldConnected)
@@ -1354,6 +1354,13 @@ namespace x360ce.App.Controls
 				try
 				{
 					JocysCom.ClassLibrary.Controls.ControlsHelper.RestoreSelection(grid, nameof(UserSetting.InstanceGuid), selection);
+					// A grid left without a current cell puts it on the first row without selecting that row, so the selected
+					// row and the current cell stand on different rows; moving to the first row is then moving to the cell the
+					// grid is on already, which selects nothing, and the pages stay those of the device before.
+					var selected = grid.SelectedRows.Cast<DataGridViewRow>().FirstOrDefault();
+					var column = grid.Columns.GetFirstColumn(DataGridViewElementStates.Visible);
+					if (selected != null && column != null && (grid.CurrentCell == null || grid.CurrentCell.RowIndex != selected.Index))
+						grid.CurrentCell = selected.Cells[column.Index];
 				}
 				catch (InvalidOperationException)
 				{
@@ -2109,7 +2116,7 @@ namespace x360ce.App.Controls
 			var rest = default(State);
 			foreach (var ii in imageInfos)
 			{
-				_Imager.DrawState(ii, rest.Gamepad);
+				_Imager.DrawRest(ii);
 				ii.ShowValue(rest.Gamepad);
 			}
 			_Imager.UpdateLights();
@@ -4353,6 +4360,9 @@ namespace x360ce.App.Controls
 			{
 				if (e.RowIndex < 0 || (e.RowIndex != 0 && e.RowIndex != grid.Rows.Count - 1))
 					return;
+				// The list's face is its whole rectangle, so its four rounded corners are alike: the first row has no line above it.
+				if (e.RowIndex == 0)
+					e.AdvancedBorderStyle.Top = DataGridViewAdvancedCellBorderStyle.None;
 				e.Paint(e.ClipBounds, e.PaintParts);
 				e.Handled = true;
 				var state = e.Graphics.Save();

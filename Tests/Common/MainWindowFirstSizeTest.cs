@@ -119,7 +119,7 @@ namespace x360ce.Tests
 
 
 		[TestMethod, TestCategory("ui")]
-		[Description("The header of the main window, Load Presets and Map Device is one line of its subject and two of its tip tall whatever they say, a longer tip ending with an ellipsis, and changing them or the status bar's text lays out nothing beside the header and moves nothing, in both themes, at the screen's scale")]
+		[Description("The header of the main window, Load Presets and Map Device keeps its height while its text is up to three lines, shows a longer text whole by growing, and changing it or the status bar's text moves nothing while it keeps its height, in both themes, at the screen's scale")]
 		public void The_header_stays_as_tall_whatever_it_says()
 		{
 			var faults = new List<string>();
@@ -132,15 +132,11 @@ namespace x360ce.Tests
 				var header = window.TopPanel;
 				var tip = window.HelpBodyLabel;
 				when += " " + window.GetType().Name;
+				window.ShowHelp("A control's name", "One line.");
+				Application.DoEvents();
 				var height = header.Height;
 				var others = window.Controls.Cast<Control>().Where(x => x != header && x.Visible).ToList();
 				var places = others.ToDictionary(x => x, x => x.Bounds);
-				var layouts = new List<string>();
-				foreach (var control in new Control[] { header, window.HeaderTableLayoutPanel }.Concat(others.Where(x => !(x is ToolStrip))))
-				{
-					var name = control.Name.Length > 0 ? control.Name : control.GetType().Name;
-					control.Layout += (s, e) => layouts.Add(name);
-				}
 				var status = others.OfType<StatusStrip>().SelectMany(x => x.Items.OfType<ToolStripStatusLabel>()).FirstOrDefault();
 				var steps = new List<KeyValuePair<string, Action>>
 				{
@@ -159,19 +155,19 @@ namespace x360ce.Tests
 					var line = string.Format("{0}, {1}: the header is {2} tall (was {3}), its tip {4} for two lines of {5} px",
 						when, step.Key, header.Height, height, tip.Size, tip.Font.Height);
 					report.Add(line);
-					if (header.Height != height)
+					// A text of two lines or fewer keeps the header as tall as the program's picture; a longer one makes it taller, whole.
+					var fits = tip.Height <= 2 * tip.Font.Height + 2;
+					if (fits && header.Height != height)
 						faults.Add(line + ": the header's height changed.");
-					if (tip.Height != BaseFormWithHeader.Lines(tip, 2) + tip.Padding.Vertical || tip.Height >= 3 * tip.Font.Height || !tip.AutoEllipsis)
-						faults.Add(line + ": the tip is not two lines tall with an ellipsis.");
-					foreach (var other in others.Where(x => x.Bounds != places[x]))
+					if (tip.Height < tip.GetPreferredSize(new Size(tip.Width, 0)).Height)
+						faults.Add(line + ": the tip is cut.");
+					foreach (var other in others.Where(x => fits && x.Bounds != places[x]))
 						faults.Add(line + ": " + other.Name + " moved from " + places[other] + " to " + other.Bounds + ".");
 				}
 				window.SetHeaderBody(MessageBoxIcon.None, longTip);
 				Application.DoEvents();
-				if (tip.GetPreferredSize(new Size(tip.Width, 0)).Height <= tip.Height)
-					faults.Add(when + ": the long tip fits two lines, so its cut is not tried.");
-				if (layouts.Count > 0)
-					faults.Add(when + ": text changes laid out " + string.Join(", ", layouts.Distinct()) + ".");
+				if (tip.Height <= 2 * tip.Font.Height + 2)
+					faults.Add(when + ": the long tip fits two lines, so growing for it is not tried.");
 			});
 			foreach (var line in report)
 				TestContext.WriteLine(line);

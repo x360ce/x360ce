@@ -23,7 +23,7 @@ namespace x360ce.App
 		/// <summary>The room round the words and the mark, the mark's size and the rounding of the note's corners, in device-independent pixels.</summary>
 		const int Pad = 16;
 		const int Mark = 12;
-		const int Corner = 12;
+		const int Corner = AppHelper.CornerRadius;
 
 		/// <summary>A size in device-independent pixels, in the screen's pixels.</summary>
 		static int Pixels(int value)

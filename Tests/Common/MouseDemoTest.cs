@@ -278,6 +278,12 @@ namespace x360ce.Tests
 					Assert.IsFalse(pages.Contains(pad.MouseTabPage), "A gamepad has a Mouse page.");
 					pad.UpdateWheelTabs(null);
 					Assert.IsFalse(pages.Contains(pad.MouseTabPage), "No device, yet a Mouse page.");
+					pad.UpdateWheelTabs(new UserDevice { ProductName = "Mouse", CapType = (int)SharpDX.DirectInput.DeviceType.Mouse });
+					pad.PadTabControl.SelectedTab = pad.MouseTabPage;
+					pad.UpdateWheelTabs(new UserDevice { ProductName = "Logitech G29 Driving Force", CapType = (int)SharpDX.DirectInput.DeviceType.Driving });
+					Assert.IsFalse(pages.Contains(pad.MouseTabPage), "A wheel after a mouse still has the Mouse page.");
+					Assert.IsTrue(pages.Contains(pad.WheelTabPage), "A wheel has no Wheel page.");
+					Assert.AreNotEqual(pad.MouseTabPage, pad.PadTabControl.SelectedTab, "The Mouse page is still the one shown.");
 				}
 			});
 		}

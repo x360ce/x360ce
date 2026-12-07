@@ -781,6 +781,9 @@ namespace x360ce.Tests
 						box.Items.Add("Axis 1");
 						box.SelectedIndex = 0;
 						helper.CombinedXiConencted[0] = true;
+						// An axis lights as it moves, so it is read at rest first.
+						helper.CombinedXiStates[0].Gamepad = new Gamepad();
+						update.Invoke(pad, null);
 						helper.CombinedXiStates[0].Gamepad = new Gamepad { RightThumbX = 12000 };
 						update.Invoke(pad, null);
 						Application.DoEvents();

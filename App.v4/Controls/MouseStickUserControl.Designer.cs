@@ -48,6 +48,7 @@
 			this.ActiveComboBox = new System.Windows.Forms.ComboBox();
 			this.ButtonLabel = new System.Windows.Forms.Label();
 			this.ButtonComboBox = new System.Windows.Forms.ComboBox();
+			this.RecordButton = new System.Windows.Forms.Button();
 			this.StickGroupBox.SuspendLayout();
 			this.LayoutPanel.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)(this.SensitivityXTrackBar)).BeginInit();
@@ -93,6 +94,7 @@
 			this.LayoutPanel.Controls.Add(this.ActiveComboBox, 1, 4);
 			this.LayoutPanel.Controls.Add(this.ButtonLabel, 0, 5);
 			this.LayoutPanel.Controls.Add(this.ButtonComboBox, 1, 5);
+			this.LayoutPanel.Controls.Add(this.RecordButton, 2, 5);
 			this.LayoutPanel.Dock = System.Windows.Forms.DockStyle.Top;
 			this.LayoutPanel.Location = new System.Drawing.Point(3, 16);
 			this.LayoutPanel.Name = "LayoutPanel";
@@ -226,7 +228,7 @@
 			this.ReturnLabel.AutoSize = true;
 			this.ReturnLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.ReturnLabel.Name = "ReturnLabel";
-			this.ReturnLabel.TabIndex = 12;
+			this.ReturnLabel.TabIndex = 13;
 			this.ReturnLabel.Text = "Back to centre";
 			//
 			// ReturnTrackBar
@@ -237,7 +239,7 @@
 			this.ReturnTrackBar.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.ReturnTrackBar.Name = "ReturnTrackBar";
 			this.ReturnTrackBar.SmallChange = 10;
-			this.ReturnTrackBar.TabIndex = 13;
+			this.ReturnTrackBar.TabIndex = 14;
 			this.ReturnTrackBar.TickStyle = System.Windows.Forms.TickStyle.None;
 			//
 			// ReturnTextBox
@@ -281,11 +283,21 @@
 			// ButtonComboBox
 			//
 			this.ButtonComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-			this.LayoutPanel.SetColumnSpan(this.ButtonComboBox, 2);
 			this.ButtonComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
 			this.ButtonComboBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.ButtonComboBox.Name = "ButtonComboBox";
 			this.ButtonComboBox.TabIndex = 11;
+			//
+			// RecordButton
+			//
+			this.RecordButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
+			this.RecordButton.AutoSize = true;
+			this.RecordButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+			this.RecordButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.RecordButton.Name = "RecordButton";
+			this.RecordButton.TabIndex = 12;
+			this.RecordButton.Text = "Record";
+			this.RecordButton.UseVisualStyleBackColor = true;
 			//
 			// MouseStickUserControl
 			//
@@ -328,5 +340,6 @@
 		public System.Windows.Forms.ComboBox ActiveComboBox;
 		private System.Windows.Forms.Label ButtonLabel;
 		public System.Windows.Forms.ComboBox ButtonComboBox;
+		public System.Windows.Forms.Button RecordButton;
 	}
 }

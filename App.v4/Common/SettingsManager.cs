@@ -925,6 +925,9 @@ namespace x360ce.App
 			)
 			{
 				var cbx = (ComboBox)control;
+				// The Mouse page's Button list holds a keyboard key as one item added to it.
+				if (SettingName.IsMouseChoice(key) && Controls.MouseStickUserControl.ShowKey(cbx, value))
+					return;
 				for (int i = 0; i < cbx.Items.Count; i++)
 				{
 					if (cbx.Items[i] is KeyValuePair)

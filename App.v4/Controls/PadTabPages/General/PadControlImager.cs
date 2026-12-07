@@ -219,8 +219,10 @@ namespace x360ce.App.Controls
 				var recording = recorded != null && recorded.Code == ii.Code;
 				var pointed = PointedBox == ii.Code || PointedMark == mark || DropTarget == ii.Code;
 				var dropOn = Dropping != null && TakesNow(ii.Code, Dropping);
-				var boxLight = Light(recording, pointed, ii.Active, dropOn);
-				var light = Light(recording, pointed, ii.Active, dropOn || ShowAllMarks || OverlaysShown);
+				// A formula that is not understood drives nothing, so nothing it held a moment ago keeps its box or its mark lit.
+				var moving = ii.Active && !MapExpressionToggle.IsBroken(ii.Control as ComboBox);
+				var boxLight = Light(recording, pointed, moving, dropOn);
+				var light = Light(recording, pointed, moving, dropOn || ShowAllMarks || OverlaysShown);
 				SetBoxColor(ii.Control as ComboBox, boxLight.HasValue ? LightColor(boxLight.Value) : Color.Empty);
 				NavImageType? other;
 				if (!_Marks.TryGetValue(mark, out other) || light.HasValue && (!other.HasValue || light.Value > other.Value))
@@ -264,8 +266,23 @@ namespace x360ce.App.Controls
 
 		#endregion
 
-		/// <summary>Shows what the controller is given for one part: a trigger's bar, a stick's dot, and its name lit while it is used.</summary>
-		public void DrawState(ImageInfo ii, Gamepad gp)
+		/// <summary>A trigger's 0 to 255 on the scale of a source axis, 0 to 65535, which <see cref="InputChips.MoveStep"/> is a step of.</summary>
+		const int TriggerScale = 257;
+
+		/// <summary>Shows a part at rest with nothing lit, whatever it was doing a moment ago, as for a controller that is gone.</summary>
+		public void DrawRest(ImageInfo ii)
+		{
+			ii.Motion.Reset();
+			DrawState(ii, default(Gamepad));
+		}
+
+		/// <summary>
+		/// Shows what the controller is given for one part: a trigger's bar, a stick's dot, and its name lit while it is used. A
+		/// button is lit while it is pressed; a trigger, a stick axis or a stick direction while its value moves and for
+		/// <see cref="InputChips.HoldMs"/> after, as the chip of a source axis is, wherever it rests.
+		/// </summary>
+		/// <param name="nowMs">The time, in milliseconds that never go back; <see cref="InputChips.Now"/> when not given.</param>
+		public void DrawState(ImageInfo ii, Gamepad gp, long? nowMs = null)
 		{
 			bool on;
 			// A trigger's dot rises with its travel.
@@ -292,48 +309,13 @@ namespace x360ce.App.Controls
 					gp.Buttons.HasFlag(GamepadButtonFlags.DPadRight) ||
 					gp.Buttons.HasFlag(GamepadButtonFlags.DPadDown);
 			}
-			// A trigger, a stick axis and a stick direction have no button of their own.
+			// A trigger, a stick axis and a stick direction have no button of their own: they light while their value moves, by
+			// the rule that lights the chip of a source axis, so one held still, or at its limit, goes dark and a wobble does not
+			// light it. A direction's value is 0 while the stick points the other way, so it moves only as the stick does that way.
 			else if (ii.Button == GamepadButtonFlags.None)
 			{
-				// A trigger is on past the point XInput itself counts as pressed, so what the label says agrees with what a game
-				// receives.
-				if (ii.Code == MapCode.LeftTrigger || ii.Code == MapCode.RightTrigger)
-				{
-					const byte pressed = 30;
-					var amount = ii.Code == MapCode.LeftTrigger ? gp.LeftTrigger : gp.RightTrigger;
-					on = amount > pressed;
-				}
-				else
-				{
-					var t = 2000;
-					short value = 0;
-					if (ii.Code == MapCode.LeftThumbAxisX)
-						value = gp.LeftThumbX;
-					else if (ii.Code == MapCode.LeftThumbAxisY)
-						value = gp.LeftThumbY;
-					else if (ii.Code == MapCode.RightThumbAxisX)
-						value = gp.RightThumbX;
-					else if (ii.Code == MapCode.RightThumbAxisY)
-						value = gp.RightThumbY;
-					// An axis is on past the point either way, a direction past it its own way.
-					on = value < -t || value > t;
-					if (ii.Code == MapCode.LeftThumbRight)
-						on = gp.LeftThumbX > t;
-					if (ii.Code == MapCode.LeftThumbLeft)
-						on = gp.LeftThumbX < -t;
-					if (ii.Code == MapCode.LeftThumbUp)
-						on = gp.LeftThumbY > t;
-					if (ii.Code == MapCode.LeftThumbDown)
-						on = gp.LeftThumbY < -t;
-					if (ii.Code == MapCode.RightThumbRight)
-						on = gp.RightThumbX > t;
-					if (ii.Code == MapCode.RightThumbLeft)
-						on = gp.RightThumbX < -t;
-					if (ii.Code == MapCode.RightThumbUp)
-						on = gp.RightThumbY > t;
-					if (ii.Code == MapCode.RightThumbDown)
-						on = gp.RightThumbY < -t;
-				}
+				var trigger = ii.Code == MapCode.LeftTrigger || ii.Code == MapCode.RightTrigger;
+				on = ii.Motion.Moved(ii.GetValue(gp) * (trigger ? TriggerScale : 1), nowMs ?? InputChips.Now);
 			}
 			else
 			{

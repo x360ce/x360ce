@@ -103,6 +103,60 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
+		[Description("Picking another device in the list swaps the pages only that kind of device has: the Mouse page for a mouse, the Wheel pages for a wheel, in both directions")]
+		public void Picking_a_device_switches_its_own_pages()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				// The wheel stands first in the list and the mouse second, as a wheel and a mouse do in the running program.
+				devices[0].CapType = (int)SharpDX.DirectInput.DeviceType.Driving;
+				devices[1].CapType = (int)SharpDX.DirectInput.DeviceType.Mouse;
+				// The plugins the program ships bring the Wheel Telemetry page, as they do in the running program.
+				var manager = x360ce.App.Plugins.PluginManager.Current;
+				x360ce.App.Plugins.PluginManager.Current = x360ce.App.Plugins.PluginDocs.EmbeddedManager();
+				pad.UpdateWheelTelemetryPluginUi();
+				try
+				{
+					var grid = (DataGridView)pad.Controls.Find("MappedDevicesDataGridView", true).Single();
+					// Picks a device as a person does, by moving to its row; first the list is rebuilt, as the program does when
+					// a device is mapped or its settings change, when asked to.
+					Action<UserSetting, bool> pick = (row, rebuild) =>
+					{
+						if (rebuild)
+						{
+							pad.UpdateFromCurrentGame(pad.GetSelectedSetting().InstanceGuid);
+							// The grid stands on the row that is selected, whichever way it was left, so moving to another row selects it.
+							var selected = grid.SelectedRows.Cast<DataGridViewRow>().Single();
+							Assert.IsNotNull(grid.CurrentCell, "The list was rebuilt and stands on no cell.");
+							Assert.AreEqual(selected.Index, grid.CurrentCell.RowIndex, "The list stands on one row and has another selected.");
+						}
+						var column = grid.Columns.GetFirstColumn(DataGridViewElementStates.Visible);
+						grid.CurrentCell = grid.Rows.Cast<DataGridViewRow>().Single(x => x.DataBoundItem == row).Cells[column.Index];
+						Application.DoEvents();
+						var shown = string.Join(", ", pad.PadTabControl.TabPages.Cast<TabPage>().Select(x => x.Name));
+						var tabs = pad.PadTabControl.TabPages;
+						var wheel = row == rows[0];
+						Assert.AreSame(row, pad.GetSelectedSetting(), "The row was not picked. Pages: " + shown);
+						Assert.AreEqual(!wheel, tabs.Contains(pad.MouseTabPage), "The Mouse page is wrong for " + (wheel ? "the wheel" : "the mouse") + " in: " + shown);
+						Assert.AreEqual(wheel, tabs.Contains(pad.WheelTabPage), "The Wheel page is wrong for " + (wheel ? "the wheel" : "the mouse") + " in: " + shown);
+						Assert.AreEqual(wheel, pad.WheelTelemetryTabPage != null && tabs.Contains(pad.WheelTelemetryTabPage), "The Wheel Telemetry page is wrong for " + (wheel ? "the wheel" : "the mouse") + " in: " + shown);
+					};
+					pick(rows[1], false);
+					pick(rows[0], false);
+					pick(rows[1], false);
+					pick(rows[0], true);
+					pick(rows[1], true);
+					pick(rows[0], false);
+				}
+				finally
+				{
+					x360ce.App.Plugins.PluginManager.Current = manager;
+					pad.UpdateWheelTelemetryPluginUi();
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
 		[Description("The details list says its names and its Yes and No in the language shown, also when the language is switched after a device was selected, and in English again when switched back")]
 		public void The_details_follow_a_language_switch()
 		{
@@ -154,6 +208,89 @@ namespace x360ce.Tests
 					Assert.AreEqual(face, picture.GetPixel(5, grid.Height / 2).ToArgb(), "The sides are not the list's colour.");
 				}
 			});
+		}
+
+		/// <summary>
+		/// How much of a corner's two edges the page shows, in pixels: along the picture's edge row and edge column from the corner,
+		/// each pixel counted by how far it lies from the list's face towards the colour behind it. A line along an edge, darker
+		/// than the face, counts for nothing.
+		/// </summary>
+		static double CornerShown(Bitmap picture, int cornerX, int cornerY, int dx, int dy, int size, Color behind, Color face)
+		{
+			var axis = new[] { behind.R - face.R, behind.G - face.G, behind.B - face.B };
+			var span = (double)axis.Sum(x => x * x);
+			Func<Color, double> coverage = c => Math.Max(0, Math.Min(1, ((c.R - face.R) * axis[0] + (c.G - face.G) * axis[1] + (c.B - face.B) * axis[2]) / span));
+			var shown = 0.0;
+			for (var i = 0; i < size; i++)
+				shown += coverage(picture.GetPixel(cornerX + dx * i, cornerY)) + coverage(picture.GetPixel(cornerX, cornerY + dy * i));
+			return shown;
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("Every shape the program rounds itself takes its radius from the one corner radius, not from a size of its own")]
+		public void Rounded_shapes_use_the_one_corner_radius()
+		{
+			var app = System.IO.Path.Combine(Ui.RepoRoot.FullName, "App.v4");
+			var own = System.IO.Directory.GetFiles(app, "*.cs", System.IO.SearchOption.AllDirectories)
+				.Where(x => !x.Contains(@"\bin\") && !x.Contains(@"\obj\") && !x.EndsWith("AppHelper.cs"))
+				.Where(x => System.IO.File.ReadAllText(x).Contains("AppHelper.RoundedRectangle(") && !System.IO.File.ReadAllText(x).Contains("AppHelper.CornerRadius"))
+				.Select(x => x.Substring(app.Length + 1))
+				.ToList();
+			Assert.AreEqual(0, own.Count, "These round a shape by a radius of their own: " + string.Join(", ", own));
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("mapping"), TestCategory("pad-images")]
+		[Description("The details list's four corners are rounded by the same radius, in both themes")]
+		public void The_details_list_corners_have_one_radius()
+		{
+			var faults = new List<string>();
+			foreach (var theme in new[] { JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light, JocysCom.ClassLibrary.Controls.Themes.ThemeType.Dark })
+			{
+				{
+					OnPage((pad, rows, devices) =>
+					{
+						JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(theme);
+						try
+						{
+						var grid = pad.DeviceDetailsDataGridView;
+						using (var picture = new Bitmap(grid.Width, grid.Height))
+						{
+							grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
+							var behind = AppHelper.ColorBehind(grid);
+							var face = picture.GetPixel(grid.Width / 2, grid.Height / 2);
+							var size = (int)Math.Round(AppHelper.CornerRadius * 3 * ControlsHelper.DpiScale);
+							var shown = new[]
+							{
+								CornerShown(picture, 0, 0, 1, 1, size, behind, face),
+								CornerShown(picture, grid.Width - 1, 0, -1, 1, size, behind, face),
+								CornerShown(picture, 0, grid.Height - 1, 1, -1, size, behind, face),
+								CornerShown(picture, grid.Width - 1, grid.Height - 1, -1, -1, size, behind, face),
+							};
+							var text = theme + ": top left, top right, bottom left, bottom right show " + string.Join(", ", shown.Select(x => x.ToString("0.0"))) + " px of the page.";
+							var dump = new System.Text.StringBuilder();
+							foreach (var corner in new[] { new Point(0, 0), new Point(0, grid.Height - 8) })
+							{
+								for (var y = 0; y < 8; y++)
+								{
+									for (var x = 0; x < 12; x++)
+										dump.Append(picture.GetPixel(corner.X + x, corner.Y + y).R.ToString("x2") + " ");
+									dump.Append(Environment.NewLine);
+								}
+								dump.Append(Environment.NewLine);
+							}
+							TestContext.WriteLine(text + Environment.NewLine + dump);
+							if (shown.Max() - shown.Min() > 1.5 * ControlsHelper.DpiScale)
+								faults.Add(text);
+						}
+						}
+						finally
+						{
+							JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light);
+						}
+					});
+				}
+			}
+			Assert.AreEqual(0, faults.Count, string.Join(Environment.NewLine, faults));
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("mapping")]

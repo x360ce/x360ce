@@ -19,12 +19,15 @@ namespace x360ce.App
 		}
 
 		/// <summary>
-		/// Whether the controller is given something for this part now: a button pressed, a trigger or a stick axis past the
-		/// point XInput counts, a D-Pad direction held. Set from the controller's output
-		/// (<see cref="x360ce.App.Controls.PadControlImager.DrawState"/>), so it is the same whatever its box holds, a control
-		/// or a formula; its name, its box and its mark are lit green by it.
+		/// Whether the controller is given something for this part now: a button pressed or a D-Pad direction held, or a
+		/// trigger, a stick axis or a stick direction that moved within the last <see cref="x360ce.App.Controls.InputChips.HoldMs"/>. Set from the
+		/// controller's output (<see cref="x360ce.App.Controls.PadControlImager.DrawState"/>), so it is the same whatever its box
+		/// holds, a control or a formula; its name, its box and its mark are lit green by it.
 		/// </summary>
 		public bool Active;
+
+		/// <summary>When and from where a trigger, a stick axis or a stick direction last moved, which lights it as a source's axis is lit.</summary>
+		public readonly x360ce.App.Controls.AxisMotion Motion = new x360ce.App.Controls.AxisMotion();
 
 		/// <summary>What this control maps, in words: "D-Pad Up", "Left Thumb Axis X".</summary>
 		/// <remarks>

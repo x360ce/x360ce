@@ -104,6 +104,24 @@ namespace x360ce.Tests
 							Application.DoEvents();
 							check("the device " + type + " takes them away");
 						}
+						var mouse = new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Mouse", CapType = (int)SharpDX.DirectInput.DeviceType.Mouse };
+						var driving = new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Wheel", CapType = (int)SharpDX.DirectInput.DeviceType.Driving };
+						foreach (var chosen in new[] { mouse, driving, mouse, driving })
+						{
+							try
+							{
+								pad.UpdateWheelTabs(chosen);
+							}
+							catch (Exception ex)
+							{
+								faults.Add(when + ": choosing " + chosen.ProductName + " after the other threw " + ex);
+							}
+							Application.DoEvents();
+							var hasMouse = pad.PadTabControl.TabPages.Contains(pad.MouseTabPage);
+							var hasWheel = pad.PadTabControl.TabPages.Contains(pad.WheelTabPage);
+							if (hasMouse != (chosen == mouse) || hasWheel != (chosen == driving))
+								faults.Add(string.Format("{0}: choosing {1} after the other leaves the Mouse page {2} and the Wheel page {3}.", when, chosen.ProductName, hasMouse, hasWheel));
+						}
 						pad.PadTabControl.SelectedTab = pad.ButtonsTabPage;
 						Application.DoEvents();
 						var page = pad.ButtonsTabPage;

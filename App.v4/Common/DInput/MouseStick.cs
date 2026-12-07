@@ -47,6 +47,35 @@ namespace x360ce.App.DInput
 		public MouseActive Active;
 		/// <summary>The device's button that <see cref="Active"/> uses, counted from 1, or 0 for none.</summary>
 		public int Button;
+		/// <summary>The keyboard key, as a Windows virtual-key code, that <see cref="Active"/> uses instead of a button, or 0 for none.</summary>
+		public int Key;
+
+		/// <summary>The stored form of a keyboard key: K and its virtual-key code, as K32 for Space.</summary>
+		public static string KeyText(int key)
+		{
+			return "K" + key;
+		}
+
+		/// <summary>Reads the stored button: a number is a device's button, K and a number a keyboard key's virtual-key code.</summary>
+		/// <param name="value">The stored text; anything else is no button and no key.</param>
+		/// <param name="button">The device's button counted from 1, or 0.</param>
+		/// <param name="key">The virtual-key code, 1 to 254, or 0.</param>
+		public static void ParseButton(string value, out int button, out int key)
+		{
+			button = 0;
+			key = 0;
+			int n;
+			if (string.IsNullOrEmpty(value))
+				return;
+			if (value[0] == 'K')
+			{
+				if (int.TryParse(value.Substring(1), out n) && n > 0)
+					key = Clamp(n, 1, 254);
+				return;
+			}
+			if (int.TryParse(value, out n))
+				button = Clamp(n, 0, 128);
+		}
 
 		/// <summary>The settings of one stick of a preset, or null when every one is at its default.</summary>
 		/// <remarks>At their defaults a mouse moves the stick as it did before the Mouse page existed, through the engine's own
@@ -68,6 +97,8 @@ namespace x360ce.App.DInput
 				&& IsDefault(active, SettingName.DefaultMouseActive))
 				// Smoothing and the button do nothing in Position while it is always active.
 				return null;
+			int pressedButton, pressedKey;
+			ParseButton(button, out pressedButton, out pressedKey);
 			return new MouseStickSettings
 			{
 				Style = (MouseStyle)Clamp(Number(style, SettingName.DefaultMouseStyle), -1, 2),
@@ -76,7 +107,8 @@ namespace x360ce.App.DInput
 				SmoothingMs = Clamp(Number(smoothing, SettingName.DefaultMouseSmoothing), 0, 500),
 				ReturnMs = Clamp(Number(back, SettingName.DefaultMouseReturn), 0, 2000),
 				Active = (MouseActive)Clamp(Number(active, SettingName.DefaultMouseActive), 0, 3),
-				Button = Clamp(Number(button, SettingName.DefaultMouseButton), 0, 128),
+				Button = pressedButton,
+				Key = pressedKey,
 			};
 		}
 
@@ -136,6 +168,12 @@ namespace x360ce.App.DInput
 		/// <summary>Where the pointer is, read once a pass while a stick is in <see cref="MouseStyle.Screen"/>. A test stands in its own.</summary>
 		public static Func<ScreenPoint> ReadScreen = ReadPointer;
 
+		/// <summary>
+		/// Whether a keyboard key, as a virtual-key code, is held, read once a pass while a stick is turned on by a key and not
+		/// always on. A test stands in its own.
+		/// </summary>
+		public static Func<int, bool> ReadKey = IsKeyDown;
+
 		/// <summary>Where this stick reads the pointer instead of <see cref="ReadScreen"/>, or null: the Mouse page's demo moves its own.</summary>
 		public Func<ScreenPoint> Screen;
 
@@ -157,11 +195,14 @@ namespace x360ce.App.DInput
 		public bool IsActive { get { return _active; } }
 
 		/// <summary>Decides whether the mouse moves the stick this pass, and reads the pointer for Screen. Once a pass, before the axes.</summary>
-		/// <param name="state">The device's state this pass, whose button <see cref="MouseStickSettings.Button"/> turns it on and off.</param>
+		/// <param name="state">The device's state this pass, whose button <see cref="MouseStickSettings.Button"/> turns it on and off,
+		/// unless <see cref="MouseStickSettings.Key"/> names a keyboard key, which <see cref="ReadKey"/> reads.</param>
 		public void BeginPass(SourceState state)
 		{
 			var button = Settings.Button;
-			var pressed = button > 0 && state != null && button <= state.Buttons.Length && state.Buttons[button - 1];
+			var pressed = Settings.Key != 0
+				? Settings.Active != MouseActive.Always && ReadKey(Settings.Key)
+				: button > 0 && state != null && button <= state.Buttons.Length && state.Buttons[button - 1];
 			bool active;
 			switch (Settings.Active)
 			{
@@ -349,6 +390,11 @@ namespace x360ce.App.DInput
 		static double Clamp(double value)
 		{
 			return value < -1 ? -1 : value > 1 ? 1 : value;
+		}
+
+		static bool IsKeyDown(int key)
+		{
+			return (DInputHelper.GetAsyncKeyState(key) & 0x8000) != 0;
 		}
 
 		static ScreenPoint ReadPointer()

@@ -682,7 +682,7 @@ namespace x360ce.App.DInput
 		#region Keyboards and mice
 
 		[System.Runtime.InteropServices.DllImport("user32.dll")]
-		static extern short GetAsyncKeyState(int virtualKey);
+		internal static extern short GetAsyncKeyState(int virtualKey);
 
 		const int VkXButton1 = 0x05;
 		const int VkXButton2 = 0x06;

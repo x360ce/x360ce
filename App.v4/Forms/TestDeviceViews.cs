@@ -57,7 +57,8 @@ namespace x360ce.App.Forms
 			var smoothing = g.SmoothingMode;
 			g.SmoothingMode = SmoothingMode.AntiAlias;
 			using (var pen = new Pen(color))
-			using (var path = AppHelper.RoundedRectangle(new Rectangle(box.X, box.Y, box.Width - 1, box.Height - 1), font.Height / 3))
+			using (var path = AppHelper.RoundedRectangle(new Rectangle(box.X, box.Y, box.Width - 1, box.Height - 1),
+				(int)Math.Round(AppHelper.CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale)))
 				g.DrawPath(pen, path);
 			g.SmoothingMode = smoothing;
 			TextRenderer.DrawText(g, text, font, new Point(box.X + room.Width, box.Y + room.Height), color, TextFormatFlags.NoPadding);

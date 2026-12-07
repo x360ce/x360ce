@@ -2,6 +2,7 @@
 // @area: mapping   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SharpDX.DirectInput;
+using WinForms = System.Windows.Forms;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -559,7 +560,7 @@ namespace x360ce.Tests
 				SettingsManager.Current.LoadSetting(page.StyleComboBox, SettingName.MouseLeftThumbStyle, "2");
 				Assert.AreEqual("2", ((KeyValuePair)page.StyleComboBox.SelectedItem).Value);
 				SettingsManager.Current.LoadSetting(page.ButtonComboBox, SettingName.MouseLeftThumbButton, "3");
-				StringAssert.StartsWith(((KeyValuePair)page.ButtonComboBox.SelectedItem).Key, "Button 3");
+				StringAssert.StartsWith(page.ButtonComboBox.GetItemText(page.ButtonComboBox.SelectedItem), "Button 3");
 				Assert.IsFalse(page.ButtonComboBox.Enabled, "The button is not greyed out while Active is Always.");
 				SettingsManager.Current.LoadSetting(page.ActiveComboBox, SettingName.MouseLeftThumbActive, "1");
 				Assert.IsTrue(page.ButtonComboBox.Enabled, "The button is greyed out while a button turns the mouse on.");
@@ -571,6 +572,192 @@ namespace x360ce.Tests
 				// The style loaded above is Screen, which smooths and has no way back to the centre of its own.
 				Assert.IsTrue(page.SmoothingTrackBar.Enabled, "Smoothing is greyed out in Screen.");
 				Assert.IsFalse(page.ReturnTrackBar.Enabled, "Back to centre is not greyed out in Screen.");
+			}
+		}
+
+		[TestMethod, TestCategory("mapping")]
+		[Description("A stored button is a number for a device's button, K and a virtual-key code for a keyboard key, and anything else is none")]
+		public void A_stored_key_is_read_and_a_button_still_is()
+		{
+			Func<string, string> read = text =>
+			{
+				int button, key;
+				MouseStickSettings.ParseButton(text, out button, out key);
+				return button + "/" + key;
+			};
+			Assert.AreEqual("0/32", read("K32"));
+			Assert.AreEqual("0/70", read("K70"));
+			Assert.AreEqual("3/0", read("3"));
+			Assert.AreEqual("0/0", read("0"));
+			Assert.AreEqual("0/0", read("junk"));
+			Assert.AreEqual("0/0", read("K"));
+			Assert.AreEqual("0/0", read("K0"));
+			Assert.AreEqual("0/0", read("K-5"));
+			Assert.AreEqual("0/0", read(null));
+			Assert.AreEqual("0/254", read("K999"), "A code past the last key did not stop at the end.");
+			Assert.AreEqual("K32", MouseStickSettings.KeyText(32));
+			var keyed = MouseStickSettings.From(new PadSetting { MouseLeftThumbActive = "1", MouseLeftThumbButton = "K70" }, false);
+			Assert.AreEqual(70, keyed.Key);
+			Assert.AreEqual(0, keyed.Button);
+			var pressed = MouseStickSettings.From(new PadSetting { MouseRightThumbActive = "1", MouseRightThumbButton = "3" }, true);
+			Assert.AreEqual(3, pressed.Button);
+			Assert.AreEqual(0, pressed.Key);
+			Assert.IsNull(MouseStickSettings.From(new PadSetting { MouseLeftThumbButton = "K32" }, false), "A key nothing uses made a processor.");
+		}
+
+		[TestMethod, TestCategory("mapping")]
+		[Description("A held keyboard key turns the stick on, held or toggled, is read only while a button is wanted, and a device's button does not")]
+		public void A_key_turns_the_stick_on_and_off()
+		{
+			var held = false;
+			var reads = 0;
+			var asked = 0;
+			var was = MouseStick.ReadKey;
+			MouseStick.ReadKey = key =>
+			{
+				reads++;
+				asked = key;
+				return held;
+			};
+			try
+			{
+				var stick = new MouseStick(new MouseStickSettings { Style = MouseStyle.Position, Active = MouseActive.HeldCentre, Key = 32 });
+				stick.BeginPass(Buttons(false));
+				Assert.IsFalse(stick.IsActive, "On with the key up.");
+				Assert.AreEqual(32, asked);
+				held = true;
+				stick.BeginPass(Buttons(false));
+				Assert.IsTrue(stick.IsActive, "The key held did not turn it on.");
+				held = false;
+				stick.BeginPass(Buttons(true));
+				Assert.IsFalse(stick.IsActive, "A device's button turned on a stick set to a key.");
+				var toggle = new MouseStick(new MouseStickSettings { Style = MouseStyle.Position, Active = MouseActive.Toggle, Key = 70 });
+				toggle.BeginPass(null);
+				held = true;
+				toggle.BeginPass(null);
+				Assert.IsTrue(toggle.IsActive, "A key press did not turn it on.");
+				toggle.BeginPass(null);
+				Assert.IsTrue(toggle.IsActive, "Holding the key turned it off again.");
+				held = false;
+				toggle.BeginPass(null);
+				held = true;
+				toggle.BeginPass(null);
+				Assert.IsFalse(toggle.IsActive, "A second key press did not turn it off.");
+				reads = 0;
+				var always = new MouseStick(new MouseStickSettings { Style = MouseStyle.Position, Active = MouseActive.Always, Key = 32 });
+				always.BeginPass(Buttons(false));
+				Assert.IsTrue(always.IsActive);
+				Assert.AreEqual(0, reads, "A stick that is always on read a key.");
+				var button = new MouseStick(new MouseStickSettings { Style = MouseStyle.Position, Active = MouseActive.HeldCentre, Button = 1 });
+				button.BeginPass(Buttons(true));
+				Assert.IsTrue(button.IsActive, "A device's button no longer turns it on.");
+				Assert.AreEqual(0, reads, "A stick set to a button read a key.");
+			}
+			finally
+			{
+				MouseStick.ReadKey = was;
+			}
+		}
+
+		static WinForms.Message Press(IntPtr window, int message, long wParam = 0, long lParam = 0)
+		{
+			return WinForms.Message.Create(window, message, (IntPtr)wParam, (IntPtr)lParam);
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("Record chooses the next mouse button or keyboard key in the Button list, keeps one key item, and a second click or turning the stick always on cancels")]
+		public void Record_chooses_a_button_or_a_key_in_the_list()
+		{
+			using (var form = new WinForms.Form { StartPosition = WinForms.FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, -3000), ShowInTaskbar = false })
+			using (var stick = new MouseStickUserControl())
+			{
+				form.Controls.Add(stick);
+				form.Show();
+				WinForms.Application.DoEvents();
+				Assert.IsFalse(stick.RecordButton.Enabled, "Record is enabled while Active is Always.");
+				stick.ActiveComboBox.SelectedIndex = 1;
+				Assert.IsTrue(stick.RecordButton.Enabled, "Record is greyed out while a button turns the mouse on.");
+				var changes = 0;
+				stick.SettingsChanged += (s, e) => changes++;
+				var record = stick.RecordButton.Text;
+				stick.RecordButton.PerformClick();
+				Assert.IsTrue(stick.IsRecording);
+				Assert.AreNotEqual(record, stick.RecordButton.Text, "The button does not say it records.");
+				// A press on the Record button itself is the button's, not a choice.
+				var own = Press(stick.RecordButton.Handle, 0x201);
+				Assert.IsFalse(stick.Record(ref own));
+				Assert.IsTrue(stick.IsRecording);
+				var right = Press(form.Handle, 0x204);
+				Assert.IsTrue(stick.Record(ref right), "A mouse button pressed was not taken.");
+				Assert.IsFalse(stick.IsRecording);
+				Assert.AreEqual(2, stick.ReadSettings().Button);
+				Assert.AreEqual(record, stick.RecordButton.Text);
+				Assert.IsTrue(changes > 0, "Choosing a button raised no change.");
+				var other = Press(form.Handle, 0x204);
+				Assert.IsFalse(stick.Record(ref other), "A press was taken while not recording.");
+				stick.RecordButton.PerformClick();
+				var space = Press(form.Handle, 0x100, 32);
+				Assert.IsTrue(stick.Record(ref space), "A key pressed was not taken.");
+				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count);
+				Assert.AreEqual("K32", ((KeyValuePair)stick.ButtonComboBox.SelectedItem).Value);
+				Assert.AreEqual("Key Space", stick.ButtonComboBox.GetItemText(stick.ButtonComboBox.SelectedItem));
+				Assert.AreEqual(32, stick.ReadSettings().Key);
+				Assert.AreEqual(0, stick.ReadSettings().Button);
+				stick.RecordButton.PerformClick();
+				var f = Press(form.Handle, 0x104, 70);
+				Assert.IsTrue(stick.Record(ref f));
+				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count, "A second key made a second key item.");
+				Assert.AreEqual(70, stick.ReadSettings().Key);
+				stick.RecordButton.PerformClick();
+				var side = Press(form.Handle, 0x20B, 2 << 16);
+				Assert.IsTrue(stick.Record(ref side));
+				Assert.AreEqual(5, stick.ReadSettings().Button);
+				Assert.AreEqual(0, stick.ReadSettings().Key);
+				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count, "The key item went with the button.");
+				stick.RecordButton.PerformClick();
+				var shift = Press(form.Handle, 0x100, 0x10, 0x2A << 16);
+				stick.Record(ref shift);
+				Assert.AreEqual(0xA0, stick.ReadSettings().Key, "The left Shift was not told from the right.");
+				stick.RecordButton.PerformClick();
+				var rightShift = Press(form.Handle, 0x100, 0x10, 0x36 << 16);
+				stick.Record(ref rightShift);
+				Assert.AreEqual(0xA1, stick.ReadSettings().Key);
+				var before = stick.ReadSettings().Key;
+				stick.RecordButton.PerformClick();
+				stick.RecordButton.PerformClick();
+				Assert.IsFalse(stick.IsRecording, "A second click did not cancel.");
+				Assert.AreEqual(before, stick.ReadSettings().Key, "Cancelling changed the choice.");
+				stick.RecordButton.PerformClick();
+				stick.ActiveComboBox.SelectedIndex = 0;
+				Assert.IsFalse(stick.IsRecording, "Active always did not stop the recording.");
+				Assert.IsFalse(stick.RecordButton.Enabled);
+				stick.ActiveComboBox.SelectedIndex = 1;
+				stick.RecordButton.PerformClick();
+				stick.Visible = false;
+				Assert.IsFalse(stick.IsRecording, "Hiding the stick did not stop the recording.");
+			}
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("A stored keyboard key loads into the Button list as its one key item, and is read back as the same key")]
+		public void A_stored_key_loads_and_reads_back()
+		{
+			using (var stick = new MouseStickUserControl())
+			{
+				SettingsManager.Current.LoadSetting(stick.ButtonComboBox, SettingName.MouseLeftThumbButton, "K70");
+				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count);
+				Assert.AreEqual("K70", ((KeyValuePair)stick.ButtonComboBox.SelectedItem).Value);
+				Assert.AreEqual(70, stick.ReadSettings().Key);
+				Assert.AreEqual(0, stick.ReadSettings().Button);
+				SettingsManager.Current.LoadSetting(stick.ButtonComboBox, SettingName.MouseLeftThumbButton, "3");
+				Assert.AreEqual(3, stick.ReadSettings().Button);
+				Assert.AreEqual(0, stick.ReadSettings().Key);
+				SettingsManager.Current.LoadSetting(stick.ButtonComboBox, SettingName.MouseLeftThumbButton, "K32");
+				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count, "A second stored key made a second key item.");
+				Assert.AreEqual("K32", ((KeyValuePair)stick.ButtonComboBox.SelectedItem).Value);
+				SettingsManager.Current.LoadSetting(stick.ButtonComboBox, SettingName.MouseLeftThumbButton, "0");
+				Assert.AreEqual(0, stick.ButtonComboBox.SelectedIndex);
+				Assert.AreEqual(0, stick.ReadSettings().Key);
 			}
 		}
 	}

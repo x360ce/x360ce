@@ -1,5 +1,7 @@
-﻿## [4.33.48.0] - 2026-12-07
+﻿## [4.33.54.0] - 2026-12-07
 
+- Fixed: Picking the first device of a controller switches its pages like any other.
+- Fixed: The Fx switch looks like a button, and a formula not understood shows in red.
 - Fixed: The Fx switch is a field with the check box edge in both themes.
 - Fixed: A mapping given back after switching its formula off is saved and lights green again.
 - Fixed: The outline of the focused button is rounded with its corners.
@@ -17,6 +19,9 @@
 - Fixed: The mouse side buttons 4 and 5 show while held, not only when let go.
 - Fixed: Pictures on the Buttons page were cut at the right and bottom.
 - Fixed: A mapping box lit green has a green edge too, and switching its formula off gives back the mapping it had.
+- Fixed: The info bar centres its icons and text in three columns.
+- Fixed: The selected device details list has four equally rounded corners.
+- Fixed: A moving axis lights its box, name and mark for a moment, not while resting.
 - Changed: New open hand and closed hand pointers.
 - Changed: The selected device details list has rounded corners.
 - Changed: Charts with nothing mapped are faded like disabled controls.
@@ -40,6 +45,7 @@
 - Changed: A redrawn controller picture shows all its parts when pointed at.
 - Changed: Places a dragged input can land turn blue.
 - Changed: Open hand over inputs, closed hand while dragging, stop sign if refused.
+- Added: Record a mouse button or keyboard key to switch a stick on the Mouse tab.
 - Added: A clickable Emulation: ON or OFF label in the status bar.
 - Added: The device list shows a green bar at its end while any control of that device is pressed or moved.
 - Added: Inputs can be dropped onto the controller picture.

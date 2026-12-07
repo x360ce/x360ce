@@ -11,7 +11,7 @@ namespace x360ce.App.Controls
 	/// controller's Mouse page.
 	/// </summary>
 	/// <remarks>A setting that does nothing in the style or activation chosen is greyed out, not hidden, so the page keeps its shape.</remarks>
-	public partial class MouseStickUserControl : UserControl
+	public partial class MouseStickUserControl : UserControl, IMessageFilter
 	{
 		public MouseStickUserControl()
 		{
@@ -40,15 +40,36 @@ namespace x360ce.App.Controls
 				e.Value = string.Format(UiLanguage.T("MouseStickUserControl.StyleChoice", "{0}: {1}"), StyleName(style), StyleExplanation(style));
 			};
 			ActiveComboBox.Format += (s, e) => e.Value = ActiveText((MouseActive)ValueOf(e.ListItem));
-			ButtonComboBox.Format += (s, e) => e.Value = ButtonText(ValueOf(e.ListItem));
+			ButtonComboBox.Format += (s, e) => e.Value = ButtonText((e.ListItem as KeyValuePair)?.Value);
 			foreach (var box in new[] { StyleComboBox, ActiveComboBox, ButtonComboBox })
 			{
 				box.FormattingEnabled = true;
 				box.SelectedIndex = 0;
 			}
-			EventHandler languageChanged = (s, e) => UiLanguage.Relist(StyleComboBox, ActiveComboBox, ButtonComboBox);
+			EventHandler languageChanged = (s, e) =>
+			{
+				UiLanguage.Relist(StyleComboBox, ActiveComboBox, ButtonComboBox);
+				UpdateRecordButton();
+			};
 			UiLanguage.Changed += languageChanged;
-			Disposed += (s, e) => UiLanguage.Changed -= languageChanged;
+			Disposed += (s, e) =>
+			{
+				UiLanguage.Changed -= languageChanged;
+				StopRecording();
+			};
+			VisibleChanged += (s, e) =>
+			{
+				if (!Visible)
+					StopRecording();
+			};
+			RecordButton.Click += (s, e) =>
+			{
+				if (_recording)
+					StopRecording();
+				else
+					StartRecording();
+			};
+			UpdateRecordButton();
 			StyleComboBox.SelectedIndexChanged += (s, e) => UpdateEnabled();
 			ActiveComboBox.SelectedIndexChanged += (s, e) => UpdateEnabled();
 			foreach (var box in new[] { StyleComboBox, ActiveComboBox, ButtonComboBox })
@@ -88,6 +109,8 @@ namespace x360ce.App.Controls
 		/// <summary>The settings as the controls hold them now, as the engine reads them from a preset.</summary>
 		public MouseStickSettings ReadSettings()
 		{
+			int button, key;
+			MouseStickSettings.ParseButton((ButtonComboBox.SelectedItem as KeyValuePair)?.Value, out button, out key);
 			return new MouseStickSettings
 			{
 				Style = (MouseStyle)Selected(StyleComboBox),
@@ -96,7 +119,8 @@ namespace x360ce.App.Controls
 				SmoothingMs = SmoothingTrackBar.Value,
 				ReturnMs = ReturnTrackBar.Value,
 				Active = (MouseActive)Selected(ActiveComboBox),
-				Button = Selected(ButtonComboBox),
+				Button = button,
+				Key = key,
 			};
 		}
 
@@ -133,8 +157,12 @@ namespace x360ce.App.Controls
 			}
 		}
 
-		static string ButtonText(int button)
+		static string ButtonText(string value)
 		{
+			int button, key;
+			MouseStickSettings.ParseButton(value, out button, out key);
+			if (key != 0)
+				return string.Format(UiLanguage.T("MouseStickUserControl.KeyName", "Key {0}"), (Keys)key);
 			if (button == 0)
 				return UiLanguage.T("MouseStickUserControl.NoButton", "None");
 			var format = button == 1 ? UiLanguage.T("MouseStickUserControl.LeftMouseButton", "Button {0} (mouse left)")
@@ -172,8 +200,158 @@ namespace x360ce.App.Controls
 			// A wheel goes back to the centre only once the mouse lets it go.
 			var returns = style == MouseStyle.Wheel ? active == MouseActive.HeldCentre || active == MouseActive.Toggle : style != MouseStyle.Screen;
 			Enable(returns, ReturnLabel, ReturnTrackBar, ReturnTextBox);
-			Enable(active != MouseActive.Always, ButtonLabel, ButtonComboBox);
+			Enable(active != MouseActive.Always, ButtonLabel, ButtonComboBox, RecordButton);
+			if (!RecordButton.Enabled)
+				StopRecording();
 		}
+
+		#region Record a button or a key
+
+		/// <summary>The index of the key item in the Button list: after None and Button 1 to 32.</summary>
+		const int KeyItemIndex = 33;
+
+		const int WmKeyDown = 0x100, WmSysKeyDown = 0x104;
+		const int WmNcLButtonDown = 0xA1, WmNcRButtonDown = 0xA4, WmNcMButtonDown = 0xA7, WmNcXButtonDown = 0xAB;
+		const int WmLButtonDown = 0x201, WmRButtonDown = 0x204, WmMButtonDown = 0x207, WmXButtonDown = 0x20B;
+
+		bool _recording;
+		Form _recordingForm;
+
+		/// <summary>True while the next mouse button or keyboard key pressed is taken as the stick's button.</summary>
+		internal bool IsRecording { get { return _recording; } }
+
+		void StartRecording()
+		{
+			if (_recording || !RecordButton.Enabled)
+				return;
+			_recording = true;
+			Application.AddMessageFilter(this);
+			_recordingForm = FindForm();
+			if (_recordingForm != null)
+				_recordingForm.Deactivate += RecordingFormDeactivated;
+			UpdateRecordButton();
+		}
+
+		void StopRecording()
+		{
+			if (!_recording)
+				return;
+			_recording = false;
+			Application.RemoveMessageFilter(this);
+			if (_recordingForm != null)
+				_recordingForm.Deactivate -= RecordingFormDeactivated;
+			_recordingForm = null;
+			if (!RecordButton.IsDisposed)
+				UpdateRecordButton();
+		}
+
+		void RecordingFormDeactivated(object sender, EventArgs e)
+		{
+			StopRecording();
+		}
+
+		void UpdateRecordButton()
+		{
+			RecordButton.Text = _recording ? UiLanguage.T("MouseStickUserControl.Stop", "Stop") : UiLanguage.T("MouseStickUserControl.Record", "Record");
+		}
+
+		bool IMessageFilter.PreFilterMessage(ref Message m)
+		{
+			return Record(ref m);
+		}
+
+		/// <summary>Takes the mouse button or keyboard key a message presses as the stick's button, while recording.</summary>
+		/// <returns>True when the message was taken, which keeps it from the control it was for.</returns>
+		internal bool Record(ref Message m)
+		{
+			if (!_recording)
+				return false;
+			switch (m.Msg)
+			{
+				case WmKeyDown:
+				case WmSysKeyDown:
+					OnRecorded(0, KeyOf(m));
+					return true;
+				case WmLButtonDown:
+				case WmNcLButtonDown:
+					return RecordMouse(m, 1);
+				case WmRButtonDown:
+				case WmNcRButtonDown:
+					return RecordMouse(m, 2);
+				case WmMButtonDown:
+				case WmNcMButtonDown:
+					return RecordMouse(m, 3);
+				case WmXButtonDown:
+				case WmNcXButtonDown:
+					var side = (int)((m.WParam.ToInt64() >> 16) & 0xFFFF);
+					return side == 1 || side == 2 ? RecordMouse(m, 3 + side) : false;
+				default:
+					return false;
+			}
+		}
+
+		bool RecordMouse(Message m, int button)
+		{
+			// A press on the Record button is for the button: it stops the recording.
+			if (Control.FromHandle(m.HWnd) == RecordButton)
+				return false;
+			OnRecorded(button, 0);
+			return true;
+		}
+
+		/// <summary>The virtual-key code a key message presses, the left or right of Shift, Ctrl and Alt told apart.</summary>
+		static int KeyOf(Message m)
+		{
+			var key = (int)(m.WParam.ToInt64() & 0xFF);
+			var details = m.LParam.ToInt64();
+			var extended = (details & 0x1000000) != 0;
+			switch ((Keys)key)
+			{
+				case Keys.ShiftKey: return (int)(((details >> 16) & 0xFF) == 0x36 ? Keys.RShiftKey : Keys.LShiftKey);
+				case Keys.ControlKey: return (int)(extended ? Keys.RControlKey : Keys.LControlKey);
+				case Keys.Menu: return (int)(extended ? Keys.RMenu : Keys.LMenu);
+				default: return key;
+			}
+		}
+
+		/// <summary>Stops recording and chooses what was pressed in the Button list, as a person choosing it does.</summary>
+		/// <param name="button">The device's button counted from 1, or 0 when a key was pressed.</param>
+		/// <param name="key">The virtual-key code of the key pressed, or 0.</param>
+		internal void OnRecorded(int button, int key)
+		{
+			StopRecording();
+			if (key != 0)
+				SelectKey(ButtonComboBox, key);
+			else
+				ButtonComboBox.SelectedIndex = button;
+			// The key pressed may still be held and repeat: not on the Record button, where it would press it again.
+			ButtonComboBox.Focus();
+		}
+
+		/// <summary>Chooses a keyboard key in a Button list: its item is the one past Button 32, added or given the key.</summary>
+		internal static void SelectKey(ComboBox box, int key)
+		{
+			var item = new KeyValuePair("", MouseStickSettings.KeyText(key));
+			if (box.Items.Count <= KeyItemIndex)
+				box.Items.Add(item);
+			else if (((KeyValuePair)box.Items[KeyItemIndex]).Value != item.Value)
+				box.Items[KeyItemIndex] = item;
+			box.SelectedIndex = KeyItemIndex;
+		}
+
+		/// <summary>Chooses the stored keyboard key in a Button list.</summary>
+		/// <returns>False when the stored value is a device's button, which the list holds already.</returns>
+		internal static bool ShowKey(ComboBox box, string value)
+		{
+			int button, key;
+			MouseStickSettings.ParseButton(value, out button, out key);
+			if (key == 0)
+				return false;
+			SelectKey(box, key);
+			return true;
+		}
+
+		#endregion
 
 		static void Enable(bool enabled, params Control[] controls)
 		{

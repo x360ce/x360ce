@@ -65,7 +65,9 @@ namespace x360ce.App.UiTree
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ActiveComboBox)] = new Text("Active",
 				"When the mouse moves the stick: always, while the button is held, then back to the centre or staying where it was, or turned on and off by the button.");
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ButtonComboBox)] = new Text("Button",
-				"The button of the same device that turns the mouse on the stick on and off. Greyed out while Active is Always.");
+				"The button of the same device, or the keyboard key, that turns the mouse on the stick on and off. Greyed out while Active is Always.");
+			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.RecordButton)] = new Text("Record button or key",
+				"Click it, then press a mouse button or a keyboard key to choose it as the button. Click it again to stop. Greyed out while Active is Always.");
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ReturnTrackBar)] = new Text("Back to centre",
 				"How long the stick takes to go back to the centre, 0 to 2,000 milliseconds. In Position, 0 leaves it where the mouse left it. In Wheel, the time it takes once the button lets the stick go or turns it off, 0 at once. Greyed out in Screen, and in Wheel while Active is Always or keeps the stick where it was.");
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ReturnTextBox)] = Live("Back to centre value",
