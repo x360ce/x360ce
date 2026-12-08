@@ -21,6 +21,26 @@ namespace x360ce.Tests
 		public TestContext TestContext { get; set; }
 
 		[TestMethod, TestCategory("ui")]
+		[Description("The header's page icon is the size of the Issues list's icons, and the shield on a button there is the size of other small icons")]
+		public void The_header_icon_is_the_size_of_the_issue_lists_icons()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var window = new BaseFormWithHeader { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
+				{
+					window.Show();
+					Application.DoEvents();
+					var row = JocysCom.ClassLibrary.Controls.IssuesControl.IssuesUserControl.SeverityImage(JocysCom.ClassLibrary.Controls.IssuesControl.IssueSeverity.Low);
+					// The box is given in pixels at 100%, which the main window scales as it is built; the pictures are scaled already.
+					Assert.AreEqual((int)Math.Round(row.Width / ControlsHelper.DpiScale), window.HelpPictureBox.Width, "The header icon's box is not the size of the Issues list's icons.");
+					Assert.AreEqual(row.Size, window.HelpPictureBox.Image.Size, "The header icon is not the size of the Issues list's icons.");
+					var shield = JocysCom.ClassLibrary.Controls.IssuesControl.IssuesUserControl.ShieldBounds(new Rectangle(0, 0, 300, 60), 48);
+					Assert.AreEqual(SystemInformation.SmallIconSize.Width, shield.Width, "The shield is not the size of other small icons.");
+				}
+			});
+		}
+
+		[TestMethod, TestCategory("ui")]
 		[Description("The header is three cells in one row, the icons and the text centred on one line, in order and clear of each other, with all the text shown, for one to three lines, with and without each icon, in both themes, at the screen's scale")]
 		public void The_header_is_three_centred_cells_in_one_row()
 		{

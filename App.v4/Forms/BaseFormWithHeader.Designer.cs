@@ -66,10 +66,9 @@
 			// HelpPictureBox
 			//
 			this.HelpPictureBox.Anchor = System.Windows.Forms.AnchorStyles.Left;
-			this.HelpPictureBox.Image = global::x360ce.App.Properties.Resources.tip_48x48;
 			this.HelpPictureBox.Margin = new System.Windows.Forms.Padding(0, 0, 8, 0);
 			this.HelpPictureBox.Name = "HelpPictureBox";
-			this.HelpPictureBox.Size = new System.Drawing.Size(24, 24);
+			this.HelpPictureBox.Size = new System.Drawing.Size(32, 32);
 			this.HelpPictureBox.TabIndex = 8;
 			this.HelpPictureBox.TabStop = false;
 			//

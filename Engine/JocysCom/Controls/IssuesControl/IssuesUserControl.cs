@@ -350,8 +350,8 @@ namespace JocysCom.ClassLibrary.Controls.IssuesControl
 			TasksTimer.DoActionNow();
 		}
 
-		/// <summary>Side of the shield, which is drawn rather than scaled.</summary>
-		const int ShieldSize = 16;
+		/// <summary>Side of the shield: that of other small icons at the screen's scale.</summary>
+		static int ShieldSize => SystemInformation.SmallIconSize.Width;
 
 		/// <summary>Space between the shield and the label it belongs to.</summary>
 		const int ShieldGap = 3;

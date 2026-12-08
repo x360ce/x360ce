@@ -295,7 +295,4 @@
   <data name="hardware" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\..\Resources\Images\v4\icons\hardware.ico;System.Drawing.Icon, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
-  <data name="tip_48x48" type="System.Resources.ResXFileRef, System.Windows.Forms">
-    <value>..\..\Resources\Images\shared\icons\tip_48x48.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
-  </data>
 </root>

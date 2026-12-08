@@ -1,5 +1,6 @@
-﻿## [4.33.59.0] - 2026-12-08
+﻿## [4.33.61.0] - 2026-12-08
 
+- Fixed: The shield on Issues buttons is no longer tiny on scaled screens.
 - Fixed: Picking the first device of a controller switches its pages like any other.
 - Fixed: The Fx switch looks like a button, and a formula not understood shows in red.
 - Fixed: The Fx switch is a field with the check box edge in both themes.
@@ -22,6 +23,7 @@
 - Fixed: The info bar centres its icons and text in three columns.
 - Fixed: The selected device details list has four equally rounded corners.
 - Fixed: The Mouse and wheel pages show at once when a device is picked.
+- Changed: The header and Issues icons are one size.
 - Changed: Direct Input values show as grey cells in separate lists.
 - Changed: Dark theme text boxes have a border the colour of the box.
 - Changed: Mapping box names no longer change colour with their input.

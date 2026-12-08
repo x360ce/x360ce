@@ -11,6 +11,9 @@ namespace x360ce.App.Controls
 		public BaseFormWithHeader()
 		{
 			InitializeComponent();
+			// The Issues list's own information picture, so the header and the list show one icon at one size in each theme.
+			HelpPictureBox.Image = (System.Drawing.Image)JocysCom.ClassLibrary.Controls.Themes.ThemeResourceManager.Library
+				.GetObject("MessageBoxIcon_Information_64x64");
 			if (IsDesignMode)
 				return;
 			SetHeaderBody(MessageBoxIcon.None);
