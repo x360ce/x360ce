@@ -1254,7 +1254,8 @@ namespace x360ce.App
 		/// <summary>Does before anybody asks what opening each tab slowest to open would do.</summary>
 		/// <remarks>
 		/// The tabs across the top are made ready behind the words that say the window is loading, which then give way to the
-		/// control. The tabs inside each controller page then have their windows made, with the window in use. Windows come
+		/// control. The tabs inside each controller page then have their windows made, with the window in use, and the pages
+		/// that join them only for a device that needs them are shown once, unseen. Windows come
 		/// one at a time, because showing a page makes all of them in one go, which held the window for up to two seconds a
 		/// page. The Cloud tab is left out: its queue starts sending once it has a window.
 		/// </remarks>
@@ -1288,9 +1289,13 @@ namespace x360ce.App
 			ShowDevicesRead();
 			yield return null;
 			foreach (var pad in Main.PadControls)
+			{
 				foreach (var page in pad.PadTabControl.TabPages.Cast<TabPage>().ToArray())
 					foreach (var step in MakeWindows(ShownWith(page)))
 						yield return step;
+				foreach (var step in pad.MakeSparePagesReady())
+					yield return step;
+			}
 			Program.StartupTrace.Mark("controller tabs ready");
 		}
 

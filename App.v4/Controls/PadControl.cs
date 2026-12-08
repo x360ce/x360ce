@@ -3099,7 +3099,6 @@ namespace x360ce.App.Controls
 			if (showWheel && !wheelShown)
 			{
 				InsertTabAfter(WheelTabPage, ForceFeedbackTabPage);
-				JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Apply(WheelTabPage);
 			}
 			else if (!showWheel && wheelShown)
 			{
@@ -3114,7 +3113,6 @@ namespace x360ce.App.Controls
 				{
 					var anchor = PadTabControl.TabPages.Contains(WheelTabPage) ? WheelTabPage : ForceFeedbackTabPage;
 					InsertTabAfter(WheelTelemetryTabPage, anchor);
-					JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Apply(WheelTelemetryTabPage);
 				}
 				else if (!showTelemetry && telemetryShown)
 				{
@@ -3131,7 +3129,6 @@ namespace x360ce.App.Controls
 				var anchor = new[] { WheelTelemetryTabPage, WheelTabPage, ForceFeedbackTabPage }
 					.First(p => p != null && PadTabControl.TabPages.Contains(p));
 				InsertTabAfter(MouseTabPage, anchor);
-				JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Apply(MouseTabPage);
 			}
 			else if (!showMouse && mouseShown)
 			{
@@ -3141,6 +3138,7 @@ namespace x360ce.App.Controls
 			}
 		}
 
+		/// <summary>Puts a page on the strip after another and gives it the theme.</summary>
 		void InsertTabAfter(TabPage page, TabPage anchor)
 		{
 			var anchorIndex = anchor == null ? -1 : PadTabControl.TabPages.IndexOf(anchor);
@@ -3162,6 +3160,29 @@ namespace x360ce.App.Controls
 			else
 			{
 				PadTabControl.TabPages.Add(page);
+			}
+			JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Apply(page);
+		}
+
+		/// <summary>Makes the windows of the pages that join the strip only for a device that needs them, and shows each once on the strip, unseen, a step at a time.</summary>
+		/// <remarks>
+		/// A page not on the strip is laid out the first time it is put there, which takes a few hundred milliseconds for the
+		/// Mouse page and each Wheel page. Picking the device does that while the page it replaces stays shown, so it is done here instead.
+		/// </remarks>
+		internal IEnumerable<object> MakeSparePagesReady()
+		{
+			var spare = new[] { MouseTabPage, WheelTabPage, WheelTelemetryTabPage };
+			foreach (var page in spare.Where(x => x != null && !PadTabControl.TabPages.Contains(x)).ToArray())
+			{
+				foreach (var step in MainForm.MakeWindows(MainForm.ShownWith(page)))
+					yield return step;
+				// A pick may have put the page on the strip meanwhile, and a change of plugins may have replaced the Wheel Telemetry page.
+				if (!IsDisposed && !page.IsDisposed && !PadTabControl.TabPages.Contains(page))
+				{
+					InsertTabAfter(page, ForceFeedbackTabPage);
+					PadTabControl.TabPages.Remove(page);
+				}
+				yield return null;
 			}
 		}
 

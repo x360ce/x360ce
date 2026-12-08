@@ -156,6 +156,54 @@ namespace x360ce.Tests
 			});
 		}
 
+		[TestMethod, TestCategory("ui"), TestCategory("mapping"), TestCategory("startup")]
+		[Description("The pages a device adds to the strip were laid out as the window came up, so picking the device swaps the pages without laying any of them out")]
+		public void Picking_a_device_does_not_lay_out_the_pages_it_adds()
+		{
+			OnPage((pad, rows, devices) =>
+			{
+				devices[0].CapType = (int)SharpDX.DirectInput.DeviceType.Driving;
+				devices[1].CapType = (int)SharpDX.DirectInput.DeviceType.Mouse;
+				var manager = x360ce.App.Plugins.PluginManager.Current;
+				x360ce.App.Plugins.PluginManager.Current = x360ce.App.Plugins.PluginDocs.EmbeddedManager();
+				pad.UpdateWheelTelemetryPluginUi();
+				try
+				{
+					// A window wide enough for the strip to stay on one row, which it does in the running program; a strip that wraps
+					// resizes the pages it holds, and so lays them out, whatever was done before.
+					pad.FindForm().Width = 2400;
+					Application.DoEvents();
+					// As the window comes up, with no device picked yet: none of the three pages is on the strip.
+					pad.UpdateWheelTabs(null);
+					var tabs = pad.PadTabControl.TabPages;
+					var spare = new[] { pad.MouseTabPage, pad.WheelTabPage, pad.WheelTelemetryTabPage };
+					Assert.IsFalse(spare.Any(x => x == null), "The test needs the three pages a device adds.");
+					foreach (var step in pad.MakeSparePagesReady())
+						Application.DoEvents();
+					Assert.IsFalse(spare.Any(x => tabs.Contains(x)), "Making the pages ready left one of them on the strip.");
+					var layouts = new List<string>();
+					foreach (var page in spare)
+						foreach (var control in MainForm.ShownWith(page))
+						{
+							var name = page.Name + "/" + control.GetType().Name;
+							control.Layout += (s, e) => layouts.Add(name);
+						}
+					pad.UpdateWheelTabs(devices[0]);
+					Assert.IsTrue(tabs.Contains(pad.WheelTabPage) && tabs.Contains(pad.WheelTelemetryTabPage), "The wheel's pages are not on the strip.");
+					pad.UpdateWheelTabs(devices[1]);
+					Assert.IsTrue(tabs.Contains(pad.MouseTabPage), "The mouse's page is not on the strip.");
+					Assert.AreEqual(1, pad.PadTabControl.RowCount, "The strip wrapped onto several rows.");
+					Assert.AreEqual(0, layouts.Count, "Picking a device laid out " + layouts.Count + " controls on the pages it added, e.g. "
+						+ string.Join(", ", layouts.GroupBy(x => x).OrderByDescending(x => x.Count()).Take(4).Select(x => x.Key + " x" + x.Count())));
+				}
+				finally
+				{
+					x360ce.App.Plugins.PluginManager.Current = manager;
+					pad.UpdateWheelTelemetryPluginUi();
+				}
+			});
+		}
+
 		[TestMethod, TestCategory("ui"), TestCategory("mapping")]
 		[Description("The details list says its names and its Yes and No in the language shown, also when the language is switched after a device was selected, and in English again when switched back")]
 		public void The_details_follow_a_language_switch()

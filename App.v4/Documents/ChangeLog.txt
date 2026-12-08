@@ -1,4 +1,4 @@
-﻿## [4.33.54.0] - 2026-12-07
+﻿## [4.33.55.0] - 2026-12-08
 
 - Fixed: Picking the first device of a controller switches its pages like any other.
 - Fixed: The Fx switch looks like a button, and a formula not understood shows in red.
@@ -22,6 +22,7 @@
 - Fixed: The info bar centres its icons and text in three columns.
 - Fixed: The selected device details list has four equally rounded corners.
 - Fixed: A moving axis lights its box, name and mark for a moment, not while resting.
+- Fixed: The Mouse and wheel pages show at once when a device is picked.
 - Changed: New open hand and closed hand pointers.
 - Changed: The selected device details list has rounded corners.
 - Changed: Charts with nothing mapped are faded like disabled controls.
