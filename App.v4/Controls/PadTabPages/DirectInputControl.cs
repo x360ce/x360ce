@@ -82,6 +82,8 @@ namespace x360ce.App.Controls
 			foreach (var grid in ValueGrids.Concat(new[] { DiButtonsDataGridView }))
 			{
 				grid.CellPainting += StateGrid_CellPainting;
+				// Rounded as the boxes beside them are, once the list has drawn its heading and cells.
+				grid.Paint += (sender, e) => AppHelper.PaintRoundedCorners(e.Graphics, (Control)sender);
 				// As its rows and columns arrive from the data, change size or show, and as the theme sets the heights: a list
 				// is not laid out again while it is held at its size.
 				grid.DataBindingComplete += (sender, e) => FitStateGrid((DataGridView)sender);
@@ -133,15 +135,21 @@ namespace x360ce.App.Controls
 		/// Draws a value in its own grey cell, a pixel clear of the cells beside and below it, so each list reads as separate
 		/// cells. A selected cell looks as the others: there is nothing to pick here.
 		/// </summary>
+		/// <remarks>
+		/// No gap at the list's own edge: its cells end where its heading does, so its four rounded corners are alike.
+		/// </remarks>
 		void StateGrid_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
 		{
 			if (e.RowIndex < 0 || e.ColumnIndex < 0)
 				return;
+			var grid = (DataGridView)sender;
 			var box = e.CellBounds;
 			using (var gap = new System.Drawing.SolidBrush(FormsTheme.GetColor("BackgroundLight")))
 				e.Graphics.FillRectangle(gap, box);
-			box.Width--;
-			box.Height--;
+			if (box.Right < grid.ClientSize.Width)
+				box.Width--;
+			if (box.Bottom < grid.ClientSize.Height)
+				box.Height--;
 			using (var cell = new System.Drawing.SolidBrush(FormsTheme.GetColor("BackgroundDark")))
 				e.Graphics.FillRectangle(cell, box);
 			var flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;

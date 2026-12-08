@@ -176,6 +176,7 @@ namespace x360ce.App
 			var checking = helper != null && helper.XiStatesRead;
 			var game = SettingsManager.ActiveGame;
 			var routing = x360ce.App.DInput.DeviceRouting.Current;
+			var lightChanged = false;
 			for (var i = 0; i < 4; i++)
 			{
 				// Whether this tab is to have an emulated controller, asked the way the engine asks: the master switch,
@@ -268,7 +269,10 @@ namespace x360ce.App
 				if (Main.MainTabControl.TabPages.IndexOf(page) < 0)
 					continue;
 				if (page.ImageKey != bullet)
+				{
 					page.ImageKey = bullet;
+					lightChanged = true;
+				}
 				// The colour alone cannot say which half is missing, nor why. A person looking at a light
 				// that is not green needs to be told what is absent and what the bus said about it.
 				// What holds the place is asked only when it is not ours, from the last reading published.
@@ -282,6 +286,9 @@ namespace x360ce.App
 				if (page.ToolTipText != hint)
 					page.ToolTipText = hint;
 			}
+			// The strip is drawn by the theme, which is not told when a tab's picture changes.
+			if (lightChanged)
+				Main.MainTabControl.Invalidate();
 			// A pad's place changes with no device coming or going: noted as its controller arrives, or corrected once
 			// XInput reports another controller there. The lists are shown again when one does.
 			if (helper != null)
@@ -2436,7 +2443,8 @@ namespace x360ce.App
 		/// <summary>
 		/// The error count takes its colour from the theme, so it is coloured again when the theme changes. The
 		/// open windows get the theme's icons from the resources; the tab list and the tray menu, which no window
-		/// holds, are given them here.
+		/// holds, are given them here. The controller tab lights are worked out again at once, as their grey is the
+		/// theme's.
 		/// </summary>
 		void FormsTheme_ThemeChanged(object sender, EventArgs e)
 		{
@@ -2444,6 +2452,7 @@ namespace x360ce.App
 				UpdateEmulationStatus();
 			UpdateStatusErrorsLabel();
 			Main.FillBuletImageList();
+			Global_UpdateControlFromStates(this, EventArgs.Empty);
 			if (Resources.ResourceManager is JocysCom.ClassLibrary.Controls.Themes.ThemeResourceManager manager)
 				ControlsHelper.ReplaceImages(TrayContextMenuStrip, manager.Themed);
 		}

@@ -541,7 +541,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("The Direct Input page's axis, slider and POV lists are as wide as their columns, with centred grey cells a pixel apart and each POV beside its own number, and the pressed buttons are a fourth list that fills the rest of the row, in both themes")]
+		[Description("The Direct Input page's axis, slider and POV lists are as wide as their columns, with centred grey cells a pixel apart and each POV beside its own number, and the pressed buttons are a fourth list that fills the rest of the row; every list has four rounded corners, in both themes")]
 		public void Direct_input_lists_are_separate_grey_cells()
 		{
 			Ui.OnUiThread(() =>
@@ -608,11 +608,24 @@ namespace x360ce.Tests
 												faults.Add(when + column.HeaderText + " is not shown.");
 												continue;
 											}
+											// A pixel apart from the cell to the right and the one below, and none at the list's own edge.
+											// Looked at halfway along each edge, clear of the rounded corners.
+											var right = cell.Right < grid.Width ? gap : grey;
+											var below = cell.Bottom < grid.Height ? gap : grey;
 											if (picture.GetPixel(cell.X + 1, cell.Y + 1).ToArgb() != grey
-												|| picture.GetPixel(cell.Right - 1, cell.Y + 1).ToArgb() != gap
-												|| picture.GetPixel(cell.X + 1, cell.Bottom - 1).ToArgb() != gap)
-												faults.Add(when + column.HeaderText + " row " + r + " is not a grey cell with a gap right and below.");
+												|| picture.GetPixel(cell.Right - 1, cell.Y + cell.Height / 2).ToArgb() != right
+												|| picture.GetPixel(cell.X + cell.Width / 2, cell.Bottom - 1).ToArgb() != below)
+												faults.Add(when + column.HeaderText + " row " + r + " is not a grey cell with a gap right and below, but none at the list's edge.");
 										}
+									}
+									// Rounded as the boxes beside it are: each corner shows what is behind the list, and a radius in, the list.
+									var behind = AppHelper.ColorBehind(grid).ToArgb();
+									var radius = (int)Math.Round(AppHelper.CornerRadius * scale);
+									foreach (var corner in new[] { new Point(0, 0), new Point(grid.Width - 1, 0), new Point(0, grid.Height - 1), new Point(grid.Width - 1, grid.Height - 1) })
+									{
+										var inside = new Point(corner.X == 0 ? radius : corner.X - radius, corner.Y == 0 ? radius : corner.Y - radius);
+										if (picture.GetPixel(corner.X, corner.Y).ToArgb() != behind || picture.GetPixel(inside.X, inside.Y).ToArgb() == behind)
+											faults.Add(when + "the corner at " + corner + " is not rounded.");
 									}
 								}
 							}

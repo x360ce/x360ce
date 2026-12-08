@@ -2,8 +2,11 @@
 // @area: ui   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
 using x360ce.App;
 
 namespace x360ce.Tests
@@ -41,10 +44,61 @@ namespace x360ce.Tests
 			return count;
 		}
 
-		/// <summary>How light a colour reads, on the measure eyes actually use.</summary>
-		static double Lightness(Color c)
+		/// <summary>
+		/// How the three primaries of light reach somebody with full colour vision, and somebody with no red or no green cones,
+		/// as Machado, Oliveira and Fernandes (2009) simulate it at full strength.
+		/// </summary>
+		static readonly Dictionary<string, double[,]> Visions = new Dictionary<string, double[,]>
 		{
-			return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+			{ "somebody with full colour vision", new double[,] { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } },
+			{ "somebody with no red cones (protanopia)", new double[,] {
+				{ 0.152286, 1.052583, -0.204868 },
+				{ 0.114503, 0.786281, 0.099216 },
+				{ -0.003882, -0.048116, 1.051998 } } },
+			{ "somebody with no green cones (deuteranopia)", new double[,] {
+				{ 0.367322, 0.860646, -0.227968 },
+				{ 0.280085, 0.672501, 0.047413 },
+				{ -0.011820, 0.042940, 0.968881 } } },
+		};
+
+		/// <summary>A colour as one of <see cref="Visions"/> sees it, as light: each primary from 0 to 1, in proportion to how much there is.</summary>
+		static double[] Seen(Color colour, double[,] vision)
+		{
+			var light = new[] { Light(colour.R), Light(colour.G), Light(colour.B) };
+			var seen = new double[3];
+			for (var i = 0; i < 3; i++)
+				seen[i] = Math.Max(0, Math.Min(1, vision[i, 0] * light[0] + vision[i, 1] * light[1] + vision[i, 2] * light[2]));
+			return seen;
+		}
+
+		/// <summary>An sRGB value as the light it stands for, from 0 to 1.</summary>
+		static double Light(byte value)
+		{
+			var v = value / 255.0;
+			return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+		}
+
+		/// <summary>How far apart two colours of light look: their distance in CIELAB (CIE 1976), where about 2.3 is just noticeable.</summary>
+		static double Apart(double[] a, double[] b)
+		{
+			var p = Lab(a);
+			var q = Lab(b);
+			return Math.Sqrt((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]) + (p[2] - q[2]) * (p[2] - q[2]));
+		}
+
+		/// <summary>Light in sRGB's primaries as CIELAB lightness, red to green and yellow to blue, in daylight (D65).</summary>
+		static double[] Lab(double[] light)
+		{
+			var x = LabCurve((0.4124 * light[0] + 0.3576 * light[1] + 0.1805 * light[2]) / 0.95047);
+			var y = LabCurve(0.2126 * light[0] + 0.7152 * light[1] + 0.0722 * light[2]);
+			var z = LabCurve((0.0193 * light[0] + 0.1192 * light[1] + 0.9505 * light[2]) / 1.08883);
+			return new[] { 116 * y - 16, 500 * (x - y), 200 * (y - z) };
+		}
+
+		/// <summary>CIELAB's curve: a cube root, and a straight line near black.</summary>
+		static double LabCurve(double t)
+		{
+			return t > 216.0 / 24389 ? Math.Pow(t, 1.0 / 3) : (24389.0 / 27 * t + 16) / 116;
 		}
 
 		[TestMethod, TestCategory("ui")]
@@ -93,21 +147,27 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("critical")]
-		[Description("Working and nothing-set-up do not look alike")]
+		[Description("Working and nothing-set-up do not look alike, even to somebody who cannot tell red from green")]
 		public void Working_and_nothing_set_up_do_not_look_alike()
 		{
 			// The pair that matters most and read the same before: green means the game is receiving
-			// what the person presses, grey means nothing is set up at all. Told apart by lightness as
-			// well as by hue, so they still differ for somebody who cannot separate the two colours.
+			// what the person presses, grey means nothing is set up at all. About one man in twelve sees
+			// red and green closer together than others do, and some cannot tell them apart at all, so the
+			// pair is compared as they see it too. To them the green turns a dull yellow while the grey,
+			// which has no hue, stays grey.
 			var green = AppHelper.GetStatusIcon(AppHelper.StatusGreen).GetPixel(8, 9);
 			foreach (var hex in new[] { AppHelper.StatusGrey, AppHelper.StatusGreyDark })
 			{
 				var grey = AppHelper.GetStatusIcon(hex).GetPixel(8, 9);
-				var apart = Math.Abs(Lightness(green) - Lightness(grey));
-				Assert.IsTrue(apart > 0.15,
-					"Working and nothing-set-up (" + hex + ") are within " + apart.ToString("0.00") + " of each other in " +
-					"lightness, so they are one smudge at a distance and identical to somebody who does " +
-					"not separate green from grey.");
+				foreach (var vision in Visions)
+				{
+					// Kept more than 20 apart, nearly ten times the smallest difference anybody notices, so the two are
+					// told apart at a glance.
+					var apart = Apart(Seen(green, vision.Value), Seen(grey, vision.Value));
+					Assert.IsTrue(apart > 20,
+						"Working and nothing-set-up (" + hex + ") are only " + apart.ToString("0.0") + " apart as " +
+						vision.Key + " sees them, so to that person the two look alike.");
+				}
 			}
 		}
 
@@ -184,6 +244,133 @@ namespace x360ce.Tests
 			var withHash = AppHelper.GetStatusIcon("#5FBF60").GetPixel(8, 9);
 			var without = AppHelper.GetStatusIcon("5FBF60").GetPixel(8, 9);
 			Assert.AreEqual(withHash, without);
+		}
+
+		[TestMethod, TestCategory("ui"), Timeout(120000)]
+		[Description("A light on a tab is drawn exactly as the light itself, with no pale edge, at 100 % to 200 % on a dark and a light background")]
+		public void A_light_on_a_tab_has_no_pale_edge()
+		{
+			// The tabs draw their lights from an image list. A list handed a bitmap laid every part-transparent pixel over
+			// light grey first, so the dark theme's grey light sat in a pale ring, as though cut out of a light picture.
+			//
+			// In an application domain of its own, made ready as the program is before its first window: only then are the
+			// lists the ones that blend a soft edge, as the program's are. Windows Forms looks up the list functions once, and
+			// a copy shared between domains keeps what it found for all of them, so a test that made a window earlier would
+			// hand this one the older lists, which do not blend at all. This domain loads a copy of its own.
+			var setup = AppDomain.CurrentDomain.SetupInformation;
+			var domain = AppDomain.CreateDomain(nameof(A_light_on_a_tab_has_no_pale_edge), null, new AppDomainSetup
+			{
+				ApplicationBase = setup.ApplicationBase,
+				ConfigurationFile = setup.ConfigurationFile,
+				LoaderOptimization = LoaderOptimization.SingleDomain,
+			});
+			string[] faults;
+			try
+			{
+				var lights = (ListLights)domain.CreateInstanceFromAndUnwrap(typeof(ListLights).Assembly.Location, typeof(ListLights).FullName);
+				faults = lights.Measure();
+			}
+			finally
+			{
+				AppDomain.Unload(domain);
+			}
+			Assert.AreEqual(0, faults.Length, string.Join(Environment.NewLine, faults));
+		}
+
+		/// <summary>Draws each light through an image list and straight onto the same background, and says where the two differ.</summary>
+		public sealed class ListLights : MarshalByRefObject
+		{
+			public string[] Measure()
+			{
+				string[] faults = null;
+				Exception failure = null;
+				var ui = new Thread(() =>
+				{
+					try { faults = Drive(); }
+					catch (Exception ex) { failure = ex; }
+				});
+				ui.SetApartmentState(ApartmentState.STA);
+				ui.Start();
+				if (!ui.Join(TimeSpan.FromSeconds(60)))
+					return new[] { "The lights were not drawn within a minute." };
+				return failure != null ? new[] { failure.ToString() } : faults;
+			}
+
+			static string[] Drive()
+			{
+				Application.EnableVisualStyles();
+				var faults = new List<string>();
+				var pairs = new[]
+				{
+					new[] { AppHelper.StatusGreyDark, AppHelper.StatusGreyDark },
+					new[] { AppHelper.StatusGrey, AppHelper.StatusGrey },
+					new[] { AppHelper.StatusGreen, AppHelper.StatusBlue },
+				};
+				foreach (var back in new[] { Color.FromArgb(0x20, 0x20, 0x20), Color.FromArgb(0xF0, 0xF0, 0xF0) })
+					// A small icon's size at 100 %, 125 %, 150 % and 200 %.
+					foreach (var size in new[] { 16, 20, 24, 32 })
+						foreach (var pair in pairs)
+						{
+							var name = pair[0] + "|" + pair[1] + " at " + size + " px on " + ColorTranslator.ToHtml(back);
+							var light = AppHelper.GetStatusIcon(pair[0], pair[1], size);
+							using (var list = new ImageList { ColorDepth = ColorDepth.Depth32Bit, ImageSize = new Size(size, size) })
+							{
+								AppHelper.AddListImage(list, name, light);
+								var drawn = Paint(size, back, g => list.Draw(g, 0, 0, 0));
+								var expected = Paint(size, back, g => g.DrawImage(light, 0, 0, size, size));
+								// Drawn at all, or there would be nothing to differ.
+								var right = ColorTranslator.FromHtml(pair[1]).ToArgb() & 0xFFFFFF;
+								if ((drawn.GetPixel(size * 3 / 4, size / 2).ToArgb() & 0xFFFFFF) != right)
+									faults.Add(name + ": the list did not draw the light.");
+								Point at;
+								var apart = MostApart(drawn, expected, out at);
+								if (apart > 2)
+									faults.Add(name + ": " + ColorTranslator.ToHtml(drawn.GetPixel(at.X, at.Y)) + " at " + at + " where the light drawn " +
+										"straight onto the background is " + ColorTranslator.ToHtml(expected.GetPixel(at.X, at.Y)) + ".");
+							}
+						}
+				return faults.ToArray();
+			}
+
+			/// <summary>A picture painted in a device context, as a window paints, and copied out whole.</summary>
+			static Bitmap Paint(int size, Color back, Action<Graphics> draw)
+			{
+				using (var context = new BufferedGraphicsContext())
+				using (var screen = Graphics.FromHwnd(IntPtr.Zero))
+				using (var buffer = context.Allocate(screen, new Rectangle(0, 0, size, size)))
+				{
+					buffer.Graphics.Clear(back);
+					draw(buffer.Graphics);
+					var picture = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+					using (var g = Graphics.FromImage(picture))
+					{
+						var hdc = g.GetHdc();
+						buffer.Render(hdc);
+						g.ReleaseHdc(hdc);
+					}
+					return picture;
+				}
+			}
+
+			/// <summary>The largest difference in any one colour between two pictures, and where it is.</summary>
+			static int MostApart(Bitmap a, Bitmap b, out Point at)
+			{
+				var most = 0;
+				at = Point.Empty;
+				for (var y = 0; y < a.Height; y++)
+					for (var x = 0; x < a.Width; x++)
+					{
+						var p = a.GetPixel(x, y);
+						var q = b.GetPixel(x, y);
+						var apart = Math.Max(Math.Abs(p.R - q.R), Math.Max(Math.Abs(p.G - q.G), Math.Abs(p.B - q.B)));
+						if (apart > most)
+						{
+							most = apart;
+							at = new Point(x, y);
+						}
+					}
+				return most;
+			}
 		}
 
 	}

@@ -701,18 +701,18 @@ namespace x360ce.App
 		///
 		/// The warm three are a ramp rather than three unrelated warnings: amber, orange, red, in that
 		/// order, with less green in each. More red means more wrong, so severity is legible without
-		/// reading anything. Grey is kept noticeably paler than the rest so that "nothing here" reads
-		/// as absence at a glance rather than as one more colour to tell apart.
+		/// reading anything. Grey has no hue at all, so that "nothing here" reads as absence at a glance
+		/// rather than as one more colour to tell apart.
 		/// </remarks>
 		public const string StatusGreen = "#5FBF60";
 		public const string StatusRed = "#D95C52";
 		public const string StatusAmber = "#EFC94C";
 		public const string StatusOrange = "#E08A38";
 		public const string StatusBlue = "#6FA8DC";
-		public const string StatusGrey = "#CFD4D8";
+		public const string StatusGrey = "#BDBDBD";
 
 		/// <summary>Grey in the dark theme: kept close to the dark backgrounds, as the light grey is kept close to the light ones.</summary>
-		public const string StatusGreyDark = "#4B5056";
+		public const string StatusGreyDark = "#5D5D5D";
 
 		/// <summary>The grey of a light in the window, which follows its theme: nothing set up, or switched off.</summary>
 		/// <remarks>The note shown over a game is dark whatever the theme, and keeps <see cref="StatusGrey"/>.</remarks>
@@ -1115,6 +1115,97 @@ namespace x360ce.App
 				}
 			}
 			return image;
+		}
+
+		/// <summary>Puts a picture in an image list under a name, at the list's size, with its soft edge as it was drawn.</summary>
+		/// <remarks>
+		/// A list given a bitmap copies it through <see cref="Bitmap.GetHbitmap()"/>, which lays every pixel that is only
+		/// partly there over light grey. On a dark tab the soft edge of a light then showed as a pale ring, as though the
+		/// circle had been cut out of a light picture.
+		///
+		/// A list given an icon keeps the icon's own see-through edge. <see cref="Bitmap.GetHicon"/> is no help: the
+		/// colours it hands over are already darkened by their transparency, Windows darkens them again, and the ring turns
+		/// dark instead. So the icon is written from the picture's own pixels (<see cref="ToIcon"/>), and the list draws it
+		/// exactly as the picture drawn straight onto the tab, at every size.
+		/// </remarks>
+		public static void AddListImage(System.Windows.Forms.ImageList list, string key, Image image)
+		{
+			// The picture itself when it is the list's size already, otherwise a copy kept for next time: neither is let go here.
+			var picture = (Bitmap)JocysCom.ClassLibrary.Controls.ControlsHelper.ScaleImage(image, list.ImageSize);
+			// A list without a handle keeps the icon to copy later; one with a handle copies it at once, so the icon can go.
+			if (!list.HandleCreated)
+				_ = list.Handle;
+			using (var icon = ToIcon(picture))
+				list.Images.Add(key, icon);
+		}
+
+		/// <summary>An icon holding the picture's pixels exactly, each with its own transparency.</summary>
+		/// <remarks>
+		/// Written as an icon file in memory: one 32-bit image with its rows bottom first, then a mask set where a pixel
+		/// is not there at all.
+		/// </remarks>
+		static Icon ToIcon(Bitmap picture)
+		{
+			var width = picture.Width;
+			var height = picture.Height;
+			var rows = new byte[height][];
+			var data = picture.LockBits(new Rectangle(0, 0, width, height),
+				System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+			try
+			{
+				for (var y = 0; y < height; y++)
+				{
+					rows[y] = new byte[width * 4];
+					System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + y * data.Stride, rows[y], 0, rows[y].Length);
+				}
+			}
+			finally
+			{
+				picture.UnlockBits(data);
+			}
+			// A mask row is a whole number of four-byte words.
+			var maskStride = (width + 31) / 32 * 4;
+			var imageBytes = 40 + width * height * 4 + maskStride * height;
+			using (var stream = new MemoryStream())
+			using (var writer = new BinaryWriter(stream))
+			{
+				// The file header and its one entry: an icon, one image of 32 bits, starting after these 22 bytes.
+				writer.Write((short)0);
+				writer.Write((short)1);
+				writer.Write((short)1);
+				writer.Write((byte)width);
+				writer.Write((byte)height);
+				writer.Write((short)0);
+				writer.Write((short)1);
+				writer.Write((short)32);
+				writer.Write(imageBytes);
+				writer.Write(6 + 16);
+				// The image header, twice the height as the mask follows the colours.
+				writer.Write(40);
+				writer.Write(width);
+				writer.Write(height * 2);
+				writer.Write((short)1);
+				writer.Write((short)32);
+				writer.Write(0);
+				writer.Write(imageBytes - 40);
+				writer.Write(0);
+				writer.Write(0);
+				writer.Write(0);
+				writer.Write(0);
+				for (var y = height - 1; y >= 0; y--)
+					writer.Write(rows[y]);
+				for (var y = height - 1; y >= 0; y--)
+				{
+					var mask = new byte[maskStride];
+					for (var x = 0; x < width; x++)
+						if (rows[y][x * 4 + 3] == 0)
+							mask[x / 8] |= (byte)(0x80 >> (x % 8));
+					writer.Write(mask);
+				}
+				writer.Flush();
+				stream.Position = 0;
+				return new Icon(stream, width, height);
+			}
 		}
 
 		#endregion
