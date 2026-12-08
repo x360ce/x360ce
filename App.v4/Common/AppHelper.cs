@@ -1091,42 +1091,28 @@ namespace x360ce.App
 				return made;
 			}
 		}
-		/// <summary>How light a colour reads, on the measure eyes actually use.</summary>
-		static double Lightness(Color c)
-		{
-			return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
-		}
-
-
 		static Bitmap DrawStatusIcon(string leftHex, string rightHex, int size)
 		{
 			var left = ColorTranslator.FromHtml(leftHex.StartsWith("#") ? leftHex : "#" + leftHex);
 			var right = ColorTranslator.FromHtml(rightHex.StartsWith("#") ? rightHex : "#" + rightHex);
-			// The edge takes after the darker half, so it belongs to the colour rather than outlining it
-			// in black.
-			var darker = Lightness(left) <= Lightness(right) ? left : right;
-			var edge = Color.FromArgb(darker.A, darker.R * 7 / 10, darker.G * 7 / 10, darker.B * 7 / 10);
 			var image = new Bitmap(size, size);
 			using (var g = Graphics.FromImage(image))
 			{
-				// Square, and the size the lights have always been: ten pixels across in the middle of
-				// sixteen. Filling the whole icon made it bigger than everything beside it, and rounding
-				// the corners spent its few pixels on a curve nobody can see at this size.
-				var inset = Math.Max(1, size * 3 / 16);
-				var side = Math.Max(4, size - inset * 2);
-				// Left crisp on purpose. Smoothing a ten pixel square only blurs the one edge it has.
-				g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-				var half = side / 2;
-				using (var brush = new SolidBrush(left))
-					g.FillRectangle(brush, new Rectangle(inset, inset, half, side));
+				// A circle fourteen pixels across in the middle of sixteen, flat and without a line round it.
+				var inset = Math.Max(1, size / 16);
+				var circle = new Rectangle(inset, inset, size - inset * 2, size - inset * 2);
+				g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+				g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
 				using (var brush = new SolidBrush(right))
-					g.FillRectangle(brush, new Rectangle(inset + half, inset, side - half, side));
-				// A hint of gloss across the top, not a window pane. Enough to stop it looking printed on,
-				// little enough that the colour underneath is still the colour.
-				using (var sheen = new SolidBrush(Color.FromArgb(46, Color.White)))
-					g.FillRectangle(sheen, new Rectangle(inset, inset, side, Math.Max(1, side * 2 / 5)));
-				using (var pen = new Pen(edge, 1f))
-					g.DrawRectangle(pen, new Rectangle(inset, inset, side - 1, side - 1));
+					g.FillEllipse(brush, circle);
+				if (left != right)
+				{
+					// The left half is cleared first, so the right colour does not show through its soft edge.
+					g.SetClip(new Rectangle(0, 0, size / 2, size));
+					g.Clear(Color.Transparent);
+					using (var brush = new SolidBrush(left))
+						g.FillEllipse(brush, circle);
+				}
 			}
 			return image;
 		}

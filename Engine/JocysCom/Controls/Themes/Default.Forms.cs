@@ -1208,6 +1208,15 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 					tabs.MouseLeave += Tabs_MouseLeave;
 				}
 			}
+			if (control is TabControl strips)
+			{
+				// A window drawn off the screen first (WS_EX_COMPOSITED) does not redraw a strip by itself when a page joins or
+				// leaves it, so the screen would keep the tabs it had.
+				strips.ControlAdded -= Repaint;
+				strips.ControlRemoved -= Repaint;
+				strips.ControlAdded += Repaint;
+				strips.ControlRemoved += Repaint;
+			}
 			if (control is TrackBar slider)
 			{
 				SetPaintedHere(slider, state, !SystemInformation.HighContrast, Track_Paint);
@@ -1616,7 +1625,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 
 		/// <summary>
 		/// Draws Default.xaml's check box: a rounded box in the field colour, with its tick, or a square while it is neither on
-		/// nor off; or its radio button, round, with a dot. Its edge is a box to type in's: under the mouse or with the focus,
+		/// nor off; or its radio button, round, with a dot. Its edge: under the mouse or with the focus,
 		/// the selection colour; at rest, the field edge colour while it is ticked, chosen or neither on nor off, and the check
 		/// box edge colour while it is not. Disabled, it is drawn at a quarter strength. Its rounding, tick and dot are drawn
 		/// larger by the scale of the text beside it.
@@ -4829,8 +4838,9 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		}
 
 		/// <summary>
-		/// The frame's line: Default.xaml's, the field edge colour, or the hover colour under the mouse or with the focus; none
-		/// round a box that cannot be changed.
+		/// The frame's line: at rest the field edge colour in the light theme and the field's own colour in the dark one, so a
+		/// dark box is one rounded field; the hover colour under the mouse or with the focus; none round a box that cannot be
+		/// changed. A list keeps its line.
 		/// </summary>
 		static Color FrameEdge(Control control)
 		{
@@ -4845,7 +4855,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			NativeMethods.RECT r;
 			NativeMethods.GetWindowRect(control.Handle, out r);
 			var hot = control.ContainsFocus || Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom).Contains(Control.MousePosition);
-			return Themed(hot ? "BackgroundDarkSelected" : "BorderField", SystemColors.ControlDark);
+			// The check box edge key is the field edge in the light theme and the field colour in the dark one.
+			return Themed(hot ? "BackgroundDarkSelected" : "BorderCheck", SystemColors.ControlDark);
 		}
 
 		/// <summary>A control's frame, round its window's bounds given: its face filled and rounded, and its line.</summary>

@@ -497,9 +497,9 @@ namespace x360ce.App.Controls
 				{
 					_Imager.SetImages(false);
 					RemapAllButton.Enabled = false;
-					// Every part rests, so no name, box or mark stays lit.
+					// Every part rests, so no box or mark stays lit.
 					foreach (var ii in imageInfos)
-						_Imager.DrawRest(ii);
+						_Imager.DrawState(ii, default(State).Gamepad);
 				}
 				// If device connected then show enabled images.
 				if (newConnected && !oldConnected)
@@ -1805,7 +1805,7 @@ namespace x360ce.App.Controls
 				name.Parent.Size = size;
 		}
 
-		/// <summary>The numbers are DirectInput's green, which the lit names and the other readings are drawn in.</summary>
+		/// <summary>The numbers are DirectInput's green, which the other readings are drawn in.</summary>
 		void SetValueColors()
 		{
 			foreach (var ii in imageInfos)
@@ -2103,7 +2103,7 @@ namespace x360ce.App.Controls
 
 		/// <summary>
 		/// Shows no reading, as a controller's tab of its own showed none before its controller's first state: the General
-		/// page's names unlit, the numbers under them and each axis row's DInput and XInput at 0, the controller picture at
+		/// page's boxes and marks unlit, the numbers under the names and each axis row's DInput and XInput at 0, the controller picture at
 		/// rest, each axis chart drawn from its settings alone, no reading on the Axis to D-Pad chart and no button pressed
 		/// on the Buttons page.
 		/// </summary>
@@ -2116,7 +2116,7 @@ namespace x360ce.App.Controls
 			var rest = default(State);
 			foreach (var ii in imageInfos)
 			{
-				_Imager.DrawRest(ii);
+				_Imager.DrawState(ii, default(State).Gamepad);
 				ii.ShowValue(rest.Gamepad);
 			}
 			_Imager.UpdateLights();

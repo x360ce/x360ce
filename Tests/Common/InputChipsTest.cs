@@ -215,8 +215,8 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("mapping"), TestCategory("critical")]
-		[Description("A moved axis stays lit while it moves and for half a second after, wherever it stops")]
-		public void A_moved_axis_goes_dark_half_a_second_after_it_stops()
+		[Description("A moved axis stays lit while it moves and for one second after, wherever it stops")]
+		public void A_moved_axis_goes_dark_one_second_after_it_stops()
 		{
 			var chips = InputChips.Create(0, 0x1, 0, 0);
 			var axis = chips.Single();
@@ -225,9 +225,9 @@ namespace x360ce.Tests
 			state.Axis[0] = 65535;
 			InputChips.Update(chips, state, 100);
 			Assert.IsTrue(axis.Lit, "A moved axis is dark.");
-			InputChips.Update(chips, state, 100 + InputChips.HoldMs - 1);
-			Assert.IsTrue(axis.Lit, "A moved axis goes dark before the hold is up.");
-			InputChips.Update(chips, state, 100 + InputChips.HoldMs);
+			InputChips.Update(chips, state, 1099);
+			Assert.IsTrue(axis.Lit, "A moved axis goes dark within a second.");
+			InputChips.Update(chips, state, 1100);
 			Assert.IsFalse(axis.Lit, "An axis left away from the middle stays lit.");
 		}
 

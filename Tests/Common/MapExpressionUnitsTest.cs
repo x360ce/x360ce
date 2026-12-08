@@ -4,6 +4,7 @@ using JocysCom.ClassLibrary.Controls.Themes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SharpDX.XInput;
 using System;
+using System.Linq;
 using x360ce.App.Controls;
 using x360ce.Engine;
 
@@ -251,6 +252,60 @@ namespace x360ce.Tests
 							}
 						}
 					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+			}, "Drawing the formula switch");
+		}
+
+		[TestMethod, TestCategory("mapping"), TestCategory("pad-images")]
+		[Description("The fx switch is 20 pixels wide and its two letters stand in the middle of it across, off and on, in both themes")]
+		public void The_switch_is_20_wide_with_its_letters_in_the_middle()
+		{
+			Ui.OnUiThread(() =>
+			{
+				try
+				{
+					var faults = new System.Collections.Generic.List<string>();
+					foreach (var dark in new[] { false, true })
+					{
+						FormsTheme.SetTheme(dark ? ThemeType.Dark : ThemeType.Light);
+						using (var page = new System.Windows.Forms.Panel { BackColor = FormsTheme.GetColor("BackgroundLight"), Size = new System.Drawing.Size(60, 40) })
+						using (var table = new System.Windows.Forms.TableLayoutPanel { ColumnCount = 2, RowCount = 1 })
+						using (var box = new System.Windows.Forms.ComboBox())
+						{
+							table.Controls.Add(box, 1, 0);
+							x360ce.App.Controls.MapExpressionToggle.AttachTo(box);
+							var toggle = x360ce.App.Controls.MapExpressionToggle.For(box);
+							Assert.AreEqual(20, toggle.Width, "The switch is not 20 pixels wide.");
+							toggle.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left;
+							toggle.SetBounds(20, 8, toggle.Width, 24);
+							page.Controls.Add(toggle);
+							foreach (var on in new[] { false, true })
+							{
+								toggle.Checked = on;
+								using (var picture = new System.Drawing.Bitmap(page.Width, page.Height))
+								{
+									page.DrawToBitmap(picture, new System.Drawing.Rectangle(0, 0, page.Width, page.Height));
+									// The plate is read beside the letters; a column holds a letter when a pixel of it, inside the edge, differs.
+									var plate = picture.GetPixel(20 + 2, 8 + 12);
+									var inked = System.Linq.Enumerable.Range(1, toggle.Width - 2).Where(x => System.Linq.Enumerable.Range(3, 18).Any(y =>
+									{
+										var c = picture.GetPixel(20 + x, 8 + y);
+										return System.Math.Abs(c.R - plate.R) + System.Math.Abs(c.G - plate.G) + System.Math.Abs(c.B - plate.B) > 12;
+									})).ToList();
+									Assert.AreNotEqual(0, inked.Count, "The switch shows no letters.");
+									var left = inked.First();
+									var right = toggle.Width - 1 - inked.Last();
+									if (System.Math.Abs(left - right) > 0)
+										faults.Add((dark ? "Dark" : "Light") + (on ? ", on" : ", off") + ": " + left + " px left of the letters, " + right + " px right.");
+								}
+							}
+						}
+					}
+					Assert.AreEqual(0, faults.Count, string.Join(" | ", faults));
 				}
 				finally
 				{

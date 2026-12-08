@@ -48,26 +48,31 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("A light is the size and shape it has always been")]
-		public void A_light_is_the_size_and_shape_it_has_always_been()
+		[Description("A light is a flat circle fourteen pixels across in the middle of a sixteen pixel icon, with no line round it, its two halves meeting down its middle")]
+		public void A_light_is_a_circle_without_a_border()
 		{
-			// Ten pixels across in the middle of sixteen, with square corners, which is what the pictures
-			// these replaced were. Drawn any bigger it sits taller than everything beside it in a row of
-			// icons; rounded, it spends the few pixels it has on a curve nobody can see at this size.
 			foreach (var hex in All)
 			{
 				Assert.AreEqual(System.Windows.Forms.SystemInformation.SmallIconSize.Width, AppHelper.GetStatusIcon(hex).Width, "A light is not drawn at the screen's icon size.");
 				var image = AppHelper.GetStatusIcon(hex, 16);
 				Assert.AreEqual(16, image.Width);
 				Assert.AreEqual(16, image.Height);
+				var wanted = ColorTranslator.FromHtml(hex).ToArgb();
+				// A 14 pixel circle covers about 154 pixels, those on its soft edge in part.
 				var covered = Covered(image);
-				Assert.AreEqual(100, covered,
-					"A light in " + hex + " covers " + covered + " of 256 pixels. The lights it replaced " +
-					"covered 100, and changing that makes it the odd one out wherever icons sit in a row.");
-				foreach (var corner in new[] { new Point(3, 3), new Point(12, 3), new Point(3, 12), new Point(12, 12) })
-					Assert.AreEqual(255, image.GetPixel(corner.X, corner.Y).A,
-						"The " + hex + " light is missing its corner at " + corner + ", so it has been rounded.");
+				Assert.IsTrue(covered >= 130 && covered <= 160, hex + ": " + covered + " pixels covered, not a 14 pixel circle's.");
+				for (var i = 0; i < 16; i++)
+					foreach (var outside in new[] { new Point(i, 0), new Point(i, 15), new Point(0, i), new Point(15, i) })
+						Assert.AreEqual(0, image.GetPixel(outside.X, outside.Y).A, hex + ": drawn at " + outside + ", outside the circle.");
+				foreach (var corner in new[] { new Point(2, 2), new Point(13, 2), new Point(2, 13), new Point(13, 13) })
+					Assert.IsTrue(image.GetPixel(corner.X, corner.Y).A < 128, hex + ": " + corner + " is drawn, so the light has corners.");
+				// No line round it: just inside the edge is the colour of the middle.
+				foreach (var inside in new[] { new Point(2, 8), new Point(13, 8), new Point(8, 2), new Point(8, 13), new Point(8, 8) })
+					Assert.AreEqual(wanted, image.GetPixel(inside.X, inside.Y).ToArgb(), hex + ": " + inside + " is not the colour itself.");
 			}
+			var halves = AppHelper.GetStatusIcon(AppHelper.StatusGreen, AppHelper.StatusBlue, 16);
+			Assert.AreEqual(ColorTranslator.FromHtml(AppHelper.StatusGreen).ToArgb(), halves.GetPixel(7, 8).ToArgb(), "The left half.");
+			Assert.AreEqual(ColorTranslator.FromHtml(AppHelper.StatusBlue).ToArgb(), halves.GetPixel(8, 8).ToArgb(), "The right half.");
 		}
 
 		[TestMethod, TestCategory("ui")]

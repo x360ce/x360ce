@@ -1,4 +1,4 @@
-﻿## [4.33.55.0] - 2026-12-08
+﻿## [4.33.59.0] - 2026-12-08
 
 - Fixed: Picking the first device of a controller switches its pages like any other.
 - Fixed: The Fx switch looks like a button, and a formula not understood shows in red.
@@ -21,8 +21,12 @@
 - Fixed: A mapping box lit green has a green edge too, and switching its formula off gives back the mapping it had.
 - Fixed: The info bar centres its icons and text in three columns.
 - Fixed: The selected device details list has four equally rounded corners.
-- Fixed: A moving axis lights its box, name and mark for a moment, not while resting.
 - Fixed: The Mouse and wheel pages show at once when a device is picked.
+- Changed: Direct Input values show as grey cells in separate lists.
+- Changed: Dark theme text boxes have a border the colour of the box.
+- Changed: Mapping box names no longer change colour with their input.
+- Changed: Controller tab and online lights are flat circles.
+- Changed: A moved axis or slider stays lit for one second.
 - Changed: New open hand and closed hand pointers.
 - Changed: The selected device details list has rounded corners.
 - Changed: Charts with nothing mapped are faded like disabled controls.

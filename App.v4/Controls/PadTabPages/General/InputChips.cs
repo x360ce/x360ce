@@ -40,58 +40,20 @@ namespace x360ce.App.Controls
 		/// <summary>The raw reading. Buttons read 0 or 1.</summary>
 		public int Value;
 
+		/// <summary>For an axis or a slider: the reading it last moved from.</summary>
+		public int Anchor;
+
+		/// <summary>Whether <see cref="Anchor"/> has been taken from a reading.</summary>
+		public bool Anchored;
+
 		/// <summary>For a button: the device's count of its presses at the last reading.</summary>
 		public int Presses;
 
 		/// <summary>Whether <see cref="Presses"/> has been taken from a count.</summary>
 		public bool Counted;
 
-		/// <summary>For an axis or a slider: where and when it last moved.</summary>
-		public readonly AxisMotion Motion = new AxisMotion();
-	}
-
-	/// <summary>
-	/// Tells whether an axis, a slider or a trigger is moving: the one rule that lights a chip of the input panel and a part of
-	/// the emulated controller (<see cref="x360ce.App.ImageInfo"/>) alike.
-	/// </summary>
-	/// <remarks>
-	/// A move is a reading further than <see cref="InputChips.MoveStep"/> from where the control last moved from, which then
-	/// becomes the new place to move from. A slow slide adds up until it is a move; a wobble around one place never is. The
-	/// first reading only sets that place. The control counts as moving for <see cref="InputChips.HoldMs"/> after its last
-	/// move, wherever it rests.
-	/// </remarks>
-	public sealed class AxisMotion
-	{
-		const long Never = long.MinValue / 2;
-
-		int _Anchor;
-		bool _Anchored;
-		long _MovedAt = Never;
-
-		/// <summary>Whether the control has moved within the last <see cref="InputChips.HoldMs"/>, given what it reads now.</summary>
-		/// <param name="value">The reading, on the scale of an axis: 0 to 65535, or any range of as many steps.</param>
-		/// <param name="nowMs">The time, in milliseconds that never go back: <see cref="InputChips.Now"/>.</param>
-		public bool Moved(int value, long nowMs)
-		{
-			if (!_Anchored)
-			{
-				_Anchor = value;
-				_Anchored = true;
-			}
-			else if (System.Math.Abs(value - _Anchor) > InputChips.MoveStep)
-			{
-				_Anchor = value;
-				_MovedAt = nowMs;
-			}
-			return nowMs - _MovedAt < InputChips.HoldMs;
-		}
-
-		/// <summary>Forgets where the control was and when it moved: nothing is moving, and the next reading only sets the place.</summary>
-		public void Reset()
-		{
-			_Anchored = false;
-			_MovedAt = Never;
-		}
+		/// <summary>For an axis or a slider: when it last moved, in milliseconds of <see cref="InputChips.Now"/>.</summary>
+		public long MovedAt = long.MinValue / 2;
 	}
 
 	/// <summary>
@@ -130,10 +92,10 @@ namespace x360ce.App.Controls
 
 		/// <summary>How long an axis or a slider stays lit after it last moved, in milliseconds.</summary>
 		/// <remarks>
-		/// The time Windows blinks the text cursor by default. It still spans two interface ticks while the window is
-		/// behind, five a second, so a control moving slowly does not blink.
+		/// Long enough to look from the device to the screen and still see which one moved. It spans five interface ticks
+		/// while the window is behind, five a second, so a control moving slowly does not blink.
 		/// </remarks>
-		public const int HoldMs = 530;
+		public const int HoldMs = 1000;
 
 		/// <summary>How far an axis or a slider must go from where it last moved from to count as moving, of 65535.</summary>
 		/// <remarks>
@@ -219,11 +181,11 @@ namespace x360ce.App.Controls
 					return;
 				case InputChipKind.Axis:
 					value = state == null ? NoReading : chip.Index < state.Axis.Length ? state.Axis[chip.Index] : AxisCentre;
-					lit = state != null && chip.Motion.Moved(value, nowMs);
+					lit = state != null && Moved(chip, value, nowMs);
 					return;
 				case InputChipKind.Slider:
 					value = state == null ? NoReading : chip.Index < state.Sliders.Length ? state.Sliders[chip.Index] : 0;
-					lit = state != null && chip.Motion.Moved(value, nowMs);
+					lit = state != null && Moved(chip, value, nowMs);
 					return;
 				case InputChipKind.Pov:
 					value = state != null && chip.Index < state.Povs.Length ? state.Povs[chip.Index] : PovRest;
@@ -249,6 +211,27 @@ namespace x360ce.App.Controls
 			chip.Presses = count;
 			chip.Counted = true;
 			return pressed;
+		}
+
+		/// <summary>Whether an axis or a slider has moved within the last <see cref="HoldMs"/>.</summary>
+		/// <remarks>
+		/// A move is a reading further than <see cref="MoveStep"/> from where the control
+		/// last moved from, which then becomes the new place to move from. A slow slide adds up until it is a move; a
+		/// wobble around one place never is. The first reading only sets that place.
+		/// </remarks>
+		static bool Moved(InputChip chip, int value, long nowMs)
+		{
+			if (!chip.Anchored)
+			{
+				chip.Anchor = value;
+				chip.Anchored = true;
+			}
+			else if (System.Math.Abs(value - chip.Anchor) > MoveStep)
+			{
+				chip.Anchor = value;
+				chip.MovedAt = nowMs;
+			}
+			return nowMs - chip.MovedAt < HoldMs;
 		}
 	}
 }

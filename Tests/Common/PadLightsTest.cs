@@ -195,7 +195,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
-		[Description("A part is lit the same, whatever its box holds - a control, one read inverted or half, a button read from an axis, or a formula: green box, green mark and green name while the controller is given something for it, yellow under the pointer, red while recorded, and as before once it rests, in both themes")]
+		[Description("A part is lit the same, whatever its box holds - a control, one read inverted or half, a button read from an axis, or a formula: green box and green mark while the controller is given something for it, yellow under the pointer, red while recorded, and as before once it rests, its name keeping its own colour throughout, in both themes")]
 		public void A_part_lights_the_same_whatever_its_box_holds()
 		{
 			OnGeneralPage((pad, picture, where) =>
@@ -220,6 +220,7 @@ namespace x360ce.Tests
 								box.Items.Add(holding);
 							box.SelectedItem = holding;
 						}
+						var nameColour = info.Label.ForeColor.ToArgb();
 						pad._Imager.DrawState(info, new Gamepad());
 						pad._Imager.UpdateLights();
 						Assert.IsFalse(info.Active, when + "active at rest.");
@@ -229,7 +230,7 @@ namespace x360ce.Tests
 						Assert.IsTrue(info.Active, when + "not active while the controller is given something.");
 						Assert.AreEqual(green.ToArgb(), pad._Imager.GetBoxColor(box).ToArgb(), when + "the box is not lit green.");
 						AssertBoxFace(when, box, green);
-						Assert.AreEqual(AppHelper.VirtualOutputColor.ToArgb(), info.Label.ForeColor.ToArgb(), when + "the name is not lit green.");
+						Assert.AreEqual(nameColour, info.Label.ForeColor.ToArgb(), when + "the name changes colour.");
 						AssertMark(when, picture, ControllerArt.GetNameCode(pair.Key), green);
 						pad._Imager.PointedBox = pair.Key;
 						pad._Imager.UpdateLights();
@@ -245,7 +246,7 @@ namespace x360ce.Tests
 							pad._Imager.Recorder.Recording = false;
 							pad._Imager.PointedBox = null;
 						}
-						pad._Imager.DrawRest(info);
+						pad._Imager.DrawState(info, new Gamepad());
 						pad._Imager.UpdateLights();
 						Assert.IsTrue(pad._Imager.GetBoxColor(box).IsEmpty, when + "the box stays lit after the part rests.");
 						AssertBoxFace(when + "at rest again, ", box, null);
@@ -256,8 +257,8 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
-		[Description("A trigger, a stick axis and a stick direction light their box, name and mark green while their value moves and for the hold after, as a source axis's chip does, and not while the value rests in a range: a wobble lights nothing, a held value goes dark when the hold is up, a mark that is not shown shows for as long, a stick pointing the other way lights a direction not at all, and a controller that is gone puts them out at once, in both themes")]
-		public void An_axis_part_lights_while_it_moves_not_while_it_rests()
+		[Description("A trigger, a stick axis and a stick direction light their box and mark green for as long as the controller is given a value past the small zone the program lights them from, held still or not, and are dark within it: a stick past 2000 of 32767 either way, its direction only its own way, a trigger past 30 of 255, in both themes")]
+		public void An_axis_part_is_lit_while_it_is_out_of_the_light_zone()
 		{
 			OnGeneralPage((pad, picture, where) =>
 			{
@@ -270,27 +271,24 @@ namespace x360ce.Tests
 						var info = pad.imageInfos.First(x => x.Code == code);
 						var box = (ComboBox)info.Control;
 						box.DropDownStyle = ComboBoxStyle.DropDownList;
-						var holding = code == MapCode.LeftTrigger ? "Axis 3" : "Axis 1";
+						var trigger = code == MapCode.LeftTrigger;
+						var holding = trigger ? "Axis 3" : "Axis 1";
 						if (!box.Items.Contains(holding))
 							box.Items.Add(holding);
 						box.SelectedItem = holding;
-						var trigger = code == MapCode.LeftTrigger;
 						var mark = ControllerArt.GetNameCode(code);
+						var nameColour = info.Label.ForeColor.ToArgb();
+						var zone = trigger ? 30 : 2000;
+						var far = trigger ? 200 : 20000;
 						// What the controller is given: a trigger 0 to 255, a stick axis or its direction -32768 to 32767.
-						Func<int, Gamepad> output = amount =>
+						Action<int, string, bool> check = (amount, what, lit) =>
 						{
 							var gp = new Gamepad();
 							if (trigger)
 								gp.LeftTrigger = (byte)amount;
 							else
 								gp.LeftThumbX = (short)amount;
-							return gp;
-						};
-						var held = trigger ? 200 : 20000;
-						var wobble = trigger ? 1 : 300;
-						long now = 5000;
-						Action<string, bool> check = (what, lit) =>
-						{
+							pad._Imager.DrawState(info, gp);
 							pad._Imager.UpdateLights();
 							Assert.AreEqual(lit, info.Active, when + ": " + what + (lit ? " is not active." : " is active."));
 							if (lit)
@@ -307,39 +305,24 @@ namespace x360ce.Tests
 								using (var drawn = PadGeometryTest.Draw(picture))
 									Assert.AreEqual(bare.GetPixel(pixel.X, pixel.Y).ToArgb(), drawn.GetPixel(pixel.X, pixel.Y).ToArgb(), when + ": the mark is drawn " + what + ".");
 							}
-							Assert.AreEqual((lit ? AppHelper.VirtualOutputColor : SystemColors.ControlText).ToArgb(), info.Label.ForeColor.ToArgb(), when + ": the name is not " + (lit ? "green" : "its own colour") + " " + what + ".");
+							Assert.AreEqual(nameColour, info.Label.ForeColor.ToArgb(), when + ": the name changes colour " + what + ".");
 						};
 
-						pad._Imager.DrawState(info, output(0), now);
-						check("the first reading", false);
-						pad._Imager.DrawState(info, output(wobble), now += 10);
-						check("a wobble", false);
-						pad._Imager.DrawState(info, output(held), now += 10);
-						check("a move", true);
-						var moved = now;
-						pad._Imager.DrawState(info, output(held), moved + InputChips.HoldMs - 1);
-						check("a value held still within the hold", true);
-						pad._Imager.DrawState(info, output(held), moved + InputChips.HoldMs);
-						check("a value held still once the hold is up", false);
-						pad._Imager.DrawState(info, output(held), moved + 10 * InputChips.HoldMs);
-						check("a value held still long after", false);
-						pad._Imager.DrawState(info, output(0), now = moved + 11 * InputChips.HoldMs);
-						check("a move back to rest", true);
-						pad._Imager.DrawRest(info);
-						check("a controller that is gone", false);
-						// A controller that is back moves from rest.
-						pad._Imager.DrawState(info, output(held), now += 10);
-						check("a move after it is back", true);
-						if (code == MapCode.LeftThumbRight)
+						check(0, "at rest", false);
+						check(zone, "at the edge of the zone", false);
+						check(zone + 1, "just past the zone", true);
+						check(far, "far out", true);
+						check(far, "held there", true);
+						check(0, "back at rest", false);
+						if (code == MapCode.LeftThumbAxisX)
 						{
-							pad._Imager.DrawRest(info);
-							pad._Imager.DrawState(info, output(0), now += 10);
-							pad._Imager.DrawState(info, output(-held), now += 10);
-							check("the stick pointing the other way", false);
+							check(-zone, "at the other edge of the zone", false);
+							check(-far, "far out the other way", true);
 						}
+						if (code == MapCode.LeftThumbRight)
+							check(-far, "the stick pointing the other way", false);
 						// Two parts of a stick share its mark, so each is put out before the next.
-						pad._Imager.DrawRest(info);
-						check("a controller that is gone, at last", false);
+						check(0, "at rest, at last", false);
 					}
 				}
 			});

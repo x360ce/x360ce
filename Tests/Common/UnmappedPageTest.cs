@@ -539,5 +539,95 @@ namespace x360ce.Tests
 				}
 			});
 		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("The Direct Input page's axis, slider and POV lists are as wide as their columns, with centred grey cells a pixel apart and each POV beside its own number, and the pressed buttons are a fourth list that fills the rest of the row, in both themes")]
+		public void Direct_input_lists_are_separate_grey_cells()
+		{
+			Ui.OnUiThread(() =>
+			{
+				var faults = new List<string>();
+				try
+				{
+					foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+					{
+						FormsTheme.SetTheme(theme);
+						var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
+						var size = new Size((int)Math.Round(950 * scale), (int)Math.Round(600 * scale));
+						using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ClientSize = size, ShowInTaskbar = false })
+						{
+							var page = new DirectInputUserControl { Dock = DockStyle.Fill };
+							form.Controls.Add(page);
+							FormsTheme.Apply(form);
+							form.Show();
+							var device = new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Pad", JoState = new SharpDX.DirectInput.JoystickState() };
+							for (var i = 0; i < 4; i++)
+								device.JoState.PointOfViewControllers[i] = 100 * (i + 1);
+							device.JoState.Buttons[0] = true;
+							device.JoState.Buttons[4] = true;
+							page.UpdateFrom(device);
+							Application.DoEvents();
+							var povs = page.DiPovsDataGridView;
+							Func<int, string> row = r => string.Join(" ", povs.Rows[r].Cells.Cast<DataGridViewCell>().Select(x => x.FormattedValue.ToString()));
+							Assert.AreEqual("POV M POV M", string.Join(" ", povs.Columns.Cast<DataGridViewColumn>().Select(x => x.HeaderText)), "The POV list's headings.");
+							Assert.AreEqual("0 100 2 300", row(0), "A POV's value is not beside its number.");
+							Assert.AreEqual("1 200 3 400", row(1), "A POV's value is not beside its number.");
+							var buttons = page.DiButtonsDataGridView;
+							Assert.AreEqual("Pressed Buttons", buttons.Columns[0].HeaderText);
+							Assert.AreEqual("01 05", buttons.Rows[0].Cells[0].FormattedValue);
+							var gap = FormsTheme.GetColor("BackgroundLight").ToArgb();
+							var grey = FormsTheme.GetColor("BackgroundDark").ToArgb();
+							Assert.AreNotEqual(gap, grey, theme + ": the cells are the colour of what stands between them.");
+							var lists = new[] { page.DiAxisDataGridView, page.DiSlidersDataGridView, povs, buttons };
+							for (var g = 0; g < lists.Length; g++)
+							{
+								var grid = lists[g];
+								var when = theme + ", " + grid.Name + ": ";
+								var wide = grid.Columns.Cast<DataGridViewColumn>().Sum(x => x.Width);
+								if (grid != buttons && Math.Abs(grid.Width - wide) > 2)
+									faults.Add(when + grid.Width + " px wide for columns of " + wide + ".");
+								var high = grid.ColumnHeadersHeight + grid.Rows.Cast<DataGridViewRow>().Sum(x => x.Height);
+								if (grid.Height < high || grid.Height > high + 2)
+									faults.Add(when + grid.Height + " px high for a heading and rows of " + high + ".");
+								if (g > 0 && (grid.Left - lists[g - 1].Right < 4 || grid.Left - lists[g - 1].Right > 12 * scale))
+									faults.Add(when + (grid.Left - lists[g - 1].Right) + " px from the list before it.");
+								using (var picture = new Bitmap(grid.Width, grid.Height))
+								{
+									grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
+									foreach (DataGridViewColumn column in grid.Columns)
+									{
+										// The pressed buttons read from the left: a list that grows would move under the eye if it were centred.
+										var alignment = grid == buttons ? DataGridViewContentAlignment.MiddleLeft : DataGridViewContentAlignment.MiddleCenter;
+										if (column.InheritedStyle.Alignment != alignment)
+											faults.Add(when + column.HeaderText + " is not aligned " + alignment + ".");
+										for (var r = 0; r < grid.Rows.Count; r++)
+										{
+											var cell = grid.GetCellDisplayRectangle(column.Index, r, false);
+											if (cell.Width == 0)
+											{
+												faults.Add(when + column.HeaderText + " is not shown.");
+												continue;
+											}
+											if (picture.GetPixel(cell.X + 1, cell.Y + 1).ToArgb() != grey
+												|| picture.GetPixel(cell.Right - 1, cell.Y + 1).ToArgb() != gap
+												|| picture.GetPixel(cell.X + 1, cell.Bottom - 1).ToArgb() != gap)
+												faults.Add(when + column.HeaderText + " row " + r + " is not a grey cell with a gap right and below.");
+										}
+									}
+								}
+							}
+							if (buttons.Parent.ClientSize.Width - buttons.Right > 2)
+								faults.Add(theme + ": the pressed buttons stop " + (buttons.Parent.ClientSize.Width - buttons.Right) + " px short of the row's end.");
+							form.Close();
+						}
+					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+				Assert.AreEqual(0, faults.Count, Environment.NewLine + string.Join(Environment.NewLine, faults.Take(20)));
+			});
+		}
 	}
 }

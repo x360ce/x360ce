@@ -437,7 +437,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("In the dark theme what is white in the light one, a text box, a check box, a radio button, a grid, a tree and a document, is the field colour, set darker than the page, and a text box at rest is edged in the field edge colour")]
+		[Description("In the dark theme what is white in the light one, a text box, a check box, a radio button, a grid, a tree and a document, is the field colour, set darker than the page, and a box to type in at rest - a text box or a drop-down list one can type in - is edged in that colour too, so it shows as one rounded field")]
 		public void Dark_fields_are_darker_than_the_page()
 		{
 			OnUiThread(() =>
@@ -455,10 +455,12 @@ namespace x360ce.Tests
 					var grid = new DataGridView { Location = new Point(150, 110), Size = new Size(260, 120), RowHeadersVisible = false, AllowUserToAddRows = false, TabStop = false };
 					grid.Columns.Add("Name", "Name");
 					grid.Rows.Add("");
-					form.Controls.AddRange(new Control[] { box, check, radio, document, tree, grid });
+					var combo = new ComboBox { Location = new Point(10, 120), Width = 120, DropDownStyle = ComboBoxStyle.DropDown, TabStop = false };
+					form.Controls.AddRange(new Control[] { box, check, radio, document, tree, grid, combo });
 					FormsTheme.Apply(form);
 					form.Show();
-					form.ActiveControl = null;
+					// The focus on the document, which shows none, so no box's edge is in the focus's colour.
+					form.ActiveControl = document;
 					grid.ClearSelection();
 					grid.CurrentCell = null;
 					form.Refresh();
@@ -491,8 +493,13 @@ namespace x360ce.Tests
 						}
 						// The frame's line, at the box's left edge halfway down, which the window's edge holds.
 						var edge = PixelAt(picture, form, box, new Point(-(box.Width - box.ClientSize.Width) / 2, box.ClientSize.Height / 2));
-						if (edge.ToArgb() != FormsTheme.Palette["BorderField"].ToArgb())
-							problems.Add(string.Format("The text box's edge is {0}, not the field edge colour {1}.", Hex(edge), Hex(FormsTheme.Palette["BorderField"])));
+						foreach (var framed in new[]
+						{
+							Tuple.Create("text box", edge),
+							Tuple.Create("drop-down list one can type in", PixelAt(picture, form, combo, new Point(0, combo.Height / 2))),
+						})
+							if (framed.Item2.ToArgb() != field.ToArgb())
+								problems.Add(string.Format("The {0}'s edge is {1}, not the field colour {2}.", framed.Item1, Hex(framed.Item2), Hex(field)));
 						// The headers keep their shading, from the header colour down to the page's.
 						var header = PixelAt(picture, form, grid, new Point(cell.Left + 1, 0));
 						Color headerColour;
@@ -507,7 +514,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("The dark edge of a box to type in at rest, which a ticked check box shares, is the light theme's edge with its lightness inverted")]
+		[Description("The dark field edge, which a ticked check box and one in a grid's cell are edged in, is the light theme's edge with its lightness inverted")]
 		public void Dark_field_edge_is_the_light_edge_with_its_lightness_inverted()
 		{
 			var light = FormsTheme.LightPalette["BorderField"];
@@ -526,7 +533,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("A check box's and a radio button's edge is a text box's: at rest the field colour while not ticked in the dark theme, the field edge while ticked, and the selection colour with the focus, in both themes")]
+		[Description("A check box's and a radio button's edge: at rest the field colour while not ticked in the dark theme, the field edge while ticked, and the selection colour with the focus, in both themes")]
 		public void Check_box_edge_follows_a_text_box_s()
 		{
 			OnUiThread(() =>

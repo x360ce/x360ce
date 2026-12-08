@@ -377,11 +377,11 @@ namespace x360ce.Tests
 					var axis = Table(tab, nameof(DirectInputUserControl.DiAxisTable));
 					var sliders = Table(tab, nameof(DirectInputUserControl.DiSlidersTable));
 					var povs = Table(tab, nameof(DirectInputUserControl.DiPovsTable));
-					var buttons = tab.Controls.Find(nameof(DirectInputUserControl.DiButtonsTextBox), true).Single();
+					var buttons = (System.Windows.Forms.DataGridView)tab.Controls.Find(nameof(DirectInputUserControl.DiButtonsDataGridView), true).Single();
 					Assert.AreEqual(1234, axis.Rows[0][1], "Axis X.");
 					Assert.AreEqual(55, sliders.Rows[0][1], "Slider 0.");
 					Assert.AreEqual(9000, povs.Rows[0][1], "POV 0.");
-					Assert.AreEqual("03", buttons.Text, "Buttons.");
+					Assert.AreEqual("03", buttons.Rows[0].Cells[0].FormattedValue, "Buttons.");
 					// A DirectInput row whose read failed has no DirectInput state, and shows none; its last engine state is not a reading.
 					var di = DirectInputRow("Wheel", WheelPath);
 					di.SourceState = raw.SourceState;

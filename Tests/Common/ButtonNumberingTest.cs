@@ -51,8 +51,8 @@ namespace x360ce.Tests
 					var boxes = InputChips.Create(14, 0, 0, 0).Select(x => x.Payload).ToArray();
 					Assert.AreEqual("Button 1", boxes[0]);
 
-					var pressed = tab.Controls.Find(nameof(DirectInputUserControl.DiButtonsTextBox), true).Single();
-					Assert.AreEqual("01", pressed.Text, "The first button, pressed, is not numbered as the box that takes it: " + boxes[0] + ".");
+					var pressed = (DataGridView)tab.Controls.Find(nameof(DirectInputUserControl.DiButtonsDataGridView), true).Single();
+					Assert.AreEqual("01", pressed.Rows[0].Cells[0].FormattedValue, "The first button, pressed, is not numbered as the box that takes it: " + boxes[0] + ".");
 
 					var grid = (DataGridView)tab.Controls.Find(nameof(DirectInputUserControl.DiObjectsDataGridView), true).Single();
 					var mapsAs = grid.Columns[nameof(DirectInputUserControl.MapsAsColumn)].Index;

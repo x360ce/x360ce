@@ -465,6 +465,8 @@ namespace x360ce.Tests
 							Buttons = GamepadButtonFlags.A | GamepadButtonFlags.Back | GamepadButtonFlags.Guide | GamepadButtonFlags.LeftShoulder
 								| GamepadButtonFlags.RightThumb | GamepadButtonFlags.DPadUp | GamepadButtonFlags.DPadRight,
 						};
+						// What showing the page queued, loading the boxes among it, runs before they are filled here.
+						Application.DoEvents();
 						MapAll(pad);
 						update.Invoke(pad, null);
 						Application.DoEvents();
@@ -781,9 +783,6 @@ namespace x360ce.Tests
 						box.Items.Add("Axis 1");
 						box.SelectedIndex = 0;
 						helper.CombinedXiConencted[0] = true;
-						// An axis lights as it moves, so it is read at rest first.
-						helper.CombinedXiStates[0].Gamepad = new Gamepad();
-						update.Invoke(pad, null);
 						helper.CombinedXiStates[0].Gamepad = new Gamepad { RightThumbX = 12000 };
 						update.Invoke(pad, null);
 						Application.DoEvents();

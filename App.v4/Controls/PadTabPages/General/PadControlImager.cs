@@ -219,10 +219,10 @@ namespace x360ce.App.Controls
 				var recording = recorded != null && recorded.Code == ii.Code;
 				var pointed = PointedBox == ii.Code || PointedMark == mark || DropTarget == ii.Code;
 				var dropOn = Dropping != null && TakesNow(ii.Code, Dropping);
-				// A formula that is not understood drives nothing, so nothing it held a moment ago keeps its box or its mark lit.
-				var moving = ii.Active && !MapExpressionToggle.IsBroken(ii.Control as ComboBox);
-				var boxLight = Light(recording, pointed, moving, dropOn);
-				var light = Light(recording, pointed, moving, dropOn || ShowAllMarks || OverlaysShown);
+				// A formula that is not understood drives nothing, so its box and its mark are not lit as used.
+				var used = ii.Active && !MapExpressionToggle.IsBroken(ii.Control as ComboBox);
+				var boxLight = Light(recording, pointed, used, dropOn);
+				var light = Light(recording, pointed, used, dropOn || ShowAllMarks || OverlaysShown);
 				SetBoxColor(ii.Control as ComboBox, boxLight.HasValue ? LightColor(boxLight.Value) : Color.Empty);
 				NavImageType? other;
 				if (!_Marks.TryGetValue(mark, out other) || light.HasValue && (!other.HasValue || light.Value > other.Value))
@@ -266,23 +266,22 @@ namespace x360ce.App.Controls
 
 		#endregion
 
-		/// <summary>A trigger's 0 to 255 on the scale of a source axis, 0 to 65535, which <see cref="InputChips.MoveStep"/> is a step of.</summary>
-		const int TriggerScale = 257;
+		/// <summary>How far a stick must be from its centre, of 32767, for the boxes of its axis and direction to light.</summary>
+		/// <remarks>
+		/// For the light only: a stick that rests a little off its centre would otherwise keep them lit. What a game receives
+		/// and the dead zone settings are not touched.
+		/// </remarks>
+		const int StickLightZone = 2000;
 
-		/// <summary>Shows a part at rest with nothing lit, whatever it was doing a moment ago, as for a controller that is gone.</summary>
-		public void DrawRest(ImageInfo ii)
-		{
-			ii.Motion.Reset();
-			DrawState(ii, default(Gamepad));
-		}
+		/// <summary>How far a trigger must be pulled, of 255, for its box to light: the pull XInput itself counts as pressed.</summary>
+		const int TriggerLightZone = 30;
 
 		/// <summary>
-		/// Shows what the controller is given for one part: a trigger's bar, a stick's dot, and its name lit while it is used. A
-		/// button is lit while it is pressed; a trigger, a stick axis or a stick direction while its value moves and for
-		/// <see cref="InputChips.HoldMs"/> after, as the chip of a source axis is, wherever it rests.
+		/// Shows what the controller is given for one part: a trigger's bar, a stick's dot, and whether the part is used, which
+		/// lights its box and its mark: a button or a D-Pad direction while it is held, a trigger, a stick axis or a stick
+		/// direction while it is out of its light zone.
 		/// </summary>
-		/// <param name="nowMs">The time, in milliseconds that never go back; <see cref="InputChips.Now"/> when not given.</param>
-		public void DrawState(ImageInfo ii, Gamepad gp, long? nowMs = null)
+		public void DrawState(ImageInfo ii, Gamepad gp)
 		{
 			bool on;
 			// A trigger's dot rises with its travel.
@@ -309,13 +308,12 @@ namespace x360ce.App.Controls
 					gp.Buttons.HasFlag(GamepadButtonFlags.DPadRight) ||
 					gp.Buttons.HasFlag(GamepadButtonFlags.DPadDown);
 			}
-			// A trigger, a stick axis and a stick direction have no button of their own: they light while their value moves, by
-			// the rule that lights the chip of a source axis, so one held still, or at its limit, goes dark and a wobble does not
-			// light it. A direction's value is 0 while the stick points the other way, so it moves only as the stick does that way.
+			// A trigger, a stick axis and a stick direction have no button of their own. A direction's value is 0 while the
+			// stick points the other way.
 			else if (ii.Button == GamepadButtonFlags.None)
 			{
 				var trigger = ii.Code == MapCode.LeftTrigger || ii.Code == MapCode.RightTrigger;
-				on = ii.Motion.Moved(ii.GetValue(gp) * (trigger ? TriggerScale : 1), nowMs ?? InputChips.Now);
+				on = Math.Abs(ii.GetValue(gp)) > (trigger ? TriggerLightZone : StickLightZone);
 			}
 			else
 			{
@@ -324,15 +322,6 @@ namespace x360ce.App.Controls
 			// A box that maps nothing is not lit, even while another box moves the same stick.
 			on = on && ii.IsMapped;
 			ii.Active = on;
-			if (ii.Label != null)
-				setLabelColor(on, ii.Label);
-		}
-
-		void setLabelColor(bool on, Control label)
-		{
-			var c = on ? AppHelper.VirtualOutputColor : SystemColors.ControlText;
-			if (label.ForeColor != c)
-				label.ForeColor = c;
 		}
 
 		public void Dispose()
