@@ -135,6 +135,25 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("languages")]
+		[Description("Words the program puts on a control that are the designer's words without their access key, as a layout's name for a part of the controller is, show in the language chosen later, and in the program's English once English is chosen again")]
+		public void Designer_words_put_without_their_access_key_follow_a_change_of_language()
+		{
+			Ui.OnUiThread(() => WithOwnTypes(() =>
+			{
+				using (var panel = new LanguageTestPanel())
+				{
+					UiLanguage.Register(panel);
+					UiLanguage.SetText(panel.Save, "Text", "Save");
+					Assert.AreEqual("Save", panel.Save.Text);
+					UiLanguage.Use(German());
+					Assert.AreEqual("&Speichern", panel.Save.Text, "A language chosen after the program put its words on the control is not shown.");
+					UiLanguage.Use(null);
+					Assert.AreEqual("Save", panel.Save.Text);
+				}
+			}));
+		}
+
+		[TestMethod, TestCategory("languages")]
 		[Description("A text without a translation, or translated from other English, shows in English")]
 		public void Missing_or_stale_translation_falls_back_to_English()
 		{

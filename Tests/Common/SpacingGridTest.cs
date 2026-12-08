@@ -38,7 +38,7 @@ namespace x360ce.Tests
 			() => new WebBrowserForm(),
 			// The main window's pages, the controller page on the first Controller tab as the program builds it, as large as
 			// they are in the window at its smallest: less its frame across, and less its title bar, frame, header with a tip
-			// of two lines and status bar down, 16 and 132 at 100 %.
+			// of two lines and status bar down, 16 and 143 at 100 %.
 			() =>
 			{
 				var main = MainWindowPages();
@@ -46,7 +46,7 @@ namespace x360ce.Tests
 				// Its lists filled before the window is shown, as the main window fills them as it loads.
 				main.OptionsPanel.UpdateAppearanceMap();
 				var smallest = PadPageShortWindowTest.MinimumWindowSize();
-				main.Size = new Size(smallest.Width - (int)Math.Round(16 * ControlsHelper.DpiScale), smallest.Height - (int)Math.Round(132 * ControlsHelper.DpiScale));
+				main.Size = new Size(smallest.Width - (int)Math.Round(16 * ControlsHelper.DpiScale), smallest.Height - (int)Math.Round(143 * ControlsHelper.DpiScale));
 				return main;
 			},
 		}).ToArray();
@@ -320,7 +320,8 @@ namespace x360ce.Tests
 		/// <summary>
 		/// Where an item stands on the screen: in a table, one centred in its row stands as high as the row less its margins,
 		/// beside the item that sets the row's height, and one centred in its column as wide as the column; in a flow across,
-		/// one centred in its line as high as the line.
+		/// one centred in its line as high as the line. A table centred in its row stands as high as the row too: what it holds
+		/// in its first row stands from the row's top, and what it holds in its last row reaches the row's bottom.
 		/// </summary>
 		static Rectangle Slot(Control control)
 		{
@@ -354,7 +355,18 @@ namespace x360ce.Tests
 					bounds = Rectangle.FromLTRB(left + margin.Left, bounds.Top, left + width - margin.Right, bounds.Bottom);
 				}
 			}
-			return control.Parent.RectangleToScreen(bounds);
+			var slot = control.Parent.RectangleToScreen(bounds);
+			if (table != null && control.Dock == DockStyle.None && table.Dock == DockStyle.None && table.Parent is TableLayoutPanel
+				&& (table.Anchor & (AnchorStyles.Top | AnchorStyles.Bottom)) == AnchorStyles.None)
+			{
+				var place = table.GetPositionFromControl(control);
+				var row = Slot(table);
+				if (place.Row == 0)
+					slot = Rectangle.FromLTRB(slot.Left, row.Top + table.Padding.Top + control.Margin.Top, slot.Right, slot.Bottom);
+				if (place.Row >= 0 && place.Row + table.GetRowSpan(control) >= table.GetRowHeights().Length)
+					slot = Rectangle.FromLTRB(slot.Left, slot.Top, slot.Right, row.Bottom - table.Padding.Bottom - control.Margin.Bottom);
+			}
+			return slot;
 		}
 
 		/// <summary>

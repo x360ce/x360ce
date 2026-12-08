@@ -1,5 +1,6 @@
-﻿## [4.33.64.0] - 2026-12-08
+﻿## [4.33.65.0] - 2026-12-08
 
+- Fixed: The left Trigger name follows a language switch.
 - Fixed: Controller tab lights follow a theme switch at once.
 - Fixed: Tab icons have no pale edge in the dark theme.
 - Fixed: The shield on Issues buttons is no longer tiny on scaled screens.
@@ -27,7 +28,7 @@
 - Fixed: The Mouse and wheel pages show at once when a device is picked.
 - Changed: Grey controller tab and online lights are easier to see.
 - Changed: The header and Issues icons are one size.
-- Changed: Direct Input values show as grey cells in separate rounded lists.
+- Changed: Direct Input values show centred in grey cells of separate rounded lists.
 - Changed: Dark theme text boxes have a border the colour of the box.
 - Changed: Mapping box names no longer change colour with their input.
 - Changed: Controller tab and online lights are flat circles.

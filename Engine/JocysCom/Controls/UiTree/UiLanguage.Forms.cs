@@ -184,11 +184,22 @@ namespace JocysCom.ClassLibrary.Controls.UiTree
 				slot.Owned = false;
 				return;
 			}
-			var text = Find(slot.InstanceKey, slot.English) ?? Find(slot.Key, slot.English) ?? slot.English;
+			var text = Translation(slot);
 			if (string.Equals(text, slot.Applied, StringComparison.Ordinal))
 				return;
 			Set(element, slot.Property, slot.Tip, text);
 			slot.Applied = text;
+		}
+
+		/// <summary>
+		/// What one property shows in the language chosen: the translation of the English its key was translated from, or its
+		/// English where there is none. The designer's words with an access key are what the same words without it are
+		/// translated from.
+		/// </summary>
+		static string Translation(Slot slot)
+		{
+			var source = slot.English == slot.Original || slot.English != WithoutAccessKey(slot.Original) ? slot.English : slot.Original;
+			return Find(slot.InstanceKey, source) ?? Find(slot.Key, source) ?? slot.English;
 		}
 
 		static bool IsDisposed(object element)
@@ -257,11 +268,9 @@ namespace JocysCom.ClassLibrary.Controls.UiTree
 				Set(element, property, null, english);
 				return;
 			}
-			// The designer's words with an access key mark the same words without it.
-			var original = english == slot.Original || english != WithoutAccessKey(slot.Original) ? english : slot.Original;
-			var text = Find(slot.InstanceKey, original) ?? Find(slot.Key, original) ?? english;
-			Set(element, property, null, text);
 			slot.English = english;
+			var text = Translation(slot);
+			Set(element, property, null, text);
 			slot.Applied = text;
 			slot.Owned = true;
 		}

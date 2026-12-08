@@ -45,6 +45,46 @@ namespace x360ce.App.Controls
 		}
 
 		/// <summary>
+		/// Keeps the header as tall as its subject and two lines of its text, so that what it says, in any language, moves
+		/// nothing below it until it needs a third line, when the header grows to show it whole. Worked out from the labels'
+		/// fonts as the window lays out, so a font, theme or scale change made in any order is in it.
+		/// </summary>
+		protected override void OnLayout(LayoutEventArgs levent)
+		{
+			if (!IsDesignMode && HelpBodyLabel != null)
+			{
+				if (!Equals(HelpSubjectLabel.Font, roomSubjectFont) || !Equals(HelpBodyLabel.Font, roomBodyFont))
+				{
+					roomSubjectFont = HelpSubjectLabel.Font;
+					roomBodyFont = HelpBodyLabel.Font;
+					roomText = PreferredHeight(HelpSubjectLabel, "A") + PreferredHeight(HelpBodyLabel, "A" + Environment.NewLine + "A");
+				}
+				var room = TopPanel.Padding.Vertical + HelpTextTableLayoutPanel.Margin.Vertical + HelpTextTableLayoutPanel.Padding.Vertical
+					+ HelpSubjectLabel.Margin.Vertical + HelpBodyLabel.Margin.Vertical + roomText;
+				if (TopPanel.MinimumSize.Height != room)
+					TopPanel.MinimumSize = new Size(0, room);
+			}
+			base.OnLayout(levent);
+		}
+
+		/// <summary>The fonts <see cref="roomText"/> was measured in.</summary>
+		Font roomSubjectFont, roomBodyFont;
+
+		/// <summary>The height of a one-line subject and a two-line text, as their labels size themselves.</summary>
+		int roomText;
+
+		/// <summary>The height a label sizes itself to for a text, as Windows Forms measures it: its lines, its padding and its edge.</summary>
+		static int PreferredHeight(Label label, string text)
+		{
+			using (var probe = new Label
+			{
+				AutoSize = true, Font = label.Font, Padding = label.Padding, BorderStyle = label.BorderStyle, FlatStyle = label.FlatStyle,
+				UseCompatibleTextRendering = label.UseCompatibleTextRendering, Text = text,
+			})
+				return probe.GetPreferredSize(Size.Empty).Height;
+		}
+
+		/// <summary>
 		/// While the window's edge is dragged nothing on it is laid out, as Windows moves each child window on its own, which
 		/// takes longer than the mouse takes between two steps. <see cref="OnResizeEnd"/> lays it out once at the size it was left.
 		/// </summary>

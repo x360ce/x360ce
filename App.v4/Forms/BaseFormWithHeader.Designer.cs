@@ -59,7 +59,7 @@
 			this.TopPanel.Name = "TopPanel";
 			this.TopPanel.Padding = new System.Windows.Forms.Padding(8);
 			this.TopPanel.RowCount = 1;
-			this.TopPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+			this.TopPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
 			this.TopPanel.Size = new System.Drawing.Size(948, 64);
 			this.TopPanel.TabIndex = 22;
 			//
@@ -103,7 +103,7 @@
 			//
 			this.HelpBodyLabel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
 			this.HelpBodyLabel.AutoSize = true;
-			this.HelpBodyLabel.Margin = new System.Windows.Forms.Padding(0);
+			this.HelpBodyLabel.Margin = new System.Windows.Forms.Padding(0, 8, 0, 0);
 			this.HelpBodyLabel.Name = "HelpBodyLabel";
 			this.HelpBodyLabel.TabIndex = 7;
 			//

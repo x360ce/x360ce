@@ -22,7 +22,6 @@ namespace x360ce.App.Controls
 			if (ControlsHelper.IsDesignMode(this))
 				return;
 			InitDirectInputTab();
-			DiObjectsDataGridView.AutoGenerateColumns = false;
 			DiObjectsDataGridView.CellFormatting += DiObjectsDataGridView_CellFormatting;
 		}
 
@@ -57,6 +56,10 @@ namespace x360ce.App.Controls
 
 		void InitDirectInputTab()
 		{
+			// The lists keep the columns their designer made, bound to the data by name. A list that made its own would put copies
+			// in their place as it is first shown, and the theme would give the copy of the first column its room a second time.
+			foreach (var grid in ValueGrids.Concat(new[] { DiEffectsDataGridView, DiObjectsDataGridView }))
+				grid.AutoGenerateColumns = false;
 			CreateAxisTable();
 			CreateSlidersTable();
 			CreatePovsTable();
@@ -68,10 +71,15 @@ namespace x360ce.App.Controls
 			{
 				foreach (DataGridViewColumn column in grid.Columns)
 				{
-					column.DefaultCellStyle = new DataGridViewCellStyle(column.DefaultCellStyle) { Alignment = DataGridViewContentAlignment.MiddleCenter };
+					// The theme keeps room before the first heading and its values; the same is kept after them, so they stay in the middle.
+					var first = column.Index == 0;
+					column.DefaultCellStyle = new DataGridViewCellStyle(column.DefaultCellStyle)
+					{
+						Alignment = DataGridViewContentAlignment.MiddleCenter,
+						Padding = first ? new Padding(0, 0, room, 0) : column.DefaultCellStyle.Padding,
+					};
 					column.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
-					// The theme keeps room before the first heading; the same is kept after it, so its text stays in the middle.
-					column.HeaderCell.Style.Padding = column.Index == 0 ? new Padding(0, 0, room, 0) : new Padding(1, 0, 1, 0);
+					column.HeaderCell.Style.Padding = first ? new Padding(0, 0, room, 0) : new Padding(1, 0, 1, 0);
 				}
 				// A column grows to a longer value and keeps that width while the device stays, so values that change
 				// every frame never make the columns jump back and forth.
@@ -155,8 +163,10 @@ namespace x360ce.App.Controls
 			var flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
 			if (e.CellStyle.Alignment == DataGridViewContentAlignment.MiddleCenter)
 				flags |= TextFormatFlags.HorizontalCenter;
-			// Inside the cell's padding, which holds the room the theme keeps before a list's first column.
-			box = System.Drawing.Rectangle.FromLTRB(box.Left + e.CellStyle.Padding.Left, box.Top, box.Right - e.CellStyle.Padding.Right, box.Bottom);
+			// Across, the room the list measures a value by: the whole cell inside its padding, which holds the room the theme
+			// keeps before a list's first column. The pixel kept clear at its right is not taken from the text, so a value its
+			// column is wide enough for is never cut, and one it is not ends in "..." and is read whole in the list's tooltip.
+			box = System.Drawing.Rectangle.FromLTRB(e.CellBounds.Left + e.CellStyle.Padding.Left, box.Top, e.CellBounds.Right - e.CellStyle.Padding.Right, box.Bottom);
 			TextRenderer.DrawText(e.Graphics, e.FormattedValue as string, e.CellStyle.Font, box, e.CellStyle.ForeColor, flags);
 			e.Handled = true;
 		}

@@ -642,5 +642,133 @@ namespace x360ce.Tests
 				Assert.AreEqual(0, faults.Count, Environment.NewLine + string.Join(Environment.NewLine, faults.Take(20)));
 			});
 		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("On the Direct Input page every axis, slider and POV value, and every name in a list's first column, is drawn whole in the middle of its grey cell, as far from its left as from its right, a value as long as its column is wide included, and a value too long for its column is read whole in a tooltip, in both themes")]
+		public void Direct_input_values_are_whole_in_the_middle_of_their_cells()
+		{
+			Ui.OnUiThread(() =>
+			{
+				var faults = new List<string>();
+				try
+				{
+					foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+					{
+						FormsTheme.SetTheme(theme);
+						var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
+						var size = new Size((int)Math.Round(950 * scale), (int)Math.Round(600 * scale));
+						using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ClientSize = size, ShowInTaskbar = false })
+						{
+							var page = new DirectInputUserControl { Dock = DockStyle.Fill };
+							form.Controls.Add(page);
+							FormsTheme.Apply(form);
+							form.Show();
+							// A stick at its ends and between, sliders at an end and near it, a hat pushed and one at rest.
+							var state = new SharpDX.DirectInput.JoystickState();
+							state.X = 32767;
+							state.Y = 65535;
+							state.Z = 32767;
+							state.RotationX = 1234;
+							state.Sliders[0] = 65535;
+							state.Sliders[1] = 100;
+							state.PointOfViewControllers[0] = 27000;
+							state.PointOfViewControllers[1] = -1;
+							state.PointOfViewControllers[2] = -1;
+							state.PointOfViewControllers[3] = 4500;
+							page.UpdateFrom(new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Pad", JoState = state });
+							Application.DoEvents();
+							var grey = FormsTheme.GetColor("BackgroundDark");
+							var slack = Math.Max(1, (int)Math.Round(scale));
+							// The rounded corners show what is behind a list, blended into the grey: they are not text.
+							var corner = (int)Math.Round(AppHelper.CornerRadius * scale);
+							var fits = 0;
+							foreach (var grid in new[] { page.DiAxisDataGridView, page.DiSlidersDataGridView, page.DiPovsDataGridView })
+							{
+								if (!grid.ShowCellToolTips)
+									faults.Add(theme + ", " + grid.Name + ": a value too long for its column is not read whole in a tooltip.");
+								using (var picture = new Bitmap(grid.Width, grid.Height))
+								{
+									grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
+									foreach (DataGridViewRow row in grid.Rows)
+										foreach (DataGridViewCell cell in row.Cells)
+										{
+											var text = cell.FormattedValue as string;
+											if (string.IsNullOrEmpty(text))
+												continue;
+											// The grey cell: less the pixel kept clear at its right and below, but none at the list's edge.
+											var box = grid.GetCellDisplayRectangle(cell.ColumnIndex, row.Index, false);
+											if (box.Right < grid.ClientSize.Width)
+												box.Width--;
+											if (box.Bottom < grid.ClientSize.Height)
+												box.Height--;
+											var drawn = Ink(picture, box, grey, corner);
+											// A value as wide as its column: the first one a cut would show in.
+											if (cell.PreferredSize.Width == cell.OwningColumn.Width)
+												fits++;
+											// The value drawn whole on its own in the middle of a grey cell as large, its letters' own sides and all, through a
+											// device context as a list draws into one: on a picture's own graphics the letters are not smoothed alike.
+											Rectangle alone;
+											var style = cell.InheritedStyle;
+											using (var reference = new Bitmap(box.Width, box.Height))
+											{
+												using (var canvas = Graphics.FromImage(reference))
+												{
+													var dc = canvas.GetHdc();
+													using (var g = Graphics.FromHdc(dc))
+													{
+														g.Clear(grey);
+														TextRenderer.DrawText(g, text, style.Font, new Rectangle(Point.Empty, box.Size), style.ForeColor,
+															TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+													}
+													canvas.ReleaseHdc(dc);
+												}
+												alone = Ink(reference, new Rectangle(Point.Empty, box.Size), grey, 0);
+											}
+											var when = string.Format("{0}, {1} {2} \"{3}\"", theme, grid.Name, cell.OwningColumn.HeaderText, text);
+											var left = drawn.Left - box.Left;
+											var right = box.Right - drawn.Right;
+											if (Math.Abs(drawn.Width - alone.Width) > slack)
+												faults.Add(string.Format("{0}: drawn {1} px wide, {2} whole: it is cut in a column {3} wide.", when, drawn.Width, alone.Width, cell.OwningColumn.Width));
+											else if (Math.Abs(left - alone.Left) > slack || Math.Abs(right - (box.Width - alone.Right)) > slack)
+												faults.Add(string.Format("{0}: {1} px from its cell's left and {2} from its right, where the middle is {3} and {4}.", when, left, right, alone.Left, box.Width - alone.Right));
+										}
+								}
+							}
+							if (fits == 0)
+								faults.Add(theme + ": no value is as wide as its column, so none shows that one which just fits is drawn whole.");
+							form.Close();
+						}
+					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+				Assert.AreEqual(0, faults.Count, Environment.NewLine + string.Join(Environment.NewLine, faults.Take(20)));
+			});
+		}
+
+		/// <summary>
+		/// The part of a box of a picture not drawn in its background colour, where its text stands, leaving out the picture's
+		/// corners as far in as the radius given.
+		/// </summary>
+		static Rectangle Ink(Bitmap picture, Rectangle box, Color back, int corner)
+		{
+			int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+			for (var x = box.Left; x < box.Right; x++)
+				for (var y = box.Top; y < box.Bottom; y++)
+				{
+					if ((x < corner || x >= picture.Width - corner) && (y < corner || y >= picture.Height - corner))
+						continue;
+					var pixel = picture.GetPixel(x, y);
+					if (Math.Abs(pixel.R - back.R) + Math.Abs(pixel.G - back.G) + Math.Abs(pixel.B - back.B) <= 60)
+						continue;
+					left = Math.Min(left, x);
+					top = Math.Min(top, y);
+					right = Math.Max(right, x + 1);
+					bottom = Math.Max(bottom, y + 1);
+				}
+			return right < left ? Rectangle.Empty : Rectangle.FromLTRB(left, top, right, bottom);
+		}
 	}
 }
