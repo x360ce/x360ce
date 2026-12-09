@@ -92,16 +92,26 @@ To change a picture, change the SVG in CorelDRAW and run the converter again.
 
 # Pointer hands
 
-The same converter makes the mouse pointer of v4's General page from `cursors/Open_Hand.svg` (over an input chip that can
-be picked up), `cursors/Grabbing_Hand.svg` (from the press on the chip until the button is released) and
-`cursors/Grabbing_Hand_Sign_2.svg` (the closed hand again, with a stop sign over it, over a mapping box that will not
-take the chip). All three are drawn on one canvas. Each hand is one white path outlined in black, styled inline; the sign
+The same converter makes the art for the mouse pointer of v4's General page from `cursors/Open_Hand.svg` (over an input
+chip that can be picked up), `cursors/Grabbing_Hand.svg` (from the press on the chip until the button is released) and
+`cursors/Grabbing_Hand_Sign.svg` (the closed hand again, with a stop sign over it, over a mapping box that will not take
+the chip). All three are drawn on one canvas. Each hand is one white path outlined in black, styled inline; the sign
 SVG's first path is the closed hand's own, which the converter checks, and its second is the sign, not filled and
 stroked in red.
 
 It writes `App.v4/Controls/PadTabPages/General/CursorArt.Generated.cs`: each path's outline, the width of its outline
-and its colours, and the SHA-256 of each SVG, which `CursorArtTest` compares with the files here. The program draws each
-pointer once for the pointer size the screen shows (`SystemInformation.CursorSize`, 32 pixels at 100%), with the hand
-five eighths of the picture as Windows' own pointers take between a half and three quarters of theirs, and with its point
-in the middle of the hands' common frame, so the hand stays where it is when it closes or the sign appears. It makes them
-again only when that size changes. To change the art, change its SVG and run the converter again.
+and its colours, and the SHA-256 of each SVG, which `CursorArtTest` compares with the files here. To change the art,
+change its SVG and run the converter again.
+
+The program makes the hands themselves from the hand Windows shows over a link, so they match the pointer beside them in
+size, outline and colour: the pointer scheme's (`Hand` under `HKEY_CURRENT_USER\Control Panel\Cursors`), else
+`%WINDIR%\Cursors\aero_link.cur`, at the picture the file holds for the pointer size the screen shows
+(`SystemInformation.CursorSize`, 32 pixels at 100%), or the next larger one made smaller, as Windows draws it. Every
+finger is drawn again from Windows' pointing finger: in the open hand the middle finger is the longest, the pointing and
+ring fingers two thirds of a finger's width shorter, and the little finger a width shorter still; the closed hand keeps
+Windows' curled fingers, lowers the pointing finger to the ring finger's height and folds the thumb against the palm. The
+stop sign is the art's, placed on Windows' closed hand as the art places it on its own. Where the scheme's hand is shaped
+otherwise, the hands are drawn from the art, five eighths of the picture, as Windows' own pointers take between a half
+and three quarters of theirs. Either way the two hands are placed as one, with the pointer's point in the middle, so the
+palm stays where it is when the hand closes or the sign appears; the program makes them again only when the pointer size
+changes.

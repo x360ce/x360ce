@@ -1,5 +1,7 @@
-﻿using JocysCom.ClassLibrary.Controls.UiTree;
+﻿using JocysCom.ClassLibrary.Controls.Themes;
+using JocysCom.ClassLibrary.Controls.UiTree;
 using System;
+using System.Drawing;
 using System.Windows.Forms;
 using x360ce.App.DInput;
 
@@ -32,7 +34,7 @@ namespace x360ce.App.Controls
 				StyleComboBox.Items.Add(new KeyValuePair("", ((int)style).ToString()));
 			foreach (var active in new[] { MouseActive.Always, MouseActive.HeldCentre, MouseActive.HeldStay, MouseActive.Toggle })
 				ActiveComboBox.Items.Add(new KeyValuePair("", ((int)active).ToString()));
-			for (var i = 0; i <= 32; i++)
+			for (var i = 0; i <= MouseButtonCount; i++)
 				ButtonComboBox.Items.Add(new KeyValuePair("", i.ToString()));
 			StyleComboBox.Format += (s, e) =>
 			{
@@ -46,11 +48,7 @@ namespace x360ce.App.Controls
 				box.FormattingEnabled = true;
 				box.SelectedIndex = 0;
 			}
-			EventHandler languageChanged = (s, e) =>
-			{
-				UiLanguage.Relist(StyleComboBox, ActiveComboBox, ButtonComboBox);
-				UpdateRecordButton();
-			};
+			EventHandler languageChanged = (s, e) => UiLanguage.Relist(StyleComboBox, ActiveComboBox, ButtonComboBox);
 			UiLanguage.Changed += languageChanged;
 			Disposed += (s, e) =>
 			{
@@ -69,7 +67,8 @@ namespace x360ce.App.Controls
 				else
 					StartRecording();
 			};
-			UpdateRecordButton();
+			ButtonComboBox.SizeChanged += (s, e) => FitRecordButton();
+			FitRecordButton();
 			StyleComboBox.SelectedIndexChanged += (s, e) => UpdateEnabled();
 			ActiveComboBox.SelectedIndexChanged += (s, e) => UpdateEnabled();
 			foreach (var box in new[] { StyleComboBox, ActiveComboBox, ButtonComboBox })
@@ -207,12 +206,21 @@ namespace x360ce.App.Controls
 
 		#region Record a button or a key
 
-		/// <summary>The index of the key item in the Button list: after None and Button 1 to 32.</summary>
-		const int KeyItemIndex = 33;
+		/// <summary>The buttons a mouse has, which the Button list holds after None: left, right, middle and the two side buttons.</summary>
+		internal const int MouseButtonCount = 5;
+
+		/// <summary>
+		/// The index of the Button list's one other item, after None and the mouse's buttons: a keyboard key, or a device's
+		/// button past the mouse's, recorded or stored.
+		/// </summary>
+		const int OtherItemIndex = MouseButtonCount + 1;
 
 		const int WmKeyDown = 0x100, WmSysKeyDown = 0x104;
 		const int WmNcLButtonDown = 0xA1, WmNcRButtonDown = 0xA4, WmNcMButtonDown = 0xA7, WmNcXButtonDown = 0xAB;
 		const int WmLButtonDown = 0x201, WmRButtonDown = 0x204, WmMButtonDown = 0x207, WmXButtonDown = 0x20B;
+
+		/// <summary>The bit of a key message that says the key was down already: set on each repeat of a key held.</summary>
+		const long KeyWasDown = 1L << 30;
 
 		bool _recording;
 		Form _recordingForm;
@@ -229,7 +237,7 @@ namespace x360ce.App.Controls
 			_recordingForm = FindForm();
 			if (_recordingForm != null)
 				_recordingForm.Deactivate += RecordingFormDeactivated;
-			UpdateRecordButton();
+			ShowRecording();
 		}
 
 		void StopRecording()
@@ -241,8 +249,8 @@ namespace x360ce.App.Controls
 			if (_recordingForm != null)
 				_recordingForm.Deactivate -= RecordingFormDeactivated;
 			_recordingForm = null;
-			if (!RecordButton.IsDisposed)
-				UpdateRecordButton();
+			if (!ButtonComboBox.IsDisposed)
+				ShowRecording();
 		}
 
 		void RecordingFormDeactivated(object sender, EventArgs e)
@@ -250,9 +258,27 @@ namespace x360ce.App.Controls
 			StopRecording();
 		}
 
-		void UpdateRecordButton()
+		/// <summary>
+		/// Makes the Record button square and as tall as the Button list beside it, which the theme gives a button's height, so
+		/// the record dot has the same room on every side at any scale.
+		/// </summary>
+		/// <remarks>A button that sizes itself keeps room round a text it does not have, and would be wider than it is tall.</remarks>
+		void FitRecordButton()
 		{
-			RecordButton.Text = _recording ? UiLanguage.T("MouseStickUserControl.Stop", "Stop") : UiLanguage.T("MouseStickUserControl.Record", "Record");
+			var side = ButtonComboBox.Height;
+			if (RecordButton.Size != new Size(side, side))
+				RecordButton.Size = new Size(side, side);
+		}
+
+		/// <summary>
+		/// Lights the Button list red while the next press is taken, as the General page lights the box it records into, and
+		/// gives it the theme's look back after. The Record button shows the record dot, and the stop square while it records.
+		/// </summary>
+		void ShowRecording()
+		{
+			FormsTheme.SetLight(ButtonComboBox, _recording ? PadControlImager.LightColor(NavImageType.Record) : Color.Empty,
+				FormsTheme.LightPalette["ForegroundBlack"]);
+			RecordButton.Image = _recording ? Properties.Resources.stop_32x32 : Properties.Resources.bullet_ball_glass_red_32x32;
 		}
 
 		bool IMessageFilter.PreFilterMessage(ref Message m)
@@ -270,7 +296,9 @@ namespace x360ce.App.Controls
 			{
 				case WmKeyDown:
 				case WmSysKeyDown:
-					OnRecorded(0, KeyOf(m));
+					// A key held from before, such as the Enter that pressed Record, repeats: only a new press is taken.
+					if ((m.LParam.ToInt64() & KeyWasDown) == 0)
+						OnRecorded(0, KeyOf(m));
 					return true;
 				case WmLButtonDown:
 				case WmNcLButtonDown:
@@ -321,33 +349,38 @@ namespace x360ce.App.Controls
 		{
 			StopRecording();
 			if (key != 0)
-				SelectKey(ButtonComboBox, key);
+				SelectOther(ButtonComboBox, MouseStickSettings.KeyText(key));
 			else
 				ButtonComboBox.SelectedIndex = button;
 			// The key pressed may still be held and repeat: not on the Record button, where it would press it again.
 			ButtonComboBox.Focus();
 		}
 
-		/// <summary>Chooses a keyboard key in a Button list: its item is the one past Button 32, added or given the key.</summary>
-		internal static void SelectKey(ComboBox box, int key)
+		/// <summary>
+		/// Chooses a keyboard key, or a device's button past the mouse's, in a Button list: its item is the one after the
+		/// mouse's buttons, added or given the value.
+		/// </summary>
+		/// <param name="box">The Button list.</param>
+		/// <param name="value">The value as it is stored: K and a virtual-key code, or a button's number.</param>
+		static void SelectOther(ComboBox box, string value)
 		{
-			var item = new KeyValuePair("", MouseStickSettings.KeyText(key));
-			if (box.Items.Count <= KeyItemIndex)
+			var item = new KeyValuePair("", value);
+			if (box.Items.Count <= OtherItemIndex)
 				box.Items.Add(item);
-			else if (((KeyValuePair)box.Items[KeyItemIndex]).Value != item.Value)
-				box.Items[KeyItemIndex] = item;
-			box.SelectedIndex = KeyItemIndex;
+			else if (((KeyValuePair)box.Items[OtherItemIndex]).Value != item.Value)
+				box.Items[OtherItemIndex] = item;
+			box.SelectedIndex = OtherItemIndex;
 		}
 
-		/// <summary>Chooses the stored keyboard key in a Button list.</summary>
-		/// <returns>False when the stored value is a device's button, which the list holds already.</returns>
-		internal static bool ShowKey(ComboBox box, string value)
+		/// <summary>Chooses a stored keyboard key, or a stored button past the mouse's, in a Button list.</summary>
+		/// <returns>False when the stored value is None or one of the mouse's buttons, which the list holds already.</returns>
+		internal static bool ShowOther(ComboBox box, string value)
 		{
 			int button, key;
 			MouseStickSettings.ParseButton(value, out button, out key);
-			if (key == 0)
+			if (key == 0 && button <= MouseButtonCount)
 				return false;
-			SelectKey(box, key);
+			SelectOther(box, key != 0 ? MouseStickSettings.KeyText(key) : button.ToString());
 			return true;
 		}
 

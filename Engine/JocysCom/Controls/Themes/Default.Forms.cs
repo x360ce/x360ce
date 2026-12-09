@@ -1107,6 +1107,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				grid.CellPainting -= CheckCell_Painting;
 				grid.CellPainting -= WpfGrid_CellPainting;
 				grid.Paint -= WpfGrid_Paint;
+				grid.Scroll -= WpfGrid_Scroll;
 				grid.CellMouseEnter -= GridCheckCell_Repaint;
 				grid.CellMouseLeave -= GridCheckCell_Repaint;
 				grid.CellMouseDown -= GridButtonCell_Repaint;
@@ -1120,6 +1121,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				{
 					grid.CellPainting += WpfGrid_CellPainting;
 					grid.Paint += WpfGrid_Paint;
+					grid.Scroll += WpfGrid_Scroll;
 					grid.CellMouseEnter += GridCheckCell_Repaint;
 					grid.CellMouseLeave += GridCheckCell_Repaint;
 					grid.CellMouseDown += GridButtonCell_Repaint;
@@ -1405,6 +1407,36 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			g.SmoothingMode = SmoothingMode.AntiAlias;
 			g.PixelOffsetMode = PixelOffsetMode.Half;
 			return saved;
+		}
+
+		/// <summary>
+		/// Rounds a control's square corners into what is behind it: the whole control less its rounded face, filled smoothly
+		/// with the colour behind it.
+		/// </summary>
+		/// <param name="g">Graphics with the theme's smoothing on (<see cref="Smooth"/>).</param>
+		/// <param name="bounds">The whole control.</param>
+		/// <param name="left">The radius of the left corners, nought where they stay square.</param>
+		/// <param name="right">The radius of the right corners, nought where they stay square.</param>
+		/// <param name="behind">The colour behind the control.</param>
+		static void FillCorners(Graphics g, Rectangle bounds, float left, float right, Color behind)
+		{
+			using (var corners = new GraphicsPath(FillMode.Alternate))
+			using (var face = RoundedRectangle(bounds, left, right, right, left))
+			using (var brush = new SolidBrush(behind))
+			{
+				corners.AddRectangle(bounds);
+				corners.AddPath(face, false);
+				g.FillPath(brush, corners);
+			}
+		}
+
+		/// <summary>The colour a control stands on: that of the first of the controls round it with a colour of its own, which a transparent panel does not have.</summary>
+		static Color ColorBehind(Control control)
+		{
+			for (var c = control.Parent; c != null; c = c.Parent)
+				if (c.BackColor.A == 255)
+					return c.BackColor;
+			return SystemColors.Control;
 		}
 
 		/// <summary>Whether a button is drawn as the WPF programs draw one: a push button the program left in a Windows style, while high contrast is off.</summary>
@@ -2003,16 +2035,15 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var radius = Dip(g, CornerRadius);
 			var left = joinedLeft ? 0 : radius;
 			var right = joinedRight ? 0 : radius;
-			// The corners: the whole button less its rounded face, filled with the colour behind it.
 			var behind = button.Parent?.BackColor ?? SystemColors.Control;
-			using (var corners = new GraphicsPath(FillMode.Alternate))
-			using (var face = RoundedRectangle(bounds, left, right, right, left))
-			using (var brush = new SolidBrush(behind))
-			{
-				corners.AddRectangle(bounds);
-				corners.AddPath(face, false);
-				g.FillPath(brush, corners);
-			}
+			// Windows Forms outlines the button that has the focus, or is its form's accept button, as the default button, with a
+			// square line round the outer edge. It is painted over with the face before the corners are rounded, or what their
+			// soft edge leaves of it shows as specks in them.
+			var outlined = button.Enabled && (bool)(IsDefaultProperty?.GetValue(button, null) ?? false);
+			if (outlined)
+				using (var pen = new Pen(FaceColor(button)))
+					g.DrawRectangle(pen, 0.5f, 0.5f, bounds.Width - 1, bounds.Height - 1);
+			FillCorners(g, bounds, left, right, behind);
 			// Windows Forms draws a disabled button's text in a shade of its fill, too dark to read on a dark one, so the
 			// face is drawn again at half strength, as WPF draws a disabled control, with the text where the layout puts it.
 			// A button that opens a list or a menu shows a drop-down list's triangle in the middle in place of its text.
@@ -2065,14 +2096,13 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 					g.Clip = clip;
 				}
 			}
-			// Windows Forms outlines the button that has the focus, or is its form's accept button, as the default button, with a
-			// square line round the outer edge, which the corners above cover. The line goes round the rounded face instead, in
-			// the colour Windows draws it in, so it runs on into the corners. Where the focus mark is shown it is the only mark,
-			// so the line is painted over with the face.
-			if (button.Enabled && (bool)(IsDefaultProperty?.GetValue(button, null) ?? false))
+			// The default button's line goes round the rounded face instead, in the colour Windows draws it in, so it runs on into
+			// the corners. Where the focus mark is shown it is the only mark, and under the mouse or pressed the face is lit to its
+			// edge, so there is no line.
+			if (outlined && !ShowsFocus(button) && FaceColor(button) == button.BackColor)
 			{
 				var line = Line(g);
-				using (var pen = new Pen(ShowsFocus(button) ? FaceColor(button) : SystemColors.WindowFrame, line))
+				using (var pen = new Pen(SystemColors.WindowFrame, line))
 				using (var path = RoundedRectangle(Inset(bounds, line / 2), left, right, right, left))
 					g.DrawPath(pen, path);
 			}
@@ -4251,8 +4281,9 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 
 		/// <summary>
 		/// Carries the header's colours and the lines between rows on past the last column, as Default.xaml's header row and
-		/// rows run the width of the grid.
+		/// rows run the width of the grid, and rounds the grid's corners as the theme's buttons and boxes are rounded.
 		/// </summary>
+		/// <remarks>A grid raises its Paint event once it has drawn its headers and rows, so the corners are rounded over them.</remarks>
 		static void WpfGrid_Paint(object sender, PaintEventArgs e)
 		{
 			var grid = (DataGridView)sender;
@@ -4261,20 +4292,45 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				if (grid.Columns[i].Displayed)
 					right = Math.Max(right, grid.GetColumnDisplayRectangle(i, false).Right);
 			var width = grid.DisplayRectangle.Right - right;
-			if (width <= 0)
-				return;
-			if (grid.ColumnHeadersVisible && grid.ColumnHeadersHeight > 0)
-				using (var brush = new LinearGradientBrush(new Rectangle(right, -1, width, grid.ColumnHeadersHeight + 2),
-					Themed("BackgroundHeader", SystemColors.Window), Themed("BackgroundLight", SystemColors.Control), LinearGradientMode.Vertical))
-					e.Graphics.FillRectangle(brush, right, 0, width, grid.ColumnHeadersHeight);
-			using (var pen = new Pen(grid.GridColor))
-				for (var i = grid.FirstDisplayedScrollingRowIndex; i >= 0 && i < grid.Rows.Count; i++)
-				{
-					var row = grid.GetRowDisplayRectangle(i, false);
-					if (row.IsEmpty)
-						break;
-					e.Graphics.DrawLine(pen, right, row.Bottom - 1, right + width - 1, row.Bottom - 1);
-				}
+			if (width > 0)
+			{
+				if (grid.ColumnHeadersVisible && grid.ColumnHeadersHeight > 0)
+					using (var brush = new LinearGradientBrush(new Rectangle(right, -1, width, grid.ColumnHeadersHeight + 2),
+						Themed("BackgroundHeader", SystemColors.Window), Themed("BackgroundLight", SystemColors.Control), LinearGradientMode.Vertical))
+						e.Graphics.FillRectangle(brush, right, 0, width, grid.ColumnHeadersHeight);
+				using (var pen = new Pen(grid.GridColor))
+					for (var i = grid.FirstDisplayedScrollingRowIndex; i >= 0 && i < grid.Rows.Count; i++)
+					{
+						var row = grid.GetRowDisplayRectangle(i, false);
+						if (row.IsEmpty)
+							break;
+						e.Graphics.DrawLine(pen, right, row.Bottom - 1, right + width - 1, row.Bottom - 1);
+					}
+			}
+			var saved = Smooth(e.Graphics);
+			var radius = Dip(e.Graphics, CornerRadius);
+			FillCorners(e.Graphics, new Rectangle(0, 0, grid.Width, grid.Height), radius, radius, ColorBehind(grid));
+			e.Graphics.Restore(saved);
+		}
+
+		/// <summary>
+		/// Draws a grid's corners again where they belong once it scrolls: a grid scrolls by moving its pixels, the corners
+		/// rounded over them too, so the strips along the edges it moves its pixels along, as wide as the rounding, are drawn again.
+		/// </summary>
+		static void WpfGrid_Scroll(object sender, ScrollEventArgs e)
+		{
+			var grid = (DataGridView)sender;
+			var radius = Pixels(CornerRadius);
+			if (e.ScrollOrientation == ScrollOrientation.VerticalScroll)
+			{
+				grid.Invalidate(new Rectangle(0, 0, radius, grid.Height));
+				grid.Invalidate(new Rectangle(grid.Width - radius, 0, radius, grid.Height));
+			}
+			else
+			{
+				grid.Invalidate(new Rectangle(0, 0, grid.Width, radius));
+				grid.Invalidate(new Rectangle(0, grid.Height - radius, grid.Width, radius));
+			}
 		}
 
 		/// <summary>Repaints a check box or button cell as the mouse comes and goes, so it shows the hover colour.</summary>
@@ -5216,6 +5272,13 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 
 			protected override void WndProc(ref Message m)
 			{
+				// While the thumb is dragged, Windows draws its own bar each time the thumb moves, then tells the window where to
+				// scroll; a scroll bar's window is told through the window it is in, which hands the message back to it. The bar
+				// is drawn again at once, before anything scrolls, so Windows' bar does not show meanwhile.
+				var told = IsScrollBar ? m.Msg - NativeMethods.WM_REFLECT : m.LParam == IntPtr.Zero ? m.Msg : 0;
+				if ((told == NativeMethods.WM_VSCROLL || told == NativeMethods.WM_HSCROLL)
+					&& ((int)(long)m.WParam & 0xFFFF) == NativeMethods.SB_THUMBTRACK && !_busy && Handle != IntPtr.Zero)
+					Paint(IntPtr.Zero, true);
 				base.WndProc(ref m);
 				if (_busy || Handle == IntPtr.Zero)
 					return;
@@ -5260,9 +5323,9 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				_busy = true;
 				try
 				{
-					var first = Read(IsScrollBar ? NativeMethods.OBJID_CLIENT : NativeMethods.OBJID_VSCROLL);
-					var second = IsScrollBar ? default(NativeMethods.SCROLLBARINFO) : Read(NativeMethods.OBJID_HSCROLL);
 					var firstVertical = !IsScrollBar || (NativeMethods.GetWindowLong(Handle, NativeMethods.GWL_STYLE) & NativeMethods.SBS_VERT) != 0;
+					var first = Read(IsScrollBar ? NativeMethods.OBJID_CLIENT : NativeMethods.OBJID_VSCROLL, firstVertical);
+					var second = IsScrollBar ? default(NativeMethods.SCROLLBARINFO) : Read(NativeMethods.OBJID_HSCROLL, false);
 					var cursor = Control.MousePosition;
 					var firstHot = HotPart(first, firstVertical, cursor);
 					var secondHot = HotPart(second, false, cursor);
@@ -5309,13 +5372,31 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			}
 
 			/// <summary>A bar of the window while it is shown; all zero while it is not.</summary>
-			NativeMethods.SCROLLBARINFO Read(int bar)
+			/// <remarks>
+			/// While the thumb is dragged, Windows draws it where the drag holds it but reports it where the window's position puts
+			/// it, which a window such as a document moves only when the drag ends; the thumb is read where the drag holds it,
+			/// placed as Windows places a thumb: its travel between the arrows shared out over the positions a page short of the end.
+			/// </remarks>
+			NativeMethods.SCROLLBARINFO Read(int bar, bool vertical)
 			{
 				var info = new NativeMethods.SCROLLBARINFO { cbSize = Marshal.SizeOf(typeof(NativeMethods.SCROLLBARINFO)) };
 				if (!NativeMethods.GetScrollBarInfo(Handle, bar, ref info)
 					|| (info.Bar & (NativeMethods.STATE_SYSTEM_INVISIBLE | NativeMethods.STATE_SYSTEM_OFFSCREEN)) != 0
 					|| info.rcScrollBar.Right <= info.rcScrollBar.Left || info.rcScrollBar.Bottom <= info.rcScrollBar.Top)
 					return default(NativeMethods.SCROLLBARINFO);
+				var scroll = new NativeMethods.SCROLLINFO { cbSize = Marshal.SizeOf(typeof(NativeMethods.SCROLLINFO)), fMask = NativeMethods.SIF_ALL };
+				var which = bar == NativeMethods.OBJID_CLIENT ? NativeMethods.SB_CTL : bar == NativeMethods.OBJID_VSCROLL ? NativeMethods.SB_VERT : NativeMethods.SB_HORZ;
+				if (!NativeMethods.GetScrollInfo(Handle, which, ref scroll) || scroll.nTrackPos == scroll.nPos)
+					return info;
+				var length = vertical ? info.rcScrollBar.Bottom - info.rcScrollBar.Top : info.rcScrollBar.Right - info.rcScrollBar.Left;
+				var travel = length - 2 * info.dxyLineButton - (info.xyThumbBottom - info.xyThumbTop);
+				var range = scroll.nMax - scroll.nMin + 1 - Math.Max(1, scroll.nPage);
+				if (travel <= 0 || range <= 0)
+					return info;
+				var from = Math.Round((double)(scroll.nPos - scroll.nMin) * travel / range, MidpointRounding.AwayFromZero);
+				var to = Math.Round((double)(scroll.nTrackPos - scroll.nMin) * travel / range, MidpointRounding.AwayFromZero);
+				info.xyThumbTop += (int)(to - from);
+				info.xyThumbBottom += (int)(to - from);
 				return info;
 			}
 		}
@@ -5634,6 +5715,14 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			public const int WM_NCMOUSEMOVE = 0x00A0;
 			public const int WM_NCMBUTTONDBLCLK = 0x00A9;
 			public const int WM_TIMER = 0x0113;
+			public const int WM_HSCROLL = 0x0114;
+			public const int WM_VSCROLL = 0x0115;
+			public const int SB_HORZ = 0;
+			public const int SB_VERT = 1;
+			public const int SB_CTL = 2;
+			public const int SB_THUMBTRACK = 5;
+			public const int SIF_ALL = 0x0017;
+			public const int WM_REFLECT = 0x2000;
 			public const int WM_CAPTURECHANGED = 0x0215;
 			public const int WM_NCMOUSELEAVE = 0x02A2;
 			public const int WM_MOUSELEAVE = 0x02A3;
@@ -5668,6 +5757,16 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 
 			[DllImport("user32.dll")]
 			public static extern bool GetScrollBarInfo(IntPtr hwnd, int idObject, ref SCROLLBARINFO info);
+
+			/// <summary>A scroll bar's range, page and position, and while its thumb is dragged the position the drag holds.</summary>
+			[StructLayout(LayoutKind.Sequential)]
+			public struct SCROLLINFO
+			{
+				public int cbSize, fMask, nMin, nMax, nPage, nPos, nTrackPos;
+			}
+
+			[DllImport("user32.dll")]
+			public static extern bool GetScrollInfo(IntPtr hwnd, int bar, ref SCROLLINFO info);
 
 			[DllImport("user32.dll")]
 			public static extern IntPtr WindowFromPoint(Point point);

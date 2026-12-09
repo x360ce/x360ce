@@ -47,10 +47,12 @@
 			this.ActiveLabel = new System.Windows.Forms.Label();
 			this.ActiveComboBox = new System.Windows.Forms.ComboBox();
 			this.ButtonLabel = new System.Windows.Forms.Label();
+			this.ButtonLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
 			this.ButtonComboBox = new System.Windows.Forms.ComboBox();
 			this.RecordButton = new System.Windows.Forms.Button();
 			this.StickGroupBox.SuspendLayout();
 			this.LayoutPanel.SuspendLayout();
+			this.ButtonLayoutPanel.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)(this.SensitivityXTrackBar)).BeginInit();
 			((System.ComponentModel.ISupportInitialize)(this.SensitivityYTrackBar)).BeginInit();
 			((System.ComponentModel.ISupportInitialize)(this.SmoothingTrackBar)).BeginInit();
@@ -93,8 +95,7 @@
 			this.LayoutPanel.Controls.Add(this.ActiveLabel, 0, 4);
 			this.LayoutPanel.Controls.Add(this.ActiveComboBox, 1, 4);
 			this.LayoutPanel.Controls.Add(this.ButtonLabel, 0, 5);
-			this.LayoutPanel.Controls.Add(this.ButtonComboBox, 1, 5);
-			this.LayoutPanel.Controls.Add(this.RecordButton, 2, 5);
+			this.LayoutPanel.Controls.Add(this.ButtonLayoutPanel, 1, 5);
 			this.LayoutPanel.Dock = System.Windows.Forms.DockStyle.Top;
 			this.LayoutPanel.Location = new System.Drawing.Point(3, 16);
 			this.LayoutPanel.Name = "LayoutPanel";
@@ -278,25 +279,42 @@
 			this.ButtonLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.ButtonLabel.Name = "ButtonLabel";
 			this.ButtonLabel.TabIndex = 10;
-			this.ButtonLabel.Text = "Button";
+			this.ButtonLabel.Text = "Button (mouse, keyboard)";
+			//
+			// ButtonLayoutPanel
+			//
+			this.ButtonLayoutPanel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+			this.ButtonLayoutPanel.AutoSize = true;
+			this.ButtonLayoutPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+			this.ButtonLayoutPanel.ColumnCount = 2;
+			this.LayoutPanel.SetColumnSpan(this.ButtonLayoutPanel, 2);
+			this.ButtonLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+			this.ButtonLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+			this.ButtonLayoutPanel.Controls.Add(this.ButtonComboBox, 0, 0);
+			this.ButtonLayoutPanel.Controls.Add(this.RecordButton, 1, 0);
+			this.ButtonLayoutPanel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.ButtonLayoutPanel.Name = "ButtonLayoutPanel";
+			this.ButtonLayoutPanel.RowCount = 1;
+			this.ButtonLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+			this.ButtonLayoutPanel.TabIndex = 11;
 			//
 			// ButtonComboBox
 			//
 			this.ButtonComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
 			this.ButtonComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-			this.ButtonComboBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.ButtonComboBox.Margin = new System.Windows.Forms.Padding(0);
 			this.ButtonComboBox.Name = "ButtonComboBox";
-			this.ButtonComboBox.TabIndex = 11;
+			this.ButtonComboBox.TabIndex = 0;
 			//
 			// RecordButton
 			//
 			this.RecordButton.Anchor = System.Windows.Forms.AnchorStyles.Left;
-			this.RecordButton.AutoSize = true;
-			this.RecordButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.RecordButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.RecordButton.Image = global::x360ce.App.Properties.Resources.bullet_ball_glass_red_32x32;
+			this.RecordButton.Margin = new System.Windows.Forms.Padding(8, 0, 0, 0);
 			this.RecordButton.Name = "RecordButton";
-			this.RecordButton.TabIndex = 12;
-			this.RecordButton.Text = "Record";
+			this.RecordButton.Padding = new System.Windows.Forms.Padding(4);
+			this.RecordButton.Size = new System.Drawing.Size(24, 24);
+			this.RecordButton.TabIndex = 1;
 			this.RecordButton.UseVisualStyleBackColor = true;
 			//
 			// MouseStickUserControl
@@ -310,6 +328,8 @@
 			this.StickGroupBox.PerformLayout();
 			this.LayoutPanel.ResumeLayout(false);
 			this.LayoutPanel.PerformLayout();
+			this.ButtonLayoutPanel.ResumeLayout(false);
+			this.ButtonLayoutPanel.PerformLayout();
 			((System.ComponentModel.ISupportInitialize)(this.SensitivityXTrackBar)).EndInit();
 			((System.ComponentModel.ISupportInitialize)(this.SensitivityYTrackBar)).EndInit();
 			((System.ComponentModel.ISupportInitialize)(this.SmoothingTrackBar)).EndInit();
@@ -339,6 +359,7 @@
 		private System.Windows.Forms.Label ActiveLabel;
 		public System.Windows.Forms.ComboBox ActiveComboBox;
 		private System.Windows.Forms.Label ButtonLabel;
+		private System.Windows.Forms.TableLayoutPanel ButtonLayoutPanel;
 		public System.Windows.Forms.ComboBox ButtonComboBox;
 		public System.Windows.Forms.Button RecordButton;
 	}

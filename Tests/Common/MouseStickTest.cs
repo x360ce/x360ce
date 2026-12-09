@@ -664,8 +664,16 @@ namespace x360ce.Tests
 			return WinForms.Message.Create(window, message, (IntPtr)wParam, (IntPtr)lParam);
 		}
 
+		/// <summary>The colour the theme lights a drop-down list in, or empty: what the list shows.</summary>
+		static System.Drawing.Color Lit(WinForms.ComboBox box)
+		{
+			return (System.Drawing.Color)typeof(JocysCom.ClassLibrary.Controls.Themes.FormsTheme)
+				.GetMethod("LitFace", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+				.Invoke(null, new object[] { box });
+		}
+
 		[TestMethod, TestCategory("ui")]
-		[Description("Record chooses the next mouse button or keyboard key in the Button list, keeps one key item, and a second click or turning the stick always on cancels")]
+		[Description("Record lights the Button list red and chooses the next mouse button or keyboard key in it, keeps one key item, skips a held key's repeats, and a second click or turning the stick always on cancels")]
 		public void Record_chooses_a_button_or_a_key_in_the_list()
 		{
 			using (var form = new WinForms.Form { StartPosition = WinForms.FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, -3000), ShowInTaskbar = false })
@@ -679,26 +687,31 @@ namespace x360ce.Tests
 				Assert.IsTrue(stick.RecordButton.Enabled, "Record is greyed out while a button turns the mouse on.");
 				var changes = 0;
 				stick.SettingsChanged += (s, e) => changes++;
-				var record = stick.RecordButton.Text;
+				Assert.IsTrue(Lit(stick.ButtonComboBox).IsEmpty, "The Button list is lit before Record is clicked.");
 				stick.RecordButton.PerformClick();
 				Assert.IsTrue(stick.IsRecording);
-				Assert.AreNotEqual(record, stick.RecordButton.Text, "The button does not say it records.");
+				Assert.AreEqual(PadControlImager.LightColor(NavImageType.Record).ToArgb(), Lit(stick.ButtonComboBox).ToArgb(),
+					"The Button list is not lit red while it waits for a press.");
 				// A press on the Record button itself is the button's, not a choice.
 				var own = Press(stick.RecordButton.Handle, 0x201);
 				Assert.IsFalse(stick.Record(ref own));
 				Assert.IsTrue(stick.IsRecording);
+				// The Enter that pressed Record may still be held: its repeats are not a press.
+				var repeat = Press(form.Handle, 0x100, 13, 1L << 30);
+				Assert.IsTrue(stick.Record(ref repeat), "A held key's repeat reached the page while recording.");
+				Assert.IsTrue(stick.IsRecording, "A held key's repeat was taken as a press.");
 				var right = Press(form.Handle, 0x204);
 				Assert.IsTrue(stick.Record(ref right), "A mouse button pressed was not taken.");
 				Assert.IsFalse(stick.IsRecording);
 				Assert.AreEqual(2, stick.ReadSettings().Button);
-				Assert.AreEqual(record, stick.RecordButton.Text);
+				Assert.IsTrue(Lit(stick.ButtonComboBox).IsEmpty, "The Button list stays lit once the press is taken.");
 				Assert.IsTrue(changes > 0, "Choosing a button raised no change.");
 				var other = Press(form.Handle, 0x204);
 				Assert.IsFalse(stick.Record(ref other), "A press was taken while not recording.");
 				stick.RecordButton.PerformClick();
 				var space = Press(form.Handle, 0x100, 32);
 				Assert.IsTrue(stick.Record(ref space), "A key pressed was not taken.");
-				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count);
+				Assert.AreEqual(7, stick.ButtonComboBox.Items.Count);
 				Assert.AreEqual("K32", ((KeyValuePair)stick.ButtonComboBox.SelectedItem).Value);
 				Assert.AreEqual("Key Space", stick.ButtonComboBox.GetItemText(stick.ButtonComboBox.SelectedItem));
 				Assert.AreEqual(32, stick.ReadSettings().Key);
@@ -706,14 +719,14 @@ namespace x360ce.Tests
 				stick.RecordButton.PerformClick();
 				var f = Press(form.Handle, 0x104, 70);
 				Assert.IsTrue(stick.Record(ref f));
-				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count, "A second key made a second key item.");
+				Assert.AreEqual(7, stick.ButtonComboBox.Items.Count, "A second key made a second key item.");
 				Assert.AreEqual(70, stick.ReadSettings().Key);
 				stick.RecordButton.PerformClick();
 				var side = Press(form.Handle, 0x20B, 2 << 16);
 				Assert.IsTrue(stick.Record(ref side));
 				Assert.AreEqual(5, stick.ReadSettings().Button);
 				Assert.AreEqual(0, stick.ReadSettings().Key);
-				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count, "The key item went with the button.");
+				Assert.AreEqual(7, stick.ButtonComboBox.Items.Count, "The key item went with the button.");
 				stick.RecordButton.PerformClick();
 				var shift = Press(form.Handle, 0x100, 0x10, 0x2A << 16);
 				stick.Record(ref shift);
@@ -726,6 +739,7 @@ namespace x360ce.Tests
 				stick.RecordButton.PerformClick();
 				stick.RecordButton.PerformClick();
 				Assert.IsFalse(stick.IsRecording, "A second click did not cancel.");
+				Assert.IsTrue(Lit(stick.ButtonComboBox).IsEmpty, "Cancelling left the Button list lit.");
 				Assert.AreEqual(before, stick.ReadSettings().Key, "Cancelling changed the choice.");
 				stick.RecordButton.PerformClick();
 				stick.ActiveComboBox.SelectedIndex = 0;
@@ -739,13 +753,104 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("A stored keyboard key loads into the Button list as its one key item, and is read back as the same key")]
+		[Description("Record shows only the record dot, and a red stop square as wide while it records, each in its middle, on a square button as tall as the Button list, one gap after the list, with its right edge level with the value boxes', in both themes")]
+		public void Record_is_a_square_dot_one_gap_after_the_list_and_level_with_the_values()
+		{
+			var faults = new List<string>();
+			ButtonIconTest.OnEverySurface(new Func<WinForms.Control>[] { () => new MouseStickUserControl() }, (form, when) =>
+			{
+				var stick = (MouseStickUserControl)form.Controls[0];
+				// As wide as the Mouse page's designer makes each stick: narrower, the lists' widest items do not fit.
+				form.ClientSize = new System.Drawing.Size(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(460), form.ClientSize.Height);
+				stick.ActiveComboBox.SelectedIndex = 1;
+				WinForms.Application.DoEvents();
+				var record = stick.RecordButton;
+				var list = stick.ButtonComboBox;
+				Func<WinForms.Control, System.Drawing.Rectangle> place = c => stick.RectangleToClient(c.Parent.RectangleToScreen(c.Bounds));
+				var gap = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ItemGap);
+				var line = string.Format("{0}: Record {1}, Button list {2}, value box {3}, text '{4}'",
+					when, place(record), place(list), place(stick.SensitivityXTextBox), record.Text);
+				if (record.Text.Length > 0 || record.Image == null)
+					faults.Add(line + ": not the record dot alone.");
+				if (record.Width != record.Height || record.Height != list.Height)
+					faults.Add(line + ": not square and as tall as the list.");
+				if (place(record).Left - place(list).Right != gap)
+					faults.Add(line + ": not one gap (" + gap + " px) after the list.");
+				if (place(record).Right != place(stick.SensitivityXTextBox).Right)
+					faults.Add(line + ": its right edge is not level with the value boxes'.");
+				int dotPixels, squarePixels, againPixels;
+				var dot = DrawnRed(record, out dotPixels);
+				if (dot.IsEmpty)
+					faults.Add(line + ": no red dot is drawn.");
+				else if (!InMiddle(record, dot))
+					faults.Add(string.Format("{0}: the dot is drawn at {1}, not in the middle.", line, dot));
+				record.PerformClick();
+				var square = DrawnRed(record, out squarePixels);
+				// A square fills the corners a dot as wide leaves out: a quarter more red.
+				if (!stick.IsRecording)
+					faults.Add(line + ": clicking it did not record.");
+				else if (square.Width != dot.Width || square.Height != dot.Height || squarePixels < dotPixels * 1.15)
+					faults.Add(string.Format("{0}: no red stop square as wide as the dot is drawn while it records, but {1} red pixels round {2}, the dot {3} round {4}.",
+						line, squarePixels, square, dotPixels, dot));
+				else if (!InMiddle(record, square))
+					faults.Add(string.Format("{0}: the stop square is drawn at {1}, not in the middle.", line, square));
+				record.PerformClick();
+				if (stick.IsRecording || DrawnRed(record, out againPixels) != dot || againPixels != dotPixels)
+					faults.Add(line + ": clicking it again did not stop it and show the dot again.");
+			});
+			Assert.AreEqual(0, faults.Count, string.Join(Environment.NewLine, faults));
+		}
+
+		/// <summary>Where a control draws red, as the rectangle round it; empty where it draws none.</summary>
+		/// <param name="control">The control.</param>
+		/// <param name="count">How many of its pixels are red.</param>
+		static System.Drawing.Rectangle DrawnRed(WinForms.Control control, out int count)
+		{
+			using (var drawn = new System.Drawing.Bitmap(control.Width, control.Height))
+			{
+				control.DrawToBitmap(drawn, new System.Drawing.Rectangle(System.Drawing.Point.Empty, drawn.Size));
+				int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+				count = 0;
+				for (var y = 0; y < drawn.Height; y++)
+					for (var x = 0; x < drawn.Width; x++)
+					{
+						var p = drawn.GetPixel(x, y);
+						if (p.R > 180 && p.R - p.G > 60 && p.R - p.B > 60)
+						{
+							count++;
+							left = Math.Min(left, x);
+							top = Math.Min(top, y);
+							right = Math.Max(right, x);
+							bottom = Math.Max(bottom, y);
+						}
+					}
+				return right < 0 ? System.Drawing.Rectangle.Empty : System.Drawing.Rectangle.FromLTRB(left, top, right + 1, bottom + 1);
+			}
+		}
+
+		/// <summary>Whether a rectangle has as many pixels of a control on its left as on its right, and above as below.</summary>
+		static bool InMiddle(WinForms.Control control, System.Drawing.Rectangle place)
+		{
+			return place.Left == control.Width - place.Right && place.Top == control.Height - place.Bottom;
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("The Button list holds None and the mouse's five buttons; a stored keyboard key, or a stored button past the mouse's, loads into it as its one other item and is read back the same")]
 		public void A_stored_key_loads_and_reads_back()
 		{
 			using (var stick = new MouseStickUserControl())
 			{
+				var names = new List<string>();
+				foreach (var item in stick.ButtonComboBox.Items)
+					names.Add(stick.ButtonComboBox.GetItemText(item));
+				CollectionAssert.AreEqual(new[] { "None", "Button 1 (mouse left)", "Button 2 (mouse right)", "Button 3 (mouse middle)", "Button 4", "Button 5" },
+					names, "The Button list does not hold None and the mouse's five buttons alone.");
+				SettingsManager.Current.LoadSetting(stick.ButtonComboBox, SettingName.MouseLeftThumbButton, "12");
+				Assert.AreEqual(7, stick.ButtonComboBox.Items.Count);
+				Assert.AreEqual("Button 12", stick.ButtonComboBox.GetItemText(stick.ButtonComboBox.SelectedItem));
+				Assert.AreEqual(12, stick.ReadSettings().Button, "A stored button past the mouse's was not kept.");
 				SettingsManager.Current.LoadSetting(stick.ButtonComboBox, SettingName.MouseLeftThumbButton, "K70");
-				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count);
+				Assert.AreEqual(7, stick.ButtonComboBox.Items.Count);
 				Assert.AreEqual("K70", ((KeyValuePair)stick.ButtonComboBox.SelectedItem).Value);
 				Assert.AreEqual(70, stick.ReadSettings().Key);
 				Assert.AreEqual(0, stick.ReadSettings().Button);
@@ -753,7 +858,7 @@ namespace x360ce.Tests
 				Assert.AreEqual(3, stick.ReadSettings().Button);
 				Assert.AreEqual(0, stick.ReadSettings().Key);
 				SettingsManager.Current.LoadSetting(stick.ButtonComboBox, SettingName.MouseLeftThumbButton, "K32");
-				Assert.AreEqual(34, stick.ButtonComboBox.Items.Count, "A second stored key made a second key item.");
+				Assert.AreEqual(7, stick.ButtonComboBox.Items.Count, "A second stored key made a second key item.");
 				Assert.AreEqual("K32", ((KeyValuePair)stick.ButtonComboBox.SelectedItem).Value);
 				SettingsManager.Current.LoadSetting(stick.ButtonComboBox, SettingName.MouseLeftThumbButton, "0");
 				Assert.AreEqual(0, stick.ButtonComboBox.SelectedIndex);

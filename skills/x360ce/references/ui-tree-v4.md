@@ -1,6 +1,6 @@
 # X360 Controller Emulator navigation tree
 
-Version 4.33.68.0, built 2026-12-09.
+Version 4.33.71.0, built 2026-12-09.
 Written by the program itself, so it describes the build it came from.
 Regenerate with `x360ce.exe /ExportUi=<folder>`.
 
@@ -102,7 +102,7 @@ not shown in this state of the program.
 [Slider]    │   │       ├── Smoothing 0..500                                            # How long the left stick takes to follow a change in Speed and Screen, in milliseconds, which evens out a mouse’s uneven reports. Range is 0 to 500. Default is 30.
 [List]      │   │       ├── Active                                                      # When the mouse moves the left stick. 0 = Always. 1 = While the button is held; let go, the stick returns to the centre. 2 = While the button is held; let go, the stick stays where it was. 3 = The button turns it on and off; off, the stick is at the centre. Default is 0.
 [Value]     │   │       ├── Smoothing value                                             # The smoothing the slider is set to, in milliseconds.
-[List]      │   │       ├── Button                                                      # The button that turns the mouse on the left stick on and off, counted from 1: the button of the same device. 0 = none. Default is 0.
+[List]      │   │       ├── Button (mouse, keyboard)                                    # The button that turns the mouse on the left stick on and off, counted from 1: the button of the same device, or K and a keyboard key's virtual-key code, as K32 for Space. 0 = none. Default is 0.
 [Button]    │   │       ├── Record button or key                                        # Click it, then press a mouse button or a keyboard key to choose it as the button. Click it again to stop. Greyed out while Active is Always.
 [Value]     │   │       ├── Back to centre value                                        # The time back to the centre the slider is set to, in milliseconds.
 [Slider]    │   │       └── Back to centre 0..2000                                      # How long the left stick takes to go back to the centre, in milliseconds. In Position, 0 leaves it where the mouse left it; in Speed, 0 returns it as fast as it smooths; in Wheel, the time it takes once the button lets the stick go, 0 at once. Range is 0 to 2000. Default is 0.

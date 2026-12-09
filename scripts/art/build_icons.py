@@ -25,7 +25,8 @@ the copy of the library in Engine/JocysCom, and with --core into the library's o
 A colour moves in OKLCH: lightness rises towards white by K_L of the distance, chroma is multiplied
 by K_C, and the hue stays. Three icons G2 does not have are put together from G2 parts: a folder with
 a magnifier, a floppy disk with a plus, and a check box with a filled square. The record dot is a flat
-circle in its own colour, the same in both themes, and is not recoloured. The greyed "off" icons are
+circle in its own colour, the same in both themes, and is not recoloured; so is the stop square that takes
+its place while recording, as wide as the dot. The greyed "off" icons are
 made from the icon they switch off.
 
 The G2 collection is licensed and not part of this repository. Point the script at its PNG folder of
@@ -82,6 +83,7 @@ ICONS = {
     "nav_up_16x16": ("v4", "nav_up"),
     "ok_16x16": ("v4", "ok"),
     "ok_off_16x16": ("v4", "@off:ok"),
+    "stop_16x16": ("v4", "@stop"),
     "test_16x16": ("v4", "window_oscillograph"),
     "load_16x16": ("v3", "inbox_out"),
     "save_add_16x16": ("v3", "@save_add"),
@@ -118,9 +120,9 @@ KEEP_DARK = {"sign_warning", "help_earth", "window_oscillograph"}
 DARK_INSIDE = {"checkbox_unchecked", "@undefined"}
 
 # Icons drawn in their final colour, the same in both themes, which are not made pastel.
-AS_DRAWN = {"@record"}
+AS_DRAWN = {"@record", "@stop"}
 
-# The record dot's colour.
+# The colour of the record dot and of the stop square.
 RECORD = (0xFF, 0x6B, 0x66)
 
 # Sizes G2 ships, the ones between are reduced from the next larger.
@@ -250,9 +252,29 @@ class G2:
         dot.putalpha(circle.resize((size, size), Image.BOX))
         return dot
 
+    @staticmethod
+    def stop_square(size):
+        """A flat square in RECORD, in the middle of the icon and as wide as the record dot: 12 pixels of 16 at 100%, on
+        whole pixels at 100%, 150% and 200%. Its corner pixels at 100% are left out, which takes the sharpness off the
+        corners."""
+        side = round(size * 0.75)
+        m = (size - side) // 2
+        c = size // 16
+        square = Image.new("L", (size, size), 0)
+        d = ImageDraw.Draw(square)
+        d.rectangle([m, m, m + side - 1, m + side - 1], fill=255)
+        for x in (m, m + side - c):
+            for y in (m, m + side - c):
+                d.rectangle([x, y, x + c - 1, y + c - 1], fill=0)
+        stop = Image.new("RGBA", (size, size), RECORD + (255,))
+        stop.putalpha(square)
+        return stop
+
     def source(self, recipe, size):
         if recipe == "@record":
             return self.record_dot(size)
+        if recipe == "@stop":
+            return self.stop_square(size)
         if recipe == "@undefined":
             return self.undefined_box(size)
         if recipe == "@folder_view":

@@ -1221,6 +1221,7 @@
             this.RemapAllButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             this.RemapAllButton.Enabled = false;
             this.RemapAllButton.Image = global::x360ce.App.Properties.Resources.bullet_ball_glass_red_32x32;
+            this.RemapAllButton.ImageAlign = System.Drawing.ContentAlignment.MiddleRight;
             this.RemapAllButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
             this.RemapAllButton.Name = "RemapAllButton";
             this.RemapAllButton.Size = new System.Drawing.Size(100, 23);

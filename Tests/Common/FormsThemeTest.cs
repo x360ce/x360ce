@@ -500,8 +500,9 @@ namespace x360ce.Tests
 						})
 							if (framed.Item2.ToArgb() != field.ToArgb())
 								problems.Add(string.Format("The {0}'s edge is {1}, not the field colour {2}.", framed.Item1, Hex(framed.Item2), Hex(field)));
-						// The headers keep their shading, from the header colour down to the page's.
-						var header = PixelAt(picture, form, grid, new Point(cell.Left + 1, 0));
+						// The headers keep their shading, from the header colour down to the page's: halfway along the first, clear
+						// of the grid's rounded corner.
+						var header = PixelAt(picture, form, grid, new Point(cell.Left + cell.Width / 2, 0));
 						Color headerColour;
 						if (!FormsTheme.Palette.TryGetValue("BackgroundHeader", out headerColour))
 							problems.Add("The theme has no header colour.");

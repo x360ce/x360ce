@@ -234,7 +234,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("Remap All is as wide as Remap All needs, and keeps that width and the list's height while it reads STOP, so the list beside it does not move, in the program's font, pictures and text drawing, in both themes")]
+		[Description("Remap All is as wide as Remap All needs, and keeps that width and the list's height while it reads STOP, so the list beside it does not move, and shows the stop square in place of the record dot, in the program's font, pictures and text drawing, in both themes")]
 		public void General_tab_remap_button_keeps_its_size_while_it_reads_STOP()
 		{
 			var report = new List<string>();
@@ -270,14 +270,87 @@ namespace x360ce.Tests
 					Assert.AreEqual(idle, button.Bounds, when + ": Remap All moved or changed its size when it read STOP.");
 					Assert.AreEqual(listIdle, list.Bounds, when + ": the list beside Remap All moved when it read STOP.");
 					Assert.AreEqual(list.Height, button.Height, when + ": STOP is not as tall as the list beside it.");
+					Assert.AreSame(App.Properties.Resources.stop_32x32, button.Image, when + ": STOP does not show the stop square.");
 				}
 				finally
 				{
 					button.Text = pad.RemapName;
 				}
+				Assert.AreSame(App.Properties.Resources.bullet_ball_glass_red_32x32, button.Image, when + ": Remap All does not show the record dot again.");
 			});
 			foreach (var line in report)
 				TestContext.WriteLine(line);
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("Remap All's picture and text stand together in the middle of the button, whether it reads Remap All or the shorter STOP, in the program's font, pictures and text drawing, in both themes")]
+		public void General_tab_remap_button_centres_its_picture_and_text()
+		{
+			var report = new List<string>();
+			ButtonIconTest.OnEverySurface(new Func<Control>[] { () => new PadControl(x360ce.Engine.MapTo.Controller1) }, (form, when) =>
+			{
+				var pad = ButtonIconTest.All(form).OfType<PadControl>().Single();
+				var button = (Button)form.Controls.Find(nameof(PadControl.RemapAllButton), true).Single();
+				var enabled = button.Enabled;
+				button.Enabled = true;
+				try
+				{
+					var gaps = new List<int>();
+					foreach (var text in new[] { pad.RemapName, pad.RemapStopName })
+					{
+						button.Text = text;
+						Application.DoEvents();
+						var runs = InkRuns(button);
+						Assert.IsTrue(runs.Count > 1, when + ": " + text + " shows no picture and text apart.");
+						var left = runs[0][0];
+						var right = button.Width - 1 - runs[runs.Count - 1][1];
+						gaps.Add(runs[1][0] - runs[0][1] - 1);
+						report.Add(string.Format("{0}: {1} is {2} px wide; its picture and text stand {3} px from the left edge and {4} from the right, {5} apart",
+							when, text, button.Width, left, right, gaps[gaps.Count - 1]));
+						// Within the room the letters' own shapes leave at the text's sides.
+						Assert.IsTrue(Math.Abs(left - right) <= JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(2),
+							when + ": " + text + "'s picture and text stand " + left + " px from the left edge and " + right + " from the right.");
+					}
+					Assert.IsTrue(Math.Abs(gaps[0] - gaps[1]) <= 1, when + ": the picture stands " + gaps[0] + " px from Remap All but " + gaps[1] + " from STOP.");
+				}
+				finally
+				{
+					button.Text = pad.RemapName;
+					button.Enabled = enabled;
+				}
+			});
+			foreach (var line in report)
+				TestContext.WriteLine(line);
+		}
+
+		/// <summary>
+		/// The runs of columns a button draws anything on besides its face, left to right, as first and last column: its
+		/// picture, then its text's letters and words, looked at inside its rounded edge.
+		/// </summary>
+		static List<int[]> InkRuns(Control button)
+		{
+			var runs = new List<int[]>();
+			using (var picture = new Bitmap(button.Width, button.Height))
+			{
+				button.DrawToBitmap(picture, new Rectangle(Point.Empty, button.Size));
+				var face = picture.GetPixel(button.Width / 2, 2);
+				for (var x = 2; x < button.Width - 2; x++)
+				{
+					var ink = false;
+					for (var y = 3; y < button.Height - 3 && !ink; y++)
+					{
+						var c = picture.GetPixel(x, y);
+						ink = Math.Abs(c.R - face.R) + Math.Abs(c.G - face.G) + Math.Abs(c.B - face.B) > 60;
+					}
+					if (!ink)
+						continue;
+					if (runs.Count > 0 && runs[runs.Count - 1][1] == x - 1)
+						runs[runs.Count - 1][1] = x;
+					else
+						runs.Add(new[] { x, x });
+				}
+			}
+			return runs;
 		}
 
 		/// <summary>

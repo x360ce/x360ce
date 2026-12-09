@@ -64,7 +64,7 @@ namespace x360ce.App.UiTree
 				"The smoothing the slider is set to, in milliseconds.");
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ActiveComboBox)] = new Text("Active",
 				"When the mouse moves the stick: always, while the button is held, then back to the centre or staying where it was, or turned on and off by the button.");
-			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ButtonComboBox)] = new Text("Button",
+			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ButtonComboBox)] = new Text("Button (mouse, keyboard)",
 				"The button of the same device, or the keyboard key, that turns the mouse on the stick on and off. Greyed out while Active is Always.");
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.RecordButton)] = new Text("Record button or key",
 				"Click it, then press a mouse button or a keyboard key to choose it as the button. Click it again to stop. Greyed out while Active is Always.");

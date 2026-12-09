@@ -89,8 +89,6 @@ namespace x360ce.App.Controls
 			foreach (var grid in ValueGrids.Concat(new[] { DiButtonsDataGridView }))
 			{
 				grid.CellPainting += StateGrid_CellPainting;
-				// Rounded as the boxes beside them are, once the list has drawn its heading and cells.
-				grid.Paint += (sender, e) => AppHelper.PaintRoundedCorners(e.Graphics, (Control)sender);
 				// As its rows and columns arrive from the data, change size or show, and as the theme sets the heights: a list
 				// is not laid out again while it is held at its size.
 				grid.DataBindingComplete += (sender, e) => FitStateGrid((DataGridView)sender);

@@ -1,5 +1,6 @@
-﻿## [4.33.68.0] - 2026-12-09
+﻿## [4.33.71.0] - 2026-12-09
 
+- Fixed: Scroll bars no longer flicker while dragged.
 - Fixed: The UI Hz button on the status bar has the same rounded shape in both themes.
 - Fixed: The Back, Start and Guide buttons have the same names in every language.
 - Fixed: The Load Presets window no longer shifts as the mouse moves.
@@ -27,8 +28,9 @@
 - Fixed: Pictures on the Buttons page were cut at the right and bottom.
 - Fixed: A mapping box lit green has a green edge too, and switching its formula off gives back the mapping it had.
 - Fixed: The info bar centres its icons and text in three columns.
-- Fixed: The selected device details list has four equally rounded corners.
 - Fixed: The Mouse and wheel pages show at once when a device is picked.
+- Changed: A focused button's border takes the hover colour under the mouse.
+- Changed: Remap All shows a red square and STOP in the middle while it records.
 - Changed: Grey controller tab and online lights are easier to see.
 - Changed: The header and Issues icons are one size.
 - Changed: Direct Input values show centred in grey cells of separate rounded lists.
@@ -37,7 +39,7 @@
 - Changed: Controller tab and online lights are flat circles.
 - Changed: A moved axis or slider stays lit for one second.
 - Changed: New open hand and closed hand pointers.
-- Changed: The selected device details list has rounded corners.
+- Changed: Grids have rounded corners.
 - Changed: Charts with nothing mapped are faded like disabled controls.
 - Changed: Brighter red, green and blue in both themes.
 - Changed: A part with nothing mapped shows a grey zero.

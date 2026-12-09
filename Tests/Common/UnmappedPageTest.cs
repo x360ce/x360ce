@@ -1,4 +1,4 @@
-// @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadTabPages/General/InputUserControl.cs, App.v4/Controls/PadTabPages/DirectInputControl.cs, App.v4/Controls/AxisMapUserControl.cs, App.v4/Controls/PadTabPages/WheelChartUserControl.cs, App.v4/Controls/PadTabPages/General/XboxImageUserControl.cs, App.v4/Common/AppHelper.cs
+// @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadTabPages/General/InputUserControl.cs, App.v4/Controls/PadTabPages/DirectInputControl.cs, App.v4/Controls/AxisMapUserControl.cs, App.v4/Controls/PadTabPages/WheelChartUserControl.cs, App.v4/Controls/PadTabPages/General/XboxImageUserControl.cs, App.v4/Common/AppHelper.cs, Engine/JocysCom/Controls/Themes/Default.Forms.cs
 // @area: ui   @layer: unit
 using JocysCom.ClassLibrary.Controls.Themes;
 using JocysCom.ClassLibrary.Controls.UiTree;
@@ -619,7 +619,7 @@ namespace x360ce.Tests
 										}
 									}
 									// Rounded as the boxes beside it are: each corner shows what is behind the list, and a radius in, the list.
-									var behind = AppHelper.ColorBehind(grid).ToArgb();
+									var behind = DeviceListPanelTest.Behind(grid).ToArgb();
 									var radius = FormsTheme.Pixels(FormsTheme.CornerRadius);
 									foreach (var corner in new[] { new Point(0, 0), new Point(grid.Width - 1, 0), new Point(0, grid.Height - 1), new Point(grid.Width - 1, grid.Height - 1) })
 									{

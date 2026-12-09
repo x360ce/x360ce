@@ -118,6 +118,9 @@ namespace x360ce.App.Controls
 			// Remap All reads STOP while it runs, and stays as wide as the longer text so the list beside it stays put, in
 			// the language shown.
 			RemapAllButton.Texts = RemapTexts();
+			// The record dot, and the stop square while it reads STOP.
+			RemapAllButton.TextChanged += (s, e) => RemapAllButton.Image = RemapAllButton.Text == RemapStopText
+				? Properties.Resources.stop_32x32 : Properties.Resources.bullet_ball_glass_red_32x32;
 			EventHandler languageChanged = (s, e) =>
 			{
 				RemapAllButton.Texts = RemapTexts();
@@ -4370,26 +4373,16 @@ namespace x360ce.App.Controls
 			grid.RowHeightChanged += (s, e) => FitDetailsHeight();
 			// Only the list's selection is a selection: a click on the details marks nothing.
 			grid.SelectionChanged += (s, e) => grid.ClearSelection();
-			// The list's corners are rounded, as the boxes beside it are: the first row's top corners and the last row's bottom corners.
 			// The names and the Yes and No are set when a device is selected, so a language switched after that leaves them in the old one.
 			// Run after the switch has translated the grid's headings, which the names are read from.
 			EventHandler languageChanged = (s, e) => { if (IsHandleCreated) BeginInvoke(new Action(UpdateDeviceDetails)); };
 			UiLanguage.Changed += languageChanged;
 			Disposed += (s, e) => UiLanguage.Changed -= languageChanged;
-			// The grid draws its cells after its Paint event, so the corners are rounded as the cells of those rows are drawn.
+			// The list's face is its whole rectangle, so its four rounded corners are alike: the first row has no line above it.
 			grid.CellPainting += (s, e) =>
 			{
-				if (e.RowIndex < 0 || (e.RowIndex != 0 && e.RowIndex != grid.Rows.Count - 1))
-					return;
-				// The list's face is its whole rectangle, so its four rounded corners are alike: the first row has no line above it.
 				if (e.RowIndex == 0)
 					e.AdvancedBorderStyle.Top = DataGridViewAdvancedCellBorderStyle.None;
-				e.Paint(e.ClipBounds, e.PaintParts);
-				e.Handled = true;
-				var state = e.Graphics.Save();
-				e.Graphics.SetClip(e.CellBounds, System.Drawing.Drawing2D.CombineMode.Intersect);
-				AppHelper.PaintRoundedCorners(e.Graphics, grid);
-				e.Graphics.Restore(state);
 			};
 		}
 

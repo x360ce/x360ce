@@ -1,6 +1,7 @@
-﻿// @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadControl.Designer.cs
+﻿// @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadControl.Designer.cs, Engine/JocysCom/Controls/Themes/Default.Forms.cs
 // @area: mapping   @layer: unit
 using JocysCom.ClassLibrary.Controls;
+using JocysCom.ClassLibrary.Controls.Themes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
@@ -27,7 +28,12 @@ namespace x360ce.Tests
 		const string LongName = "Thrustmaster T.16000M FCS Flight Pack - Joystick, Throttle and Rudder Pedals (Hot Swap)";
 
 		/// <summary>Shows Controller 1's page with two devices mapped, the first selected, and runs the test on it.</summary>
-		static void OnPage(Action<PadControl, UserSetting[], UserDevice[]> test)
+		/// <param name="test">The test, given the page, its rows and their devices.</param>
+		/// <param name="theme">
+		/// The theme to draw the page in, chosen before the page is made, as the program chooses it, or none for a page left
+		/// as Windows Forms draws it.
+		/// </param>
+		static void OnPage(Action<PadControl, UserSetting[], UserDevice[]> test, ThemeType? theme = null)
 		{
 			Ui.OnUiThread(() =>
 			{
@@ -46,6 +52,8 @@ namespace x360ce.Tests
 				settingsMap.RemoveAll(controller1);
 				try
 				{
+					if (theme.HasValue)
+						FormsTheme.SetTheme(theme.Value);
 					SettingsManager.Options.AllowAutoHotkeyScripts = false;
 					var played = DeviceOnTwoTabsTest.NewGame();
 					SettingsManager.UserSettings.Items.Clear();
@@ -68,6 +76,8 @@ namespace x360ce.Tests
 						pad.InitPadControl();
 						pad.UpdateSettingsMap();
 						pad.InitPadData();
+						if (theme.HasValue)
+							FormsTheme.Apply(form);
 						form.Show();
 						pad.UpdateFromCurrentGame(rows[0].InstanceGuid);
 						Application.DoEvents();
@@ -77,6 +87,8 @@ namespace x360ce.Tests
 				}
 				finally
 				{
+					if (theme.HasValue)
+						FormsTheme.SetTheme(ThemeType.Light);
 					settingsMap.RemoveAll(controller1);
 					settingsMap.AddRange(earlier);
 					SettingsManager.Current.NotifySettingsStatus = status;
@@ -236,7 +248,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("mapping"), TestCategory("pad-images")]
-		[Description("The details list's four corners are rounded as the boxes beside it are: the page shows in each corner, and the first and last rows fill the rest of the edge")]
+		[Description("The details list's four corners are rounded as the boxes beside it are, by the theme the program draws its pages in: the page shows in each corner, and the first and last rows fill the rest of the edge")]
 		public void The_details_list_has_rounded_corners()
 		{
 			OnPage((pad, rows, devices) =>
@@ -246,16 +258,25 @@ namespace x360ce.Tests
 				using (var picture = new Bitmap(grid.Width, grid.Height))
 				{
 					grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
-					var behind = AppHelper.ColorBehind(grid).ToArgb();
+					var behind = Behind(grid).ToArgb();
 					var corners = new[] { new Point(0, 0), new Point(grid.Width - 1, 0), new Point(0, grid.Height - 1), new Point(grid.Width - 1, grid.Height - 1) };
 					foreach (var corner in corners)
-						Assert.AreEqual(behind, picture.GetPixel(corner.X, corner.Y).ToArgb(), "The corner " + corner + " shows the list and not the page: " + picture.GetPixel(corner.X, corner.Y) + " against " + AppHelper.ColorBehind(grid) + ".");
+						Assert.AreEqual(behind, picture.GetPixel(corner.X, corner.Y).ToArgb(), "The corner " + corner + " shows the list and not the page: " + picture.GetPixel(corner.X, corner.Y) + " against " + Behind(grid) + ".");
 					var face = picture.GetPixel(grid.Width / 2, 1).ToArgb();
 					Assert.AreNotEqual(behind, face, "The top edge, between the corners, shows the page.");
 					Assert.AreEqual(face, picture.GetPixel(grid.Width / 2, grid.Height - 2).ToArgb(), "The bottom edge is not the colour of the top.");
 					Assert.AreEqual(face, picture.GetPixel(5, grid.Height / 2).ToArgb(), "The sides are not the list's colour.");
 				}
-			});
+			}, ThemeType.Light);
+		}
+
+		/// <summary>The colour a control stands on: that of the first control under it that is not see-through.</summary>
+		internal static Color Behind(Control control)
+		{
+			for (var c = control.Parent; c != null; c = c.Parent)
+				if (c.BackColor.A == 255)
+					return c.BackColor;
+			return SystemColors.Control;
 		}
 
 		/// <summary>
@@ -288,55 +309,46 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("mapping"), TestCategory("pad-images")]
-		[Description("The details list's four corners are rounded by the same radius, in both themes")]
+		[Description("The details list's four corners are rounded, by the same radius, in both themes")]
 		public void The_details_list_corners_have_one_radius()
 		{
 			var faults = new List<string>();
-			foreach (var theme in new[] { JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light, JocysCom.ClassLibrary.Controls.Themes.ThemeType.Dark })
+			foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
 			{
+				OnPage((pad, rows, devices) =>
 				{
-					OnPage((pad, rows, devices) =>
+					var grid = pad.DeviceDetailsDataGridView;
+					using (var picture = new Bitmap(grid.Width, grid.Height))
 					{
-						JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(theme);
-						try
+						grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
+						var behind = Behind(grid);
+						var face = picture.GetPixel(grid.Width / 2, grid.Height / 2);
+						var size = FormsTheme.Pixels(FormsTheme.CornerRadius * 3);
+						var shown = new[]
 						{
-						var grid = pad.DeviceDetailsDataGridView;
-						using (var picture = new Bitmap(grid.Width, grid.Height))
+							CornerShown(picture, 0, 0, 1, 1, size, behind, face),
+							CornerShown(picture, grid.Width - 1, 0, -1, 1, size, behind, face),
+							CornerShown(picture, 0, grid.Height - 1, 1, -1, size, behind, face),
+							CornerShown(picture, grid.Width - 1, grid.Height - 1, -1, -1, size, behind, face),
+						};
+						var text = theme + ": top left, top right, bottom left, bottom right show " + string.Join(", ", shown.Select(x => x.ToString("0.0"))) + " px of the page.";
+						var dump = new System.Text.StringBuilder();
+						foreach (var corner in new[] { new Point(0, 0), new Point(0, grid.Height - 8) })
 						{
-							grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
-							var behind = AppHelper.ColorBehind(grid);
-							var face = picture.GetPixel(grid.Width / 2, grid.Height / 2);
-							var size = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.CornerRadius * 3);
-							var shown = new[]
+							for (var y = 0; y < 8; y++)
 							{
-								CornerShown(picture, 0, 0, 1, 1, size, behind, face),
-								CornerShown(picture, grid.Width - 1, 0, -1, 1, size, behind, face),
-								CornerShown(picture, 0, grid.Height - 1, 1, -1, size, behind, face),
-								CornerShown(picture, grid.Width - 1, grid.Height - 1, -1, -1, size, behind, face),
-							};
-							var text = theme + ": top left, top right, bottom left, bottom right show " + string.Join(", ", shown.Select(x => x.ToString("0.0"))) + " px of the page.";
-							var dump = new System.Text.StringBuilder();
-							foreach (var corner in new[] { new Point(0, 0), new Point(0, grid.Height - 8) })
-							{
-								for (var y = 0; y < 8; y++)
-								{
-									for (var x = 0; x < 12; x++)
-										dump.Append(picture.GetPixel(corner.X + x, corner.Y + y).R.ToString("x2") + " ");
-									dump.Append(Environment.NewLine);
-								}
+								for (var x = 0; x < 12; x++)
+									dump.Append(picture.GetPixel(corner.X + x, corner.Y + y).R.ToString("x2") + " ");
 								dump.Append(Environment.NewLine);
 							}
-							TestContext.WriteLine(text + Environment.NewLine + dump);
-							if (shown.Max() - shown.Min() > 1.5 * ControlsHelper.DpiScale)
-								faults.Add(text);
+							dump.Append(Environment.NewLine);
 						}
-						}
-						finally
-						{
-							JocysCom.ClassLibrary.Controls.Themes.FormsTheme.SetTheme(JocysCom.ClassLibrary.Controls.Themes.ThemeType.Light);
-						}
-					});
-				}
+						TestContext.WriteLine(text + Environment.NewLine + dump);
+						// Each corner shows some of the page, and as much as the others.
+						if (shown.Min() < 1 || shown.Max() - shown.Min() > 1.5 * ControlsHelper.DpiScale)
+							faults.Add(text);
+					}
+				}, theme);
 			}
 			Assert.AreEqual(0, faults.Count, string.Join(Environment.NewLine, faults));
 		}
