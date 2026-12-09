@@ -300,7 +300,7 @@
 		{ "Key": "AxisToButtonUserControl.DeadZoneTrackBar.AccessibleName", "Source": "Press point", "Text": "누름 지점" },
 		{ "Key": "AxisToButtonUserControl.MappedAxisTextBox.AccessibleDescription", "Source": "Which control on your device works this button.", "Text": "장치의 어떤 컨트롤이 이 버튼을 작동하는지 보여 줍니다." },
 		{ "Key": "AxisToButtonUserControl.MappedAxisTextBox.AccessibleName", "Source": "Mapped control", "Text": "매핑된 컨트롤" },
-		{ "Key": "BaseFormWithHeader.UsefulTip", "Source": "Useful Tip: Minimize X360CE Application during gameplay to reduce its load on CPU and GPU. Minimized application automatically turns off CPU heavy tasks like Interface updates or state requests from XInput.", "Text": "팁: 게임하는 동안 X360CE를 최소화하면 CPU와 GPU 부하가 줄어듭니다. 최소화된 프로그램은 인터페이스 업데이트나 XInput 상태 요청처럼 CPU를 많이 쓰는 작업을 자동으로 끕니다." },
+		{ "Key": "BaseFormWithHeader.UsefulTip", "Source": "Tip: Minimize x360ce while you play. It then stops updating its window and uses less CPU and GPU.", "Text": "팁: 게임하는 동안 x360ce를 최소화하세요. 창 업데이트를 멈추고 CPU와 GPU를 덜 사용합니다." },
 		{ "Key": "CloudClient.EnableInternetFeatures", "Source": "The cloud is off: tick Enable Internet Features on the Options tab’s Internet page.", "Text": "클라우드가 꺼져 있습니다. 옵션 탭의 인터넷 페이지에서 인터넷 기능 사용을 선택하세요." },
 		{ "Key": "CloudClient.EnableSaveToCloud", "Source": "The cloud is off: tick Save Settings to Cloud on the Options tab’s Internet page.", "Text": "클라우드가 꺼져 있습니다. 옵션 탭의 인터넷 페이지에서 클라우드에 설정 저장을 선택하세요." },
 		{ "Key": "CloudUserControl.AccessibleDescription", "Source": "Settings waiting to be sent to or fetched from the online database.", "Text": "온라인 데이터베이스로 보내거나 가져오기를 기다리는 설정입니다." },

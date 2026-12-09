@@ -302,7 +302,7 @@
 		{ "Key": "AxisToButtonUserControl.DeadZoneTrackBar.AccessibleName", "Source": "Press point", "Text": "押下ポイント" },
 		{ "Key": "AxisToButtonUserControl.MappedAxisTextBox.AccessibleDescription", "Source": "Which control on your device works this button.", "Text": "このボタンを操作する、デバイス上の操作部です。" },
 		{ "Key": "AxisToButtonUserControl.MappedAxisTextBox.AccessibleName", "Source": "Mapped control", "Text": "割り当てた操作部" },
-		{ "Key": "BaseFormWithHeader.UsefulTip", "Source": "Useful Tip: Minimize X360CE Application during gameplay to reduce its load on CPU and GPU. Minimized application automatically turns off CPU heavy tasks like Interface updates or state requests from XInput.", "Text": "ヒント: ゲーム中は X360CE を最小化すると、CPU と GPU の負荷を減らせます。最小化すると、インターフェイスの更新や XInput からの状態の取得など、CPU に負荷のかかる処理が自動的に停止します。" },
+		{ "Key": "BaseFormWithHeader.UsefulTip", "Source": "Tip: Minimize x360ce while you play. It then stops updating its window and uses less CPU and GPU.", "Text": "ヒント: ゲーム中は x360ce を最小化してください。ウィンドウの更新が止まり、CPU と GPU の負荷が減ります。" },
 		{ "Key": "CloudClient.EnableInternetFeatures", "Source": "The cloud is off: tick Enable Internet Features on the Options tab’s Internet page.", "Text": "クラウドはオフです。[オプション] タブの [インターネット] ページで [インターネット機能を有効にする] をオンにしてください。" },
 		{ "Key": "CloudClient.EnableSaveToCloud", "Source": "The cloud is off: tick Save Settings to Cloud on the Options tab’s Internet page.", "Text": "クラウドはオフです。[オプション] タブの [インターネット] ページで [クラウドに設定を保存する] をオンにしてください。" },
 		{ "Key": "CloudUserControl.AccessibleDescription", "Source": "Settings waiting to be sent to or fetched from the online database.", "Text": "オンライン データベースへの送信またはオンライン データベースからの取得を待っている設定です。" },

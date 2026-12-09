@@ -186,9 +186,13 @@ namespace x360ce.App.Controls
 		#region Help Header
 
 		/// <summary>What the header says when there is nothing else to say, in the language chosen.</summary>
+		/// <remarks>
+		/// Two lines at most in every language in the narrowest header, Load Presets', so no header grows for it and moves what
+		/// is below as the help of a control comes and goes.
+		/// </remarks>
 		static string DefaultBody
 		{
-			get { return UiLanguage.T("BaseFormWithHeader.UsefulTip", "Useful Tip: Minimize X360CE Application during gameplay to reduce its load on CPU and GPU. Minimized application automatically turns off CPU heavy tasks like Interface updates or state requests from XInput."); }
+			get { return UiLanguage.T("BaseFormWithHeader.UsefulTip", "Tip: Minimize x360ce while you play. It then stops updating its window and uses less CPU and GPU."); }
 		}
 
 		/// <summary>What the header says when the mouse is over nothing in particular.</summary>

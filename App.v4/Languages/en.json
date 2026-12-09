@@ -264,7 +264,7 @@
 		{ "Key": "AxisToButtonUserControl.DeadZoneTrackBar.AccessibleName", "Source": "Press point", "Role": "Help line name", "Purpose": "How far the control must move before this button counts as pressed." },
 		{ "Key": "AxisToButtonUserControl.MappedAxisTextBox.AccessibleDescription", "Source": "Which control on your device works this button.", "Role": "Help line", "Purpose": "Mapped control" },
 		{ "Key": "AxisToButtonUserControl.MappedAxisTextBox.AccessibleName", "Source": "Mapped control", "Role": "Help line name", "Purpose": "Which control on your device works this button." },
-		{ "Key": "BaseFormWithHeader.UsefulTip", "Source": "Useful Tip: Minimize X360CE Application during gameplay to reduce its load on CPU and GPU. Minimized application automatically turns off CPU heavy tasks like Interface updates or state requests from XInput.", "Role": "Text built in code" },
+		{ "Key": "BaseFormWithHeader.UsefulTip", "Source": "Tip: Minimize x360ce while you play. It then stops updating its window and uses less CPU and GPU.", "Role": "Text built in code" },
 		{ "Key": "CloudClient.EnableInternetFeatures", "Source": "The cloud is off: tick Enable Internet Features on the Options tab’s Internet page.", "Role": "Text built in code" },
 		{ "Key": "CloudClient.EnableSaveToCloud", "Source": "The cloud is off: tick Save Settings to Cloud on the Options tab’s Internet page.", "Role": "Text built in code" },
 		{ "Key": "CloudUserControl.AccessibleDescription", "Source": "Settings waiting to be sent to or fetched from the online database.", "Role": "Help line" },

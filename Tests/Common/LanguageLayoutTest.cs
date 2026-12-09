@@ -1,4 +1,4 @@
-// @under-test: App.v4/Languages, App.v4/Controls/PadControl.Designer.cs, App.v4/Controls/PadTabPages/General/XboxImageUserControl.cs, Engine/JocysCom/Controls/UiTree/UiLanguage.Forms.cs
+// @under-test: App.v4/Languages, App.v4/Controls/PadControl.Designer.cs, App.v4/Controls/PadTabPages/General/XboxImageUserControl.cs, Engine/JocysCom/Controls/UiTree/UiLanguage.Forms.cs, App.v4/Forms/BaseFormWithHeader.cs
 // @area: languages   @layer: ui
 using JocysCom.ClassLibrary.Controls.UiTree;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -19,6 +19,7 @@ namespace x360ce.Tests
 	/// its words, nothing lies past the edge of what holds it, no entry of a bar is pushed off it, and on the controller's
 	/// General page no name lies over the controller picture. As the window first opens, the General page ends with its last
 	/// row, neither cut off nor with an empty band below it. The smallest window is the designer's smallest size at the zoom.
+	/// The tip a header shows while the mouse is over nothing takes two lines or fewer in the narrowest headers.
 	/// </summary>
 	/// <remarks>
 	/// Measured against English on the same page: a fault English has too is the page's own, listed as such, and fails only
@@ -268,6 +269,44 @@ namespace x360ce.Tests
 			Assert.AreEqual(0, faults.Count(x => x.Contains("controller picture")), string.Join(Environment.NewLine, faults));
 			// Each language is measured against English, so the General page as a whole is held to it here.
 			Assert.AreEqual(0, faults.Count(x => x.Contains("last row")), string.Join(Environment.NewLine, faults));
+		}
+
+		[TestMethod, TestCategory("languages"), TestCategory("ui")]
+		[Description("In every language, at 100 % and 150 %, the tip the header shows while the mouse is over nothing leaves the header of Load Presets and Map Device, at the size they open at, as tall as a tip of one line does, so neither moves what is below it as the help of a control comes and goes")]
+		public void The_resting_tip_keeps_the_header_height_in_every_language()
+		{
+			var faults = new List<string>();
+			try
+			{
+				foreach (var zoom in new[] { 1f, 1.5f })
+					foreach (var language in AppLanguages.All)
+						ButtonIconTest.OnEverySurface(new Func<Control>[]
+						{
+							() => { AppLanguages.Use(language); return new LoadPresetsForm(); },
+							() => { AppLanguages.Use(language); return new MapDeviceToControllerForm(); },
+						}, (form, when) =>
+						{
+							// Light only: the theme changes colours, not sizes.
+							if (!when.EndsWith("Light", StringComparison.Ordinal))
+								return;
+							var window = (BaseFormWithHeader)form;
+							window.ShowHelp("A control's name", "One line.");
+							Application.DoEvents();
+							var height = window.TopPanel.Height;
+							window.ClearHelp();
+							Application.DoEvents();
+							var line = string.Format("{0} {1} {2}: the header is {3} tall with the resting tip, {4} with a tip of one line; the tip is {5}",
+								when, language.Culture, window.GetType().Name, window.TopPanel.Height, height, window.HelpBodyLabel.Size);
+							TestContext.WriteLine(line);
+							if (window.TopPanel.Height != height)
+								faults.Add(line);
+						}, zoom: zoom);
+			}
+			finally
+			{
+				Ui.OnUiThread(() => AppLanguages.Use(AppLanguages.All[0]));
+			}
+			Assert.AreEqual(0, faults.Count, faults.Count + " fault(s):" + Environment.NewLine + string.Join(Environment.NewLine, faults));
 		}
 	}
 }

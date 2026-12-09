@@ -300,7 +300,7 @@
 		{ "Key": "AxisToButtonUserControl.DeadZoneTrackBar.AccessibleName", "Source": "Press point", "Text": "按下點" },
 		{ "Key": "AxisToButtonUserControl.MappedAxisTextBox.AccessibleDescription", "Source": "Which control on your device works this button.", "Text": "裝置上的哪個控制項操作此按鈕。" },
 		{ "Key": "AxisToButtonUserControl.MappedAxisTextBox.AccessibleName", "Source": "Mapped control", "Text": "已對應控制項" },
-		{ "Key": "BaseFormWithHeader.UsefulTip", "Source": "Useful Tip: Minimize X360CE Application during gameplay to reduce its load on CPU and GPU. Minimized application automatically turns off CPU heavy tasks like Interface updates or state requests from XInput.", "Text": "實用提示：玩遊戲時將 X360CE 最小化，可降低其 CPU 和 GPU 佔用。最小化後，程式會自動關閉介面更新、從 XInput 讀取狀態等佔用 CPU 的工作。" },
+		{ "Key": "BaseFormWithHeader.UsefulTip", "Source": "Tip: Minimize x360ce while you play. It then stops updating its window and uses less CPU and GPU.", "Text": "提示：玩遊戲時請將 x360ce 最小化。這樣它會停止更新視窗，佔用更少的 CPU 和 GPU。" },
 		{ "Key": "CloudClient.EnableInternetFeatures", "Source": "The cloud is off: tick Enable Internet Features on the Options tab’s Internet page.", "Text": "雲端功能已關閉：請在「選項」索引標籤的「Internet」頁面中勾選「啟用 Internet 功能」。" },
 		{ "Key": "CloudClient.EnableSaveToCloud", "Source": "The cloud is off: tick Save Settings to Cloud on the Options tab’s Internet page.", "Text": "雲端功能已關閉：請在「選項」索引標籤的「Internet」頁面中勾選「將設定儲存到雲端」。" },
 		{ "Key": "CloudUserControl.AccessibleDescription", "Source": "Settings waiting to be sent to or fetched from the online database.", "Text": "等待傳送到線上資料庫或從線上資料庫取得的設定。" },

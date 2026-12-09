@@ -1,5 +1,6 @@
-﻿## [4.33.65.0] - 2026-12-08
+﻿## [4.33.66.0] - 2026-12-09
 
+- Fixed: The Load Presets window no longer shifts as the mouse moves.
 - Fixed: The left Trigger name follows a language switch.
 - Fixed: Controller tab lights follow a theme switch at once.
 - Fixed: Tab icons have no pale edge in the dark theme.
