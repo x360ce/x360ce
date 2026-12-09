@@ -1158,17 +1158,17 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				label.TextChanged += Label_FontChanged;
 				FitLabel(label, state);
 			}
-			// A tool bar without a renderer of its own is drawn as the WPF programs draw one, in both themes. The system
-			// renderer draws a checked button with the Windows colours, so in the dark theme every other strip, a menu
-			// or a status bar, is drawn by a professional one. Both are made anew because they keep the colours they
-			// worked out.
+			// A tool bar without a renderer of its own is drawn as the WPF programs draw one, and a status bar by the theme,
+			// both in both themes: Windows draws a status bar's buttons with pictures of its own, in another shape. The
+			// system renderer draws a checked button with the Windows colours, so in the dark theme a menu is drawn by a
+			// professional one. Each is made anew because it keeps the colours it worked out.
 			if (control is ToolStrip strip && state.RenderMode != ToolStripRenderMode.Custom)
 			{
 				var wpf = IsWpfToolBar(strip);
 				if (wpf)
 					strip.Renderer = new WpfToolStripRenderer();
-				else if (IsDark)
-					strip.Renderer = new DarkToolStripRenderer();
+				else if (IsDark || (strip is StatusStrip && !SystemInformation.HighContrast))
+					strip.Renderer = new ThemeToolStripRenderer();
 				else
 					strip.RenderMode = state.RenderMode;
 				// Its text is in the font of what it stands on, as a WPF tool bar's is, where Windows Forms gives every tool
@@ -1964,7 +1964,10 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			return !(strip is MenuStrip || strip is StatusStrip || strip is ToolStripDropDown) && !SystemInformation.HighContrast;
 		}
 
-		/// <summary>Whether a control is drawn as the WPF programs draw it, which the light theme does too; a label for its disabled text.</summary>
+		/// <summary>
+		/// Whether a control is drawn as the WPF programs draw it, which the light theme does too, or is a status bar, which the
+		/// theme draws in both themes; a label for its disabled text.
+		/// </summary>
 		static bool DrawnAsWpf(Control control)
 		{
 			State state;
@@ -1974,7 +1977,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				return PaintsGrid(grid, state);
 			return PaintsTabs(control)
 				|| (control is TabPage && PaintsTabs(control.Parent))
-				|| (control is ToolStrip strip && IsWpfToolBar(strip))
+				|| (control is ToolStrip strip && (IsWpfToolBar(strip) || (strip is StatusStrip && !SystemInformation.HighContrast)))
 				|| PaintsGroupBox(control)
 				|| PaintsComboBox(control)
 				|| PaintsProgress(control)
@@ -2271,13 +2274,69 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		}
 
 		/// <summary>
-		/// Draws a menu or a status bar in the dark theme: as Windows Forms' professional renderer draws it, the lines beside a
-		/// status bar's labels in the theme's line colour (BorderDark), as every other line of the dark theme, where Windows draws
-		/// them in its own light grey.
+		/// Fills a button on a tool bar or a status bar itself, rounded as a push button (<see cref="CornerRadius"/>), from its
+		/// top down to a room above its bottom.
 		/// </summary>
-		class DarkToolStripRenderer : ToolStripProfessionalRenderer
+		static void FillFace(Graphics g, ToolStripItem item, Color color, float bottomRoom)
 		{
-			public DarkToolStripRenderer() : base(new ProfessionalColorTable()) { }
+			var saved = Smooth(g);
+			var radius = Dip(g, CornerRadius);
+			using (var brush = new SolidBrush(color))
+			using (var face = RoundedRectangle(new RectangleF(0, 0, item.Width, item.Height - bottomRoom), radius, radius, radius, radius))
+				g.FillPath(brush, face);
+			g.Restore(saved);
+		}
+
+		/// <summary>
+		/// Draws a menu in the dark theme and a status bar in both, as Windows Forms' professional renderer draws them: a status
+		/// bar plain in its own colour, the line along its top and the lines beside its labels in the theme's line colour
+		/// (BorderDark), as every other line of the theme, where Windows draws them in its own greys, and its buttons filled as
+		/// a tool bar's (<see cref="FillFace"/>), so they have one shape in both themes.
+		/// </summary>
+		class ThemeToolStripRenderer : ToolStripProfessionalRenderer
+		{
+			public ThemeToolStripRenderer() : base(new ProfessionalColorTable()) { }
+
+			protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+			{
+				if (!(e.ToolStrip is StatusStrip))
+				{
+					base.OnRenderToolStripBackground(e);
+					return;
+				}
+				using (var brush = new SolidBrush(e.ToolStrip.BackColor))
+					e.Graphics.FillRectangle(brush, e.AffectedBounds);
+			}
+
+			protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+			{
+				if (!(e.ToolStrip is StatusStrip))
+				{
+					base.OnRenderToolStripBorder(e);
+					return;
+				}
+				using (var line = new SolidBrush(Themed("BorderDark", SystemColors.ControlDark)))
+					e.Graphics.FillRectangle(line, 0, 0, e.ToolStrip.Width, Line(e.Graphics));
+			}
+
+			/// <summary>
+			/// Fills a button on a status bar in the hover colour: in full while it is checked or pressed, as Windows' light style
+			/// fills both, and at half strength while only the mouse is over it, so checking it shows, or while it is disabled;
+			/// a button at rest stays plain. The fill stops a line short of the bar's bottom, as Windows' light style draws it,
+			/// so the button stands clear of both edges of the bar. A button on any other strip is drawn as before.
+			/// </summary>
+			protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e)
+			{
+				if (!(e.ToolStrip is StatusStrip))
+				{
+					base.OnRenderButtonBackground(e);
+					return;
+				}
+				var item = e.Item;
+				var on = (item as ToolStripButton)?.Checked == true || item.Pressed;
+				if (on || item.Selected)
+					FillFace(e.Graphics, item, Color.FromArgb(on && item.Enabled ? 255 : 128, Themed("BackgroundDarkSelected", SystemColors.ControlLight)), Line(e.Graphics));
+			}
 
 			protected override void OnRenderToolStripStatusLabelBackground(ToolStripItemRenderEventArgs e)
 			{
@@ -2440,12 +2499,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 					: item.Pressed ? "BackgroundDarkPressed"
 					: item.Selected ? "BackgroundDarkSelected"
 					: "BackgroundDark";
-				var saved = Smooth(g);
-				var radius = Dip(g, CornerRadius);
-				using (var brush = new SolidBrush(Color.FromArgb(item.Enabled ? 255 : 128, Themed(key, SystemColors.ControlLight))))
-				using (var face = RoundedRectangle(new RectangleF(0, 0, item.Width, item.Height), radius, radius, radius, radius))
-					g.FillPath(brush, face);
-				g.Restore(saved);
+				FillFace(g, item, Color.FromArgb(item.Enabled ? 255 : 128, Themed(key, SystemColors.ControlLight)), 0);
 				return true;
 			}
 		}

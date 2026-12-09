@@ -1782,6 +1782,52 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
+		[Description("A checked status bar button has one shape in both themes, a push button's rounded face without an edge of its own, clear of the bar's top line and a line short of its bottom, and differs only in colour")]
+		public void Status_bar_button_has_one_shape_in_both_themes()
+		{
+			OnUiThread(() =>
+			{
+				var faults = new System.Collections.Generic.List<string>();
+				// Shown, so it paints; out of sight, so nothing flashes.
+				using (var form = new Form { ClientSize = new Size(300, 60), StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ShowInTaskbar = false })
+				{
+					var strip = new StatusStrip { SizingGrip = false };
+					var button = new ToolStripButton("UI Hz: 60") { Checked = true, DisplayStyle = ToolStripItemDisplayStyle.Text };
+					strip.Items.AddRange(new ToolStripItem[] { new ToolStripStatusLabel("Ready"), button });
+					form.Controls.Add(strip);
+					form.Show();
+					// A line, as the theme draws one at the screen's scale.
+					var line = Math.Max(1, (int)Math.Floor(JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale));
+					foreach (var theme in new[] { ThemeType.Dark, ThemeType.Light })
+					{
+						FormsTheme.SetTheme(theme);
+						FormsTheme.Apply(form);
+						Application.DoEvents();
+						var bar = strip.BackColor.ToArgb();
+						var face = FormsTheme.GetColor("BackgroundDarkSelected").ToArgb();
+						using (var bitmap = new Bitmap(strip.Width, strip.Height))
+						{
+							strip.DrawToBitmap(bitmap, new Rectangle(Point.Empty, strip.Size));
+							Func<int, int, int> at = (x, y) => bitmap.GetPixel(x, y).ToArgb();
+							Action<bool, string> expect = (right, fault) => { if (!right) faults.Add(theme + ": " + fault); };
+							var b = button.Bounds;
+							var middle = b.Left + b.Width / 2;
+							expect(at(middle, 0) == FormsTheme.GetColor("BorderDark").ToArgb(), "the line along the bar's top is not the theme's line colour.");
+							expect(at(middle, b.Top - 1) == bar, "the room between the line along the bar's top and the checked button is not the bar's colour.");
+							expect(at(middle, b.Top + 1) == face, "the checked button is not filled with the selected colour.");
+							expect(at(b.Left, b.Top + b.Height / 2) == face, "the checked button has an edge of its own on its left.");
+							expect(at(b.Right - 1, b.Top + b.Height / 2) == face, "the checked button has an edge of its own on its right.");
+							expect(at(b.Left, b.Top) != face, "the checked button has square corners.");
+							expect(at(middle, b.Bottom - line) == bar, "the checked button reaches the bar's bottom.");
+							expect(at(middle, b.Bottom - line - 1) == face, "the checked button stops more than a line short of the bar's bottom.");
+						}
+					}
+				}
+				Assert.AreEqual(0, faults.Count, faults.Count + " part(s) are off:" + Environment.NewLine + string.Join(Environment.NewLine, faults));
+			});
+		}
+
+		[TestMethod, TestCategory("interface")]
 		[Description("Every tool bar on the Devices page is in the font of what it stands on, as a WPF tool bar is")]
 		public void Tool_bars_take_the_font_of_their_page()
 		{
