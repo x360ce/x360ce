@@ -228,6 +228,7 @@
     <Compile Include="Controls\PadTabPages\General\ControllerArt.Generated.cs" />
     <Compile Include="Controls\PadTabPages\General\CursorArt.cs" />
     <Compile Include="Controls\PadTabPages\General\CursorArt.Generated.cs" />
+    <Compile Include="Controls\PadTabPages\General\CursorArt.WindowsHand.cs" />
     <Compile Include="Controls\PadTabPages\General\InputChips.cs" />
     <Compile Include="Controls\PadTabPages\General\InputChipGroup.cs" />
     <Compile Include="Controls\PadTabPages\General\InputUserControl.cs" />
