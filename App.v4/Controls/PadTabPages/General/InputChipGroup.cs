@@ -214,7 +214,7 @@ namespace x360ce.App.Controls
 		/// <summary>
 		/// The pointer for a chip: the open hand over a chip with no button down, which says it can be picked up and is all the
 		/// instruction it needs, the closed hand from the press on a chip until the button is released, wherever the pointer
-		/// goes, and over a mapping box that will not take the chip the closed hand with a stop sign.
+		/// goes, and over a mapping box that will not take the chip Windows' own prohibition sign in its place.
 		/// </summary>
 		/// <param name="overChip">The pointer is over a chip.</param>
 		/// <param name="held">A chip is pressed or in the air.</param>
@@ -223,7 +223,7 @@ namespace x360ce.App.Controls
 		{
 			if (!held)
 				return overChip ? CursorArt.OpenHand : Cursors.Default;
-			return takes == false ? CursorArt.GrabbingHandStop : CursorArt.GrabbingHand;
+			return takes == false ? Cursors.No : CursorArt.GrabbingHand;
 		}
 
 		/// <summary>Shows the pointer that belongs where the mouse is, a point of the control's client area, and what is held.</summary>
@@ -276,8 +276,8 @@ namespace x360ce.App.Controls
 		public Func<Point, string, bool?> TakesAt;
 
 		/// <summary>
-		/// Shows the chip held in a closed hand while it is in the air, and the closed hand with a stop sign only over a box or a
-		/// mark that will not take it. The places it may land in are lit blue, so a stop over the rest of the window, its own panel
+		/// Shows the chip held in a closed hand while it is in the air, and Windows' prohibition sign only over a box or a mark
+		/// that will not take it. The places it may land in are lit blue, so the sign over the rest of the window, its own panel
 		/// first, would say nothing more.
 		/// </summary>
 		protected override void OnGiveFeedback(GiveFeedbackEventArgs e)

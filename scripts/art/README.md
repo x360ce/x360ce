@@ -92,26 +92,23 @@ To change a picture, change the SVG in CorelDRAW and run the converter again.
 
 # Pointer hands
 
-The same converter makes the art for the mouse pointer of v4's General page from `cursors/Open_Hand.svg` (over an input
-chip that can be picked up), `cursors/Grabbing_Hand.svg` (from the press on the chip until the button is released) and
-`cursors/Grabbing_Hand_Sign.svg` (the closed hand again, with a stop sign over it, over a mapping box that will not take
-the chip). All three are drawn on one canvas. Each hand is one white path outlined in black, styled inline; the sign
-SVG's first path is the closed hand's own, which the converter checks, and its second is the sign, not filled and
-stroked in red.
+The same converter makes the art for the mouse pointer of v4's General page from the Affinity Designer SVG exports
+`cursors/Hand_Open_Icon_128.svg` (over an input chip that can be picked up) and `cursors/Hand_Closed_Icon_128.svg` (from
+the press on the chip until the button is released). Each is one path, styled inline or by its root element, white
+outlined in black. Both are drawn on one canvas, the same view box, so the closed hand stands beside the open one where
+the art puts it. Over a mapping box that will not take the chip, the pointer is Windows' own prohibition sign.
 
-It writes `App.v4/Controls/PadTabPages/General/CursorArt.Generated.cs`: each path's outline, the width of its outline
-and its colours, and the SHA-256 of each SVG, which `CursorArtTest` compares with the files here. To change the art,
-change its SVG and run the converter again.
+It writes `App.v4/Controls/PadTabPages/General/CursorArt.Generated.cs`: each path's outline and its colours, in the SVG's
+own units, and the SHA-256 of each SVG, which `CursorArtTest` compares with the files here. To change the art, export
+its SVG here and run the converter again.
 
-The program makes the hands themselves from the hand Windows shows over a link, so they match the pointer beside them in
-size, outline and colour: the pointer scheme's (`Hand` under `HKEY_CURRENT_USER\Control Panel\Cursors`), else
-`%WINDIR%\Cursors\aero_link.cur`, at the picture the file holds for the pointer size the screen shows
-(`SystemInformation.CursorSize`, 32 pixels at 100%), or the next larger one made smaller, as Windows draws it. Every
-finger is drawn again from Windows' pointing finger: in the open hand the middle finger is the longest, the pointing and
-ring fingers two thirds of a finger's width shorter, and the little finger a width shorter still; the closed hand keeps
-Windows' curled fingers, lowers the pointing finger to the ring finger's height and folds the thumb against the palm. The
-stop sign is the art's, placed on Windows' closed hand as the art places it on its own. Where the scheme's hand is shaped
-otherwise, the hands are drawn from the art, five eighths of the picture, as Windows' own pointers take between a half
-and three quarters of theirs. Either way the two hands are placed as one, with the pointer's point in the middle, so the
-palm stays where it is when the hand closes or the sign appears; the program makes them again only when the pointer size
-changes.
+The program draws the hands smooth at the pointer size the screen shows (`SystemInformation.CursorSize`, 32 pixels at
+100%), and makes them again only when that size changes. Their size and line do not come from the SVG:
+
+- The open hand is as tall as the hand Windows shows over a link at that size, its outline included: the pointer
+  scheme's hand, `%WINDIR%\Cursors\aero_link.cur` by default, which is 24 pixels tall at 32 pixels and 90 at 128. It
+  stands in the middle of the picture, where the pointer's point is. The closed hand is drawn to the same scale.
+- Each line is a pixel wide for every 64 pixels of the pointer, and never under one, as Windows outlines its hand: 1
+  pixel at 32, 48 and 64 pixels and 2 at 96 and 128.
+- Across, both hands are moved by up to half a pixel to where their fingers' upright lines fall on whole pixels, so
+  they stay crisp at small sizes.

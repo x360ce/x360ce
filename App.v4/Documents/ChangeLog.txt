@@ -1,4 +1,4 @@
-﻿## [4.33.76.0] - 2026-12-09
+﻿## [4.33.77.0] - 2026-12-09
 
 - Fixed: A rare crash while the window closes.
 - Fixed: The program no longer crashes while drawing the controller picture.
@@ -64,7 +64,7 @@
 - Changed: Buttons tab pictures stay sharp and turn green when pressed.
 - Changed: A redrawn controller picture shows all its parts when pointed at.
 - Changed: Places a dragged input can land turn blue.
-- Changed: Open hand over inputs, closed hand while dragging, stop sign if refused.
+- Changed: Open hand over inputs, closed hand while dragging, prohibition sign if refused.
 - Added: Record a mouse button or keyboard key to switch a stick on the Mouse tab.
 - Added: A clickable Emulation: ON or OFF label in the status bar.
 - Added: The device list shows a green bar at its end while any control of that device is pressed or moved.

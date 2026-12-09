@@ -676,8 +676,8 @@ namespace BuildControllerVector
 
 		#region Cursors
 
-		/// <summary>The masters of the pointer's art, in scripts/art/cursors: the open hand, the closed hand, and the closed hand with its stop sign.</summary>
-		static readonly string[] CursorMasters = { "Open_Hand.svg", "Grabbing_Hand.svg", "Grabbing_Hand_Sign.svg" };
+		/// <summary>The masters of the pointer's art, in scripts/art/cursors: the open hand and the closed hand.</summary>
+		static readonly string[] CursorMasters = { "Hand_Open_Icon_128.svg", "Hand_Closed_Icon_128.svg" };
 
 		static XDocument ReadSvg(string file)
 		{
@@ -687,32 +687,29 @@ namespace BuildControllerVector
 		}
 
 		/// <summary>
-		/// One path of a pointer's art as a path in canvas units, a thousandth of the SVG's, with its stroke width and its fill and
-		/// stroke colours. A hand is one path styled inline (fill, stroke, stroke-width, fill-rule), which the root element's
-		/// style also gives, white with a black outline; a sign is a path with no fill and its own stroke colour.
+		/// One hand of the pointer's art in the SVG's own units, with its fill and line colours, styled inline (fill, stroke,
+		/// fill-rule) or by the root element's style: white with a black outline. The program draws the outline as wide as
+		/// Windows outlines its hand, whatever width the SVG gives it.
 		/// </summary>
-		static string GeneratePiece(string name, string summary, XElement root, XElement path, string file, bool hand)
+		static string GeneratePiece(string name, string summary, XElement root, XElement path, string file)
 		{
 			var style = ReadStyle((string)root.Attribute("style"));
 			foreach (var pair in ReadStyle((string)path.Attribute("style")))
 				style[pair.Key] = pair.Value;
-			if (!style.ContainsKey("stroke") || !style.ContainsKey("stroke-width"))
-				throw new InvalidDataException(file + ": a pointer's path has a stroke and a stroke width");
-			string fillText;
-			var filled = style.TryGetValue("fill", out fillText) && fillText != "none";
-			var line = ParseColor(style["stroke"]);
-			if (hand && (!filled || ParseColor(fillText).ToArgb() != Color.White.ToArgb() || line.ToArgb() != Color.Black.ToArgb()))
+			string fillText, lineText;
+			if (!style.TryGetValue("fill", out fillText) || !style.TryGetValue("stroke", out lineText)
+				|| ParseColor(fillText).ToArgb() != Color.White.ToArgb() || ParseColor(lineText).ToArgb() != Color.Black.ToArgb())
 				throw new InvalidDataException(file + ": a hand is white with a black outline");
-			if (!hand && filled)
-				throw new InvalidDataException(file + ": a sign is not filled");
-			var stroke = float.Parse(style["stroke-width"].Replace("px", ""), CultureInfo.InvariantCulture) * Scale;
 			string rule;
 			using (var shape = new GraphicsPath(style.TryGetValue("fill-rule", out rule) && rule == "nonzero" ? FillMode.Winding : FillMode.Alternate))
 			{
 				AddPathData(shape, (string)path.Attribute("d"));
+				// Read as canvas millimetres, a thousandth of the SVG's units, as the controller's art is; brought back to the SVG's.
+				using (var units = new Matrix(1 / Scale, 0, 0, 1 / Scale, 0, 0))
+					shape.Transform(units);
 				var sb = new StringBuilder();
-				sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "\t\t/// <summary>{0}, outlined {1} wide.</summary>", summary, Number(stroke)));
-				sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "\t\tstatic readonly Piece {0}Art = new Piece({1}f, FillMode.{2}, 0x{3:X8}u, 0x{4:X8}u,", name, Number(stroke), shape.FillMode, filled ? (uint)ParseColor(fillText).ToArgb() : 0u, (uint)line.ToArgb()));
+				sb.AppendLine("\t\t/// <summary>" + summary + ".</summary>");
+				sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "\t\tstatic readonly Piece {0}Art = new Piece(FillMode.{1}, 0x{2:X8}u, 0x{3:X8}u,", name, shape.FillMode, (uint)ParseColor(fillText).ToArgb(), (uint)ParseColor(lineText).ToArgb()));
 				sb.Append("\t\t\tnew float[] { ");
 				sb.Append(string.Join(", ", shape.PathPoints.Select(p => Number(p.X) + "f, " + Number(p.Y) + "f")));
 				sb.AppendLine(" },");
@@ -737,21 +734,18 @@ namespace BuildControllerVector
 		}
 
 		/// <summary>
-		/// The art's pieces: each hand is the one path of its SVG, and the sign is the second path of the SVG that draws the closed
-		/// hand again under it. All three are drawn on one canvas, and the hand in the sign's SVG is the closed hand's own, so
-		/// the sign sits on the hand where it was drawn.
+		/// The art's hands, each the one path of its SVG. Both are drawn on one canvas, the SVGs' view box, so the closed hand
+		/// stands beside the open one in the pointer where it stands on the canvas.
 		/// </summary>
 		static string GenerateCursors(string folder)
 		{
 			var docs = CursorMasters.Select(x => ReadSvg(Path.Combine(folder, x))).ToArray();
 			XNamespace ns = "http://www.w3.org/2000/svg";
 			var paths = docs.Select(x => x.Descendants(ns + "path").ToList()).ToArray();
-			if (paths[0].Count != 1 || paths[1].Count != 1 || paths[2].Count != 2)
-				throw new InvalidDataException("scripts/art/cursors: each hand is one path and the sign's SVG is the closed hand and the sign, two paths.");
+			if (paths.Any(x => x.Count != 1))
+				throw new InvalidDataException("scripts/art/cursors: each hand is one path.");
 			if (docs.Select(x => (string)x.Root.Attribute("viewBox")).Distinct().Count() != 1)
-				throw new InvalidDataException("scripts/art/cursors: the hands and the sign are drawn on one canvas.");
-			if ((string)paths[2][0].Attribute("d") != (string)paths[1][0].Attribute("d") || (string)paths[2][0].Attribute("style") != (string)paths[1][0].Attribute("style"))
-				throw new InvalidDataException(CursorMasters[2] + ": its hand is not the hand of " + CursorMasters[1] + ".");
+				throw new InvalidDataException("scripts/art/cursors: the hands are drawn on one canvas, the same view box.");
 			var sb = new StringBuilder();
 			sb.AppendLine("// <auto-generated>");
 			sb.AppendLine("// Written by scripts/art/build_controller_vector from the art in scripts/art/cursors. Do not edit:");
@@ -765,11 +759,9 @@ namespace BuildControllerVector
 			sb.AppendLine("{");
 			sb.AppendLine("\tinternal static partial class CursorArt");
 			sb.AppendLine("\t{");
-			sb.AppendLine(GeneratePiece("OpenHand", "The open hand", docs[0].Root, paths[0][0], CursorMasters[0], true));
+			sb.AppendLine(GeneratePiece("OpenHand", "The open hand", docs[0].Root, paths[0][0], CursorMasters[0]));
 			sb.AppendLine();
-			sb.AppendLine(GeneratePiece("GrabbingHand", "The closed hand", docs[1].Root, paths[1][0], CursorMasters[1], true));
-			sb.AppendLine();
-			sb.AppendLine(GeneratePiece("StopSign", "The stop sign on the closed hand", docs[2].Root, paths[2][1], CursorMasters[2], false));
+			sb.AppendLine(GeneratePiece("GrabbingHand", "The closed hand", docs[1].Root, paths[1][0], CursorMasters[1]));
 			sb.AppendLine("\t}");
 			sb.AppendLine("}");
 			return sb.ToString();

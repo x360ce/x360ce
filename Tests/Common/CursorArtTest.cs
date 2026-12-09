@@ -1,6 +1,7 @@
-// @under-test: App.v4/Controls/PadTabPages/General/CursorArt.cs, App.v4/Controls/PadTabPages/General/CursorArt.Generated.cs, App.v4/Controls/PadTabPages/General/CursorArt.WindowsHand.cs, App.v4/Controls/PadTabPages/General/InputChipGroup.cs
+// @under-test: App.v4/Controls/PadTabPages/General/CursorArt.cs, App.v4/Controls/PadTabPages/General/CursorArt.Generated.cs, App.v4/Controls/PadTabPages/General/InputChipGroup.cs
 // @area: pad-images   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,8 +18,8 @@ namespace x360ce.Tests
 {
 	/// <summary>
 	/// The pointer over an input that can be picked up is an open hand, from the press on it until the release a closed one,
-	/// and over a box that will not take it the closed one with a stop sign, made from Windows' own hand, or drawn from the
-	/// owner's art where Windows' hand is shaped otherwise, at the size the screen shows pointers at, each made once.
+	/// and over a box that will not take it Windows' own prohibition sign. The hands are drawn from the art as tall as Windows'
+	/// hand at the size the screen shows pointers at, each made once.
 	/// </summary>
 	[TestClass]
 	public class CursorArtTest
@@ -34,127 +35,161 @@ namespace x360ce.Tests
 			var recorded = Regex.Matches(generated, @"^// (\S+\.svg) sha256 ([0-9a-f]{64})\r?$", RegexOptions.Multiline).Cast<Match>()
 				.ToDictionary(x => x.Groups[1].Value, x => x.Groups[2].Value);
 			var masters = Directory.GetFiles(folder, "*.svg").Select(Path.GetFileName).ToArray();
-			CollectionAssert.AreEquivalent(new[] { "Open_Hand.svg", "Grabbing_Hand.svg", "Grabbing_Hand_Sign.svg" }, masters, "scripts/art/cursors holds other art than the hands and the sign.");
+			CollectionAssert.AreEquivalent(new[] { "Hand_Open_Icon_128.svg", "Hand_Closed_Icon_128.svg" }, masters, "scripts/art/cursors holds other art than the hands.");
 			CollectionAssert.AreEquivalent(masters, recorded.Keys.ToArray(), "The generated file does not record every SVG in scripts/art/cursors, and no other.");
 			foreach (var name in masters)
 				Assert.AreEqual(recorded[name], ControllerArtTest.Sha256(Path.Combine(folder, name)),
 					name + " changed after CursorArt.Generated.cs was made: run scripts/art/build_controller_vector.");
 		}
 
-		[TestMethod, TestCategory("pad-images")]
-		[Description("Each pointer is drawn at every pointer size a screen asks for: a square of that size with nothing in its corners, the hand as large as Windows' hand (the art's where that is shaped otherwise), centred, white outlined in black, the sign red, only on the stop pointer and over the middle of the hand's lowest row with white below it, and the three differ")]
-		public void The_pointers_are_drawn_at_every_pointer_size_holding_their_middle()
-		{
-			DrawnAtEverySize(false);
-		}
+		/// <summary>How wide Windows' link hand, aero_link.cur, is outlined in each picture it holds, in pixels, by the picture's size.</summary>
+		static readonly Dictionary<int, int> WindowsOutline = new Dictionary<int, int> { { 32, 1 }, { 48, 1 }, { 64, 1 }, { 96, 2 }, { 128, 2 } };
 
 		[TestMethod, TestCategory("pad-images")]
-		[Description("The art, which draws the pointers where Windows' hand is shaped otherwise, passes the same checks at every pointer size with the hand at its fixed part of the square")]
-		public void The_art_is_drawn_at_every_pointer_size_holding_its_middle()
+		[Description("At every size Windows' own link hand, aero_link.cur, holds a picture of, each hand is drawn in a square of that size with nothing in its corners and the art under the pointer's point: the open hand exactly as tall as Windows' hand and in the middle, the hands white and outlined in black as wide as Windows' hand is, and the two differ")]
+		public void The_hands_are_as_tall_as_Windows_hand_at_every_pointer_size()
 		{
-			DrawnAtEverySize(true);
-		}
-
-		/// <summary>Checks the three pointers at every pointer size, as the program draws them or drawn from the art.</summary>
-		static void DrawnAtEverySize(bool fromArt)
-		{
-			var file = CursorArt.WindowsHandFile();
-			foreach (var size in new[] { 32, 40, 48, 64, 96 })
+			foreach (var size in WindowsOutline.Keys)
 			{
-				// The height of the hand Windows shows at this size, when the hands are made from it.
-				var held = CursorArt.HeldSize(file, size);
-				var windows = held == 0 ? null : CursorArt.LoadPointer(file, held);
-				var windowsHand = fromArt || CursorArt.FromWindowsHand(windows, held) == null
-					? 0f : CursorArt.Reach(windows, held).Height * (float)size / held;
+				int height;
+				using (var windows = PointerPicture(AeroLink, size))
+				{
+					Assert.IsNotNull(windows, "aero_link.cur holds no 32-bit picture " + size + " pixels wide.");
+					height = RowsShowing(windows);
+				}
 				var drawn = new List<int[]>();
-				var reach = new Dictionary<CursorArt.Look, Rectangle>();
 				foreach (CursorArt.Look look in Enum.GetValues(typeof(CursorArt.Look)))
 				{
-					var name = look + " at " + size + " px " + (windowsHand > 0 ? "from Windows' hand" : "from the art");
-					using (var picture = fromArt ? CursorArt.DrawArt(look, size) : CursorArt.Draw(look, size))
+					var name = look + " at " + size + " px";
+					using (var picture = CursorArt.Draw(look, size, height))
 					{
 						Assert.AreEqual(new Size(size, size), picture.Size, name + ": drawn at another size.");
-						foreach (var corner in new[] { new Point(0, 0), new Point(size - 1, 0), new Point(0, size - 1), new Point(size - 1, size - 1) })
-							Assert.AreEqual(0, picture.GetPixel(corner.X, corner.Y).A, name + ": the picture reaches the corner " + corner + ".");
-						var colours = new HashSet<int>();
-						var dark = false;
-						var red = false;
-						int left = size, top = size, right = -1, bottom = -1;
 						var pixels = new int[size * size];
+						int left = size, top = size, right = -1, bottom = -1;
+						bool white = false, dark = false;
 						for (var y = 0; y < size; y++)
 							for (var x = 0; x < size; x++)
 							{
 								var c = picture.GetPixel(x, y);
 								pixels[y * size + x] = c.ToArgb();
-								if (c.A == 255)
-									colours.Add(c.ToArgb());
-								// The outline is as thin as a pixel at the smallest size, so its pixels are only partly covered.
-								if (c.A >= 100 && c.R < 80 && c.G < 80 && c.B < 80)
-									dark = true;
-								if (c.A == 255 && c.R > 180 && c.G < 140 && c.B < 140)
-									red = true;
-								if (c.A > 0)
-								{
-									left = Math.Min(left, x);
-									top = Math.Min(top, y);
-									right = Math.Max(right, x);
-									bottom = Math.Max(bottom, y);
-								}
+								if (c.A == 0)
+									continue;
+								white |= IsWhite(c);
+								// A line a pixel wide only partly covers most of its pixels.
+								dark |= c.A >= 100 && c.R < 80 && c.G < 80 && c.B < 80;
+								left = Math.Min(left, x);
+								top = Math.Min(top, y);
+								right = Math.Max(right, x);
+								bottom = Math.Max(bottom, y);
 							}
-						Assert.IsTrue(colours.Contains(Color.White.ToArgb()) && dark, name + ": not white outlined in black.");
-						Assert.AreEqual(look == CursorArt.Look.GrabbingHandStop, red, name + ": the stop sign is " + (red ? "" : "not ") + "there.");
-						var longer = Math.Max(right - left + 1, bottom - top + 1);
-						var wanted = windowsHand > 0 ? windowsHand : size * CursorArt.HandFill;
+						foreach (var corner in new[] { 0, size - 1, size * (size - 1), size * size - 1 })
+							Assert.AreEqual(0, Color.FromArgb(pixels[corner]).A, name + ": the picture reaches a corner.");
+						Assert.AreEqual(255, picture.GetPixel(size / 2, size / 2).A, name + ": the pointer's point, the middle of the picture, is not on the art.");
+						Assert.IsTrue(white, name + ": nothing is white.");
+						Assert.IsTrue(dark, name + ": not outlined in black.");
+						TestContext.WriteLine("{0}: {1} x {2} pixels, Windows' hand {3} tall", name, right - left + 1, bottom - top + 1, height);
 						if (look == CursorArt.Look.OpenHand)
 						{
-							Assert.IsTrue(Math.Abs(longer - wanted) <= 2, name + ": the hand is " + longer + " pixels, not " + wanted + ".");
-							Assert.IsTrue(Math.Abs((left + right) / 2.0 - (size - 1) / 2.0) <= 1.5 && Math.Abs((top + bottom) / 2.0 - (size - 1) / 2.0) <= 1.5, name + ": the hand is off the middle.");
+							Assert.AreEqual(height, bottom - top + 1, name + ": the hand is not as tall as Windows' hand.");
+							Assert.IsTrue(Math.Abs((left + right + 1) / 2f - size / 2f) <= 1 && Math.Abs((top + bottom + 1) / 2f - size / 2f) <= 1, name + ": the hand is off the middle.");
 						}
-						else
-							Assert.IsTrue(longer <= wanted + 2 && longer >= wanted / 2, name + ": the hand is " + longer + " pixels, more than " + wanted + " or under half of it.");
-						reach[look] = new Rectangle(left, top, right - left + 1, bottom - top + 1);
-						Assert.AreEqual(255, picture.GetPixel(size / 2, size / 2).A, name + ": the middle of the picture, the pointer's point, is not on the hand.");
+						var width = OutlineAcross(pixels, size, size / 2);
+						Assert.IsTrue(Math.Abs(width - WindowsOutline[size]) <= 0.25, name + ": the outline is " + width.ToString("0.00") + " pixels wide, not " + WindowsOutline[size] + " as Windows' hand's is.");
 						drawn.Add(pixels);
 					}
 				}
-				Assert.AreEqual(reach[CursorArt.Look.GrabbingHand], reach[CursorArt.Look.GrabbingHandStop], size + " px: the sign moves or enlarges the hand.");
-				if (windowsHand > 0)
-					SignStandsClearOnTheLowestRow(drawn[1], drawn[2], size);
-				for (var i = 0; i < drawn.Count; i++)
-					for (var j = i + 1; j < drawn.Count; j++)
-						Assert.IsFalse(drawn[i].SequenceEqual(drawn[j]), size + " px: pointers " + i + " and " + j + " are the same picture.");
+				Assert.IsFalse(drawn[0].SequenceEqual(drawn[1]), size + " px: the open and the closed hand are the same picture.");
 			}
+		}
+
+		[TestMethod, TestCategory("pad-images")]
+		[Description("The hands are made as tall as the hand Windows shows over a link now: the pointer scheme's hand at the pointer size, as its file holds it, not WinForms' own older hand")]
+		public void The_hands_take_their_height_from_the_hand_Windows_shows()
+		{
+			var size = SystemInformation.CursorSize.Width;
+			var file = Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\Cursors", "Hand", null) as string;
+			file = string.IsNullOrEmpty(file) ? AeroLink : Environment.ExpandEnvironmentVariables(file);
+			using (var windows = PointerPicture(file, size))
+			{
+				if (windows == null)
+					Assert.Inconclusive(file + " holds no 32-bit picture " + size + " pixels wide to compare with.");
+				Assert.AreEqual(RowsShowing(windows), CursorArt.WindowsHandHeight(size), "Not the height of " + file + " at " + size + " pixels.");
+			}
+		}
+
+		/// <summary>Windows' own hand over a link.</summary>
+		static readonly string AeroLink = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Cursors", "aero_link.cur");
+
+		/// <summary>The picture of the given width a pointer file holds, read from its bytes: a PNG or a 32-bit one; or null when it holds none.</summary>
+		static Bitmap PointerPicture(string file, int size)
+		{
+			if (!File.Exists(file))
+				return null;
+			var bytes = File.ReadAllBytes(file);
+			for (var i = 0; i < BitConverter.ToUInt16(bytes, 4); i++)
+			{
+				// Each picture is listed in 16 bytes after the first 6: its width, 0 meaning 256, then where its data is.
+				var entry = 6 + i * 16;
+				if ((bytes[entry] == 0 ? 256 : bytes[entry]) != size)
+					continue;
+				var offset = BitConverter.ToInt32(bytes, entry + 12);
+				if (bytes[offset] == 0x89 && bytes[offset + 1] == 'P')
+					using (var stream = new MemoryStream(bytes, offset, BitConverter.ToInt32(bytes, entry + 8)))
+					using (var png = new Bitmap(stream))
+						return new Bitmap(png);
+				if (BitConverter.ToUInt16(bytes, offset + 14) != 32)
+					return null;
+				// The rows are stored from the bottom up, each pixel as blue, green, red and alpha.
+				var start = offset + BitConverter.ToInt32(bytes, offset);
+				var picture = new Bitmap(size, size);
+				for (var y = 0; y < size; y++)
+					for (var x = 0; x < size; x++)
+						picture.SetPixel(x, size - 1 - y, Color.FromArgb(BitConverter.ToInt32(bytes, start + (y * size + x) * 4)));
+				return picture;
+			}
+			return null;
+		}
+
+		/// <summary>How many rows a picture's pixels that show at all take, from the first to the last.</summary>
+		static int RowsShowing(Bitmap picture)
+		{
+			int top = -1, bottom = -1;
+			for (var y = 0; y < picture.Height; y++)
+				for (var x = 0; x < picture.Width; x++)
+					if (picture.GetPixel(x, y).A > 0)
+					{
+						if (top < 0)
+							top = y;
+						bottom = y;
+						break;
+					}
+			return top < 0 ? 0 : bottom - top + 1;
+		}
+
+		static bool IsWhite(Color c)
+		{
+			return c.A == 255 && c.R == 255 && c.G == 255 && c.B == 255;
 		}
 
 		/// <summary>
-		/// Checks the stop sign on the closed hand made from Windows' hand: its middle within a pixel of the middle of the hand's
-		/// lowest row, and white below it in every column it covers, clear of the outline. The sign is where the stop pointer
-		/// differs from the closed hand by more than a trace.
+		/// How wide a hand's outline is at the right end of a row: from the picture's right edge in to the white fill, each pixel
+		/// counted by how much of it is black, its opacity times its darkness; or -1 when the row reaches no white.
 		/// </summary>
-		static void SignStandsClearOnTheLowestRow(int[] grab, int[] stop, int n)
+		static double OutlineAcross(int[] pixels, int n, int y)
 		{
-			var columns = new List<int>();
-			for (var x = 0; x < n; x++)
+			var width = 0.0;
+			for (var x = n - 1; x >= 0; x--)
 			{
-				var lowest = -1;
-				for (var y = 0; y < n; y++)
-				{
-					Color a = Color.FromArgb(grab[y * n + x]), b = Color.FromArgb(stop[y * n + x]);
-					if (Math.Abs(a.A - b.A) + Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) > 24)
-						lowest = y;
-				}
-				if (lowest < 0)
-					continue;
-				columns.Add(x);
-				Assert.IsTrue(CursorArtWindowsHandTest.White(stop[(lowest + 1) * n + x]), n + " px: the stop sign touches the outline below it in column " + x + ".");
+				var c = Color.FromArgb(pixels[y * n + x]);
+				if (IsWhite(c))
+					return width;
+				width += c.A / 255.0 * (1 - (c.R + c.G + c.B) / 765.0);
 			}
-			var bottom = Enumerable.Range(0, n).Last(y => Enumerable.Range(0, n).Any(x => Color.FromArgb(grab[y * n + x]).A >= 128));
-			var solid = Enumerable.Range(0, n).Where(x => Color.FromArgb(grab[bottom * n + x]).A >= 128).ToArray();
-			Assert.IsTrue(Math.Abs(columns.First() + columns.Last() - solid.First() - solid.Last()) <= 2, n + " px: the stop sign is off the middle of the hand's lowest row.");
+			return -1;
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
-		[Description("The pointers are made once for the pointer size the screen shows: the same three objects every time, each as large as Windows' own pointers, with its point in the middle of the picture, and made again with nothing left behind")]
+		[Description("The hands are made once for the pointer size the screen shows: the same two objects every time, each as large as Windows' own pointers, with its point in the middle of the picture, and made again with nothing left behind")]
 		public void Each_hand_is_made_once_with_its_point_in_the_middle()
 		{
 			Ui.OnUiThread(() =>
@@ -162,13 +197,10 @@ namespace x360ce.Tests
 				var size = SystemInformation.CursorSize.Width;
 				var open = CursorArt.OpenHand;
 				var grabbing = CursorArt.GrabbingHand;
-				var stop = CursorArt.GrabbingHandStop;
 				Assert.AreSame(open, CursorArt.OpenHand, "The open hand is made again on every ask.");
 				Assert.AreSame(grabbing, CursorArt.GrabbingHand, "The closed hand is made again on every ask.");
-				Assert.AreSame(stop, CursorArt.GrabbingHandStop, "The closed hand with a stop sign is made again on every ask.");
 				Assert.AreNotSame(open, grabbing);
-				Assert.AreNotSame(grabbing, stop);
-				foreach (var cursor in new[] { open, grabbing, stop })
+				foreach (var cursor in new[] { open, grabbing })
 				{
 					Assert.AreEqual(SystemInformation.CursorSize, cursor.Size, "The pointer is not as large as Windows' own pointers.");
 					ICONINFO info;
@@ -221,7 +253,6 @@ namespace x360ce.Tests
 						CursorArt.Release();
 						Assert.IsNotNull(CursorArt.OpenHand);
 						Assert.IsNotNull(CursorArt.GrabbingHand);
-						Assert.IsNotNull(CursorArt.GrabbingHandStop);
 					}
 					GC.Collect();
 					GC.WaitForPendingFinalizers();
@@ -233,7 +264,6 @@ namespace x360ce.Tests
 						CursorArt.Release();
 						Assert.IsNotNull(CursorArt.OpenHand);
 						Assert.IsNotNull(CursorArt.GrabbingHand);
-						Assert.IsNotNull(CursorArt.GrabbingHandStop);
 					}
 					GC.Collect();
 					GC.WaitForPendingFinalizers();
@@ -246,7 +276,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
-		[Description("Which pointer each state gets: the open hand over a chip with no button down, plain elsewhere, the closed hand while a button holds a chip, and the stop sign only where the place under the closed hand refuses the chip")]
+		[Description("Which pointer each state gets: the open hand over a chip with no button down, plain elsewhere, the closed hand while a button holds a chip, and Windows' prohibition sign only where the place under the pointer refuses the chip")]
 		public void Each_state_gets_its_pointer()
 		{
 			Ui.OnUiThread(() =>
@@ -256,7 +286,7 @@ namespace x360ce.Tests
 					{
 						var state = "over a chip " + overChip + ", takes " + takes;
 						Assert.AreEqual(overChip ? CursorArt.OpenHand : Cursors.Default, InputChipGroup.PointerFor(overChip, false, takes), "No button down, " + state);
-						Assert.AreSame(takes == false ? CursorArt.GrabbingHandStop : CursorArt.GrabbingHand, InputChipGroup.PointerFor(overChip, true, takes), "Button down, " + state);
+						Assert.AreSame(takes == false ? Cursors.No : CursorArt.GrabbingHand, InputChipGroup.PointerFor(overChip, true, takes), "Button down, " + state);
 					}
 			});
 		}
@@ -299,8 +329,8 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("ui")]
-		[Description("While a chip is in the air the feedback is the closed hand, with the stop sign only where the place under the pointer says it will not take the chip, and the system's own pointers are not used")]
-		public void The_feedback_in_the_air_is_the_closed_hand_and_the_stop_sign_where_refused()
+		[Description("While a chip is in the air the feedback is the closed hand, and Windows' prohibition sign only where the place under the pointer says it will not take the chip, and the default drag pointers are not used")]
+		public void The_feedback_in_the_air_is_the_closed_hand_and_the_prohibition_sign_where_refused()
 		{
 			Ui.OnUiThread(() =>
 			{
@@ -321,8 +351,8 @@ namespace x360ce.Tests
 							group.TakesAt = (point, payload) => takes;
 							var args = new GiveFeedbackEventArgs(DragDropEffects.Copy, true);
 							feedback.Invoke(group, new object[] { args });
-							Assert.IsFalse(args.UseDefaultCursors, "The system's pointers are used.");
-							var expected = takes == false ? CursorArt.GrabbingHandStop : CursorArt.GrabbingHand;
+							Assert.IsFalse(args.UseDefaultCursors, "The default drag pointers are used.");
+							var expected = takes == false ? Cursors.No : CursorArt.GrabbingHand;
 							Assert.AreEqual(expected.Handle, Cursor.Current.Handle, "Over a place that takes: " + takes);
 						}
 					}
