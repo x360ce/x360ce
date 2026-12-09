@@ -256,7 +256,7 @@ namespace x360ce.Tests
 			wheelRow.IsEnabled = false;
 			var unticked = DeviceRouting.Build(game, new[] { wheelRow, padRow }, new[] { ps }, devices);
 			var di = EngineSteps.UpdateDiStates(new DInputHelper());
-			di(null, game, null, ticked);
+			di(null, game, IntPtr.Zero, ticked);
 			// Held and forced, as a pass leaves a device whose tab's Force feedback enabled switch is on.
 			wheel.FFState = new ForceFeedbackState();
 			wheel.IsExclusiveMode = true;
@@ -266,7 +266,7 @@ namespace x360ce.Tests
 			var run = new SpringCalibration();
 			wheel.SpringCalibration = run;
 
-			di(null, game, null, unticked);
+			di(null, game, IntPtr.Zero, unticked);
 
 			Assert.IsNull(wheel.FFState, "An unticked device keeps its force state, so what it was playing goes on.");
 			Assert.IsNull(wheel.IsExclusiveMode, "An unticked device keeps its exclusive hold, so no other program can use it.");
@@ -278,7 +278,7 @@ namespace x360ce.Tests
 			var later = new ForceFeedbackState();
 			wheel.FFState = later;
 			wheel.IsExclusiveMode = true;
-			di(null, game, null, unticked);
+			di(null, game, IntPtr.Zero, unticked);
 			Assert.AreSame(later, wheel.FFState, "An unticked device is let go of again on a pass whose routing did not change.");
 			Assert.AreEqual(true, wheel.IsExclusiveMode, "An unticked device is let go of again on a pass whose routing did not change.");
 			// On the pass that sees the new routing, before anything is passed on or merged; the forces are stopped
@@ -318,7 +318,7 @@ namespace x360ce.Tests
 			var row = DeviceRoutingFixtures.Row(wheel.InstanceGuid, MapTo.Controller1, ps);
 			var ticked = DeviceRouting.Build(game, new[] { row }, new[] { ps }, devices);
 			var di = EngineSteps.UpdateDiStates(new DInputHelper());
-			di(null, game, null, ticked);
+			di(null, game, IntPtr.Zero, ticked);
 			wheel.FFState = new ForceFeedbackState();
 			wheel.IsExclusiveMode = true;
 			// Auto started on the wheel, as the Force Feedback page starts it.
@@ -326,7 +326,7 @@ namespace x360ce.Tests
 			wheel.SpringCalibration = run;
 			wheel.IsEnabled = false;
 
-			di(null, game, null, DeviceRouting.Build(game, new[] { row }, new[] { ps }, devices));
+			di(null, game, IntPtr.Zero, DeviceRouting.Build(game, new[] { row }, new[] { ps }, devices));
 
 			Assert.IsNull(wheel.FFState, "A device unticked on the Devices page keeps its force state, so what it was playing goes on.");
 			Assert.IsNull(wheel.IsExclusiveMode, "A device unticked on the Devices page keeps its exclusive hold.");
@@ -363,7 +363,7 @@ namespace x360ce.Tests
 			var named = new PadSetting { ForcePassThrough = "1", ForcePassThroughIndex = (place + 1).ToString(), PadSettingChecksum = Guid.NewGuid() };
 			var passing = DeviceRouting.Build(game, new[] { DeviceRoutingFixtures.Row(Guid.NewGuid(), MapTo.Controller2, named) }, new[] { named });
 			var helper = new DInputHelper();
-			EngineSteps.UpdateDiStates(helper)(null, game, null, reading);
+			EngineSteps.UpdateDiStates(helper)(null, game, IntPtr.Zero, reading);
 			var last = SharedForcePassThroughTest.LastPassedForce(helper);
 			var lastLarge = (byte[])typeof(DInputHelper).GetField(nameof(DInputHelper._lastLargeMotor), BindingFlags.NonPublic | BindingFlags.Instance).GetValue(helper);
 			lastLarge[1] = 200;
@@ -381,7 +381,7 @@ namespace x360ce.Tests
 			try
 			{
 				var pass = EngineSteps.RefreshAll(helper);
-				pass(null, null);
+				pass(null, IntPtr.Zero);
 				Assert.IsNull(wheel.FFState, "With no game, a device the last game forced goes on playing.");
 				Assert.IsNull(wheel.IsExclusiveMode, "With no game, a device the last game held stays held.");
 				Assert.IsTrue(run.IsFinished, "With no game, an Auto run on the last game's wheel goes on waiting.");
@@ -391,7 +391,7 @@ namespace x360ce.Tests
 				wheel.FFState = later;
 				wheel.IsExclusiveMode = true;
 				last[place] = 1;
-				pass(null, null);
+				pass(null, IntPtr.Zero);
 				Assert.AreSame(later, wheel.FFState, "With no game, the last game's devices are let go of on every pass.");
 				Assert.AreEqual(true, wheel.IsExclusiveMode, "With no game, the last game's devices are let go of on every pass.");
 				Assert.AreEqual(1, last[place], "With no game, a stop is passed on on every pass.");

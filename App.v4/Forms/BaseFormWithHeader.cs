@@ -151,12 +151,15 @@ namespace x360ce.App.Controls
 		/// </remarks>
 		private void UpdateIcon()
 		{
-			// Update interface from the same thread.
-			if (InvokeRequired)
+			// Update interface from the interface thread. Asked of the thread: the form's own InvokeRequired is false
+			// while it has no handle.
+			if (JocysCom.ClassLibrary.Controls.ControlsHelper.InvokeRequired)
 			{
 				JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(UpdateIcon);
 				return;
 			}
+			if (IsDisposed)
+				return;
 			bool value;
 			lock (TasksLock)
 				value = Tasks.Count > 0;

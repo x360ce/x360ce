@@ -155,7 +155,7 @@ namespace x360ce.App.DInput
 
 
 		/// <param name="routing">Which rows each controller reads and where each device's force comes from, for this pass.</param>
-		internal void UpdateDiStates(DirectInput manager, UserGame game, System.Windows.Forms.NativeWindow window, DeviceRouting routing)
+		internal void UpdateDiStates(DirectInput manager, UserGame game, IntPtr window, DeviceRouting routing)
 		{
 			// The devices on the game's ticked rows, found when the routing was built. Found here, the settings and
 			// devices lists would be copied on every pass, under the lock the interface holds while it draws a change.
@@ -315,19 +315,19 @@ namespace x360ce.App.DInput
 							// One the driver refused is not asked again until the device is let go of.
 							if (exclusiveRequired && ud.IsExclusiveMode == true && autoCenter.HasValue && ud.AutoCenter != autoCenter.Value && ud.AutoCenterPending != autoCenter)
 							{
-								Hold.Post(ud, HoldWorker.LiveAutoCenter, autoCenter, window.Handle, recording);
+								Hold.Post(ud, HoldWorker.LiveAutoCenter, autoCenter, window, recording);
 								goto handedToWorker;
 							}
 							// Exclusive mode required and the mode unknown or not exclusive: the hold is queued, and the device is read from the pass its hold ends.
 							if (exclusiveRequired && (!ud.IsExclusiveMode.HasValue || !ud.IsExclusiveMode.Value))
 							{
-								Hold.Post(ud, HoldWorker.Exclusive, autoCenter, window.Handle, recording);
+								Hold.Post(ud, HoldWorker.Exclusive, autoCenter, window, recording);
 								goto handedToWorker;
 							}
 							// Must be non exclusive and the mode unknown or exclusive: held again so that xinput.dll can control force feedback.
 							if (!exclusiveRequired && (!ud.IsExclusiveMode.HasValue || ud.IsExclusiveMode.Value))
 							{
-								Hold.Post(ud, HoldWorker.NonExclusive, null, window.Handle, recording);
+								Hold.Post(ud, HoldWorker.NonExclusive, null, window, recording);
 								goto handedToWorker;
 							}
 							step = Calling(recording, ud, "device.GetCurrentState()");
@@ -738,7 +738,7 @@ namespace x360ce.App.DInput
 		/// hub or the hold worker: a row not ready yet reads at rest.
 		/// </remarks>
 		/// <returns>True while DirectInput's Keyboard and Mouse are read from the hub.</returns>
-		bool UpdateKeyMouse(DeviceRouting routing, Options o, System.Windows.Forms.NativeWindow window)
+		bool UpdateKeyMouse(DeviceRouting routing, Options o, IntPtr window)
 		{
 			var hub = RawInput;
 			// The device list shows each keyboard and mouse only while the option is on.
@@ -772,7 +772,7 @@ namespace x360ce.App.DInput
 
 		/// <summary>Lets go of the Keyboard and the Mouse DirectInput offers, which the routing reads, on the hold worker.</summary>
 		/// <returns>True when none of them is held or with the worker.</returns>
-		bool ReleaseSystemKeyMouse(DeviceRouting routing, System.Windows.Forms.NativeWindow window)
+		bool ReleaseSystemKeyMouse(DeviceRouting routing, IntPtr window)
 		{
 			var ready = true;
 			var devices = routing.MappedDevices;
@@ -798,7 +798,7 @@ namespace x360ce.App.DInput
 				}
 				else if (ud.IsExclusiveMode != null)
 				{
-					Hold.RequestRelease(ud, window == null ? IntPtr.Zero : window.Handle, Recording);
+					Hold.RequestRelease(ud, window, Recording);
 					ud.IsExclusiveMode = null;
 					ready = false;
 				}

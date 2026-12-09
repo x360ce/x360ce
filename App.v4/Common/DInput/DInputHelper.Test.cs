@@ -22,7 +22,7 @@ namespace x360ce.App.DInput
 		/// The first pass of a test sends each virtual controller a neutral state, so nothing stays pressed in a game; after that
 		/// nothing is converted or sent, and the controllers keep the neutral state until the test ends.
 		/// </remarks>
-		void TestPass(DirectInput manager, System.Windows.Forms.NativeWindow window, DeviceTest test)
+		void TestPass(DirectInput manager, System.IntPtr window, DeviceTest test)
 		{
 			if (!test.VirtualNeutral)
 			{

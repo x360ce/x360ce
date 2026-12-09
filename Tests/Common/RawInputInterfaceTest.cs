@@ -494,7 +494,7 @@ namespace x360ce.Tests
 						// The wheel's Raw Input row, just added, is the one selected.
 						// Its DirectInput twin takes no force feedback, so the page says none reaches it.
 						var effect = (Label)pad.Controls.Find(nameof(PadControl.EffectDescriptionLabel), true).Single();
-						var note = PadControl.RawInputForceNote(rawWheel, SettingsManager.UserDevices.ItemsToArraySynchronized());
+						var note = PadControl.NoForceNote(rawWheel, SettingsManager.UserDevices.ItemsToArraySynchronized());
 						Assert.IsNotNull(note);
 						Assert.AreEqual(note, effect.Text, "The Force Feedback page does not say no force feedback reaches the Raw Input row.");
 						// The wheel's DirectInput twin is on Controller 3: the same wheel, so the page says it is shared.
@@ -523,18 +523,28 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("devices")]
-		[Description("The Force Feedback note is for Raw Input rows that no force feedback reaches: with no DirectInput twin that takes it")]
-		public void The_force_note_is_for_raw_input_rows_no_force_reaches()
+		[Description("The Force Feedback note is for rows that no force feedback reaches: a Raw Input row with no DirectInput twin that takes it, and a DirectInput row whose driver takes none")]
+		public void The_force_note_is_for_rows_no_force_reaches()
 		{
 			var raw = RawInputRow("Pad", PadPath);
 			var twin = DirectInputRow("Pad", PadPath);
-			Assert.IsNotNull(PadControl.RawInputForceNote(raw, new[] { raw, twin }), "No note for a Raw Input row whose twin takes no force feedback.");
-			twin.CapFlags = (int)DeviceFlags.ForceFeedback;
-			Assert.IsNull(PadControl.RawInputForceNote(raw, new[] { raw, twin }), "The note says no force reaches a Raw Input row whose twin carries it.");
-			Assert.IsNotNull(PadControl.RawInputForceNote(raw, new[] { raw }), "No note for a Raw Input row with no twin.");
-			Assert.IsNull(PadControl.RawInputForceNote(twin, new[] { raw, twin }), "A note for a DirectInput row.");
-			Assert.IsNull(PadControl.RawInputForceNote(new UserDevice { InputSourceType = (int)InputSourceType.DirectInput }, new UserDevice[0]));
-			Assert.IsNull(PadControl.RawInputForceNote(null, new UserDevice[0]));
+			Assert.IsNotNull(PadControl.NoForceNote(raw, new[] { raw, twin }), "No note for a Raw Input row whose twin takes no force feedback.");
+			twin.CapFlags = (int)(DeviceFlags.Attached | DeviceFlags.ForceFeedback);
+			Assert.IsNull(PadControl.NoForceNote(raw, new[] { raw, twin }), "The note says no force reaches a Raw Input row whose twin carries it.");
+			Assert.IsNotNull(PadControl.NoForceNote(raw, new[] { raw }), "No note for a Raw Input row with no twin.");
+			Assert.IsNull(PadControl.NoForceNote(twin, new[] { raw, twin }), "A note for a DirectInput row whose driver takes force feedback.");
+			// A PlayStation 4 controller on Windows' own driver: attached, but no force feedback.
+			var sony = DirectInputRow("Wireless Controller", PadPath);
+			sony.CapFlags = (int)DeviceFlags.Attached;
+			var sonyNote = PadControl.NoForceNote(sony, new[] { sony });
+			Assert.IsNotNull(sonyNote, "No note for a DirectInput row whose driver takes no force feedback.");
+			Assert.AreNotEqual(PadControl.NoForceNote(raw, new[] { raw }), sonyNote, "A DirectInput row is told Raw Input only reads.");
+			// A plugin device takes its force through its plugin.
+			sony.CapFlags = (int)(DeviceFlags.Attached | DeviceFlags.Emulated);
+			Assert.IsNull(PadControl.NoForceNote(sony, new[] { sony }), "A note for a plugin device.");
+			// Capabilities never read say nothing either way.
+			Assert.IsNull(PadControl.NoForceNote(new UserDevice { InputSourceType = (int)InputSourceType.DirectInput }, new UserDevice[0]));
+			Assert.IsNull(PadControl.NoForceNote(null, new UserDevice[0]));
 		}
 
 		#endregion

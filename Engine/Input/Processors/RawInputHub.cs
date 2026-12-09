@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Windows.Forms;
 
 namespace x360ce.Engine
 {
@@ -28,10 +27,11 @@ namespace x360ce.Engine
 	/// how far a mouse has moved, are kept. Input with no device behind it, which a program sends, is never read.
 	/// </para>
 	/// <para>
-	/// The window is a WinForms <see cref="NativeWindow"/>, which registers the window class, keeps the window
-	/// procedure alive and catches an exception thrown in it; the hub keeps that exception in <see cref="Error"/>. The
-	/// loop is GetMessage and DispatchMessage, so the thread carries none of Application.Run's OLE, idle or
-	/// Application.ThreadException handling.
+	/// The window is a plain Windows one, made through <see cref="RawInputNative.CreateHiddenWindow"/> and of no Windows
+	/// Forms class, whose procedure is a static delegate kept for the life of the process. The procedure catches an
+	/// exception thrown while a message is handled, so none unwinds through Windows, and the hub keeps it in
+	/// <see cref="Error"/>. The loop is GetMessage and DispatchMessage, so the thread carries none of Application.Run's
+	/// OLE, idle or Application.ThreadException handling.
 	/// </para>
 	/// <para>
 	/// Threads: <see cref="Start"/> and <see cref="Stop"/> from any thread but the hub's. <see cref="TryCopyState"/>
@@ -227,14 +227,15 @@ namespace x360ce.Engine
 		void Run(object state)
 		{
 			var ready = (ManualResetEventSlim)state;
-			var window = new HubWindow(this);
+			var window = IntPtr.Zero;
 			var registered = false;
+			threadHub = this;
 			try
 			{
 				try
 				{
-					window.CreateHandle(new CreateParams { Caption = "x360ce Raw Input", Parent = RawInputNative.HWND_MESSAGE });
-					if (!Register(window.Handle, RawInputNative.RIDEV_INPUTSINK | RawInputNative.RIDEV_DEVNOTIFY))
+					window = RawInputNative.CreateHiddenWindow(HubWindowClass, HubWindowProcedure, "x360ce Raw Input", 0, 0, RawInputNative.HWND_MESSAGE);
+					if (!Register(window, RawInputNative.RIDEV_INPUTSINK | RawInputNative.RIDEV_DEVNOTIFY))
 						throw new Win32Exception(Marshal.GetLastWin32Error());
 					registered = true;
 				}
@@ -245,7 +246,7 @@ namespace x360ce.Engine
 					Volatile.Write(ref startFailure, ex);
 					return;
 				}
-				Volatile.Write(ref windowHandle, window.Handle);
+				Volatile.Write(ref windowHandle, window);
 				ready.Set();
 				ApplyKeyMouse();
 				RawInputNative.MSG msg;
@@ -265,8 +266,9 @@ namespace x360ce.Engine
 				}
 				if (registered && !Register(IntPtr.Zero, RawInputNative.RIDEV_REMOVE))
 					Volatile.Write(ref error, new Win32Exception(Marshal.GetLastWin32Error()));
-				if (window.Handle != IntPtr.Zero)
-					window.DestroyHandle();
+				if (window != IntPtr.Zero)
+					RawInputNative.DestroyWindow(window);
+				threadHub = null;
 				RemoveAll();
 				ready.Set();
 			}
@@ -303,48 +305,66 @@ namespace x360ce.Engine
 			return RawInputNative.RegisterRawInputDevices(array, (uint)array.Length, (uint)Marshal.SizeOf(typeof(RawInputNative.RAWINPUTDEVICE)));
 		}
 
-		/// <summary>The hub's message-only window: hands each message to the hub, on the hub thread.</summary>
-		sealed class HubWindow : NativeWindow
+		/// <summary>The class of the hubs' message-only windows.</summary>
+		const string HubWindowClass = "x360ce.RawInputHub";
+
+		/// <summary>The hub windows' procedure. Static, so it lives as long as the window class that calls it.</summary>
+		static readonly RawInputNative.WndProc HubWindowProcedure = HubWindowMessage;
+
+		/// <summary>The hub whose window this thread made: the hub thread's own, set before the window is made and cleared once it is destroyed.</summary>
+		[ThreadStatic]
+		static RawInputHub threadHub;
+
+		/// <summary>Hands each message of a hub window to its hub, on the hub thread.</summary>
+		/// <remarks>
+		/// An exception thrown while a message is handled must not unwind through Windows' code that called this, so it
+		/// is kept in <see cref="Error"/>, where the program sees it, and the loop reads on.
+		/// </remarks>
+		static IntPtr HubWindowMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam)
 		{
-			readonly RawInputHub hub;
-
-			public HubWindow(RawInputHub hub)
+			var hub = threadHub;
+			if (hub != null)
 			{
-				this.hub = hub;
-			}
-
-			protected override void WndProc(ref Message m)
-			{
-				switch (m.Msg)
+				try
 				{
-					case RawInputNative.WM_INPUT:
-						hub.ReadInput(m.LParam);
-						break;
-					case RawInputNative.WM_INPUT_DEVICE_CHANGE:
-						if (m.WParam.ToInt64() == RawInputNative.GIDC_ARRIVAL)
-							hub.OnArrival(m.LParam);
-						else if (m.WParam.ToInt64() == RawInputNative.GIDC_REMOVAL)
-							hub.OnRemoval(m.LParam);
-						break;
-					case LayoutMessage:
-						hub.ApplyLayouts();
-						return;
-					case KeyMouseMessage:
-						hub.ApplyKeyMouse();
-						return;
-					case StopMessage:
-						RawInputNative.PostQuitMessage(0);
-						return;
+					if (hub.HandleMessage(msg, wParam, lParam))
+						return IntPtr.Zero;
 				}
-				// WM_INPUT needs DefWindowProc, which frees what Windows keeps for the input.
-				base.WndProc(ref m);
+				catch (Exception ex)
+				{
+					Volatile.Write(ref hub.error, ex);
+				}
 			}
+			// WM_INPUT needs DefWindowProc, which frees what Windows keeps for the input.
+			return RawInputNative.DefWindowProc(hWnd, msg, wParam, lParam);
+		}
 
-			/// <summary>Keeps an exception thrown while a message was handled, which NativeWindow catches, where the program sees it.</summary>
-			protected override void OnThreadException(Exception e)
+		/// <summary>Handles one message of the hub's window. Hub thread only.</summary>
+		/// <returns>True when the message is the hub's own and Windows is to do nothing more with it.</returns>
+		bool HandleMessage(int msg, IntPtr wParam, IntPtr lParam)
+		{
+			switch (msg)
 			{
-				Volatile.Write(ref hub.error, e);
+				case RawInputNative.WM_INPUT:
+					ReadInput(lParam);
+					return false;
+				case RawInputNative.WM_INPUT_DEVICE_CHANGE:
+					if (wParam.ToInt64() == RawInputNative.GIDC_ARRIVAL)
+						OnArrival(lParam);
+					else if (wParam.ToInt64() == RawInputNative.GIDC_REMOVAL)
+						OnRemoval(lParam);
+					return false;
+				case LayoutMessage:
+					ApplyLayouts();
+					return true;
+				case KeyMouseMessage:
+					ApplyKeyMouse();
+					return true;
+				case StopMessage:
+					RawInputNative.PostQuitMessage(0);
+					return true;
 			}
+			return false;
 		}
 
 		#endregion

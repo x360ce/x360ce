@@ -139,7 +139,7 @@ namespace x360ce.App.UiTree
 			d[nameof(PadControl) + "." + nameof(PadControl.ForceFeedbackGroupBox)] = new Text("Force feedback",
 				"Vibration settings shared by both motors.");
 			d[nameof(PadControl) + "." + nameof(PadControl.EffectDescriptionLabel)] = Live("Effect description",
-				"What the chosen effect type does, or, for a device read through Raw Input whose DirectInput side takes no force feedback, that none reaches it.");
+				"What the chosen effect type does, or, for a device whose driver takes no force feedback, or one read through Raw Input whose DirectInput side takes none, that none reaches it.");
 			d[nameof(PadControl) + "." + nameof(PadControl.ForceSourceGroupBox)] = new Text("Force source",
 				"Where the selected controller’s force comes from. Shown only while the controller, or its twin read through another source, is on another controller tab too.");
 			d[nameof(PadControl) + "." + nameof(PadControl.ForceSourceLabel)] = Live("Force source",

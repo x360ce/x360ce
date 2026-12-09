@@ -102,9 +102,12 @@ namespace x360ce.Tests
 			Ui.OnUiThread(() =>
 			{
 				var game = SettingsManager.CurrentGame;
+				var active = SettingsManager.ActiveGame;
 				var pad = new Engine.Data.UserDevice { InstanceGuid = System.Guid.NewGuid(), ProductName = "Logitech Cordless RumblePad 2", IsOnline = true };
 				var mapping = new Engine.Data.UserSetting { FileName = "x360ce.test.exe", MapTo = (int)Engine.MapTo.Controller1, InstanceGuid = pad.InstanceGuid };
 				SettingsManager.CurrentGame = new Engine.Data.UserGame { FileName = "x360ce.test.exe" };
+				// The list names what is mapped in the game emulated.
+				SettingsManager.UpdateActiveGame(SettingsManager.CurrentGame);
 				SettingsManager.UserDevices.Items.Add(pad);
 				SettingsManager.UserSettings.Items.Add(mapping);
 				try
@@ -141,6 +144,7 @@ namespace x360ce.Tests
 					SettingsManager.UserSettings.Items.Remove(mapping);
 					SettingsManager.UserDevices.Items.Remove(pad);
 					SettingsManager.CurrentGame = game;
+					SettingsManager.UpdateActiveGame(active);
 				}
 			});
 		}

@@ -125,8 +125,13 @@ namespace x360ce.App
 			{
 				if (e.PropertyName != nameof(Options.XInputEnabled))
 					return;
-				if (InvokeRequired)
-					BeginInvoke(new Action(UpdateEmulationStatus));
+				// Asked of the thread: the form's own InvokeRequired is false while it has no handle.
+				if (JocysCom.ClassLibrary.Controls.ControlsHelper.InvokeRequired)
+					JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(() =>
+					{
+						if (!IsDisposed)
+							UpdateEmulationStatus();
+					});
 				else
 					UpdateEmulationStatus();
 			};

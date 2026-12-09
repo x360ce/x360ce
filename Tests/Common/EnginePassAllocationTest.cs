@@ -156,7 +156,7 @@ namespace x360ce.Tests
 		{
 			if (_beside != null)
 				_beside();
-			_pass(null, null);
+			_pass(null, IntPtr.Zero);
 			_pacer.WaitMicroseconds((int)_helper.Frequency);
 		}
 

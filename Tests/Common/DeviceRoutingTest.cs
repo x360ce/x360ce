@@ -385,7 +385,7 @@ namespace x360ce.Tests
 			var xi = EngineSteps.UpdateXiStates(helper);
 			var di = EngineSteps.UpdateDiStates(helper);
 			xi(converting);
-			di(null, Game, null, passingOver);
+			di(null, Game, IntPtr.Zero, passingOver);
 			const int passes = 20000;
 			var converted = Allocations.FewestBytes(5, () =>
 			{
@@ -395,7 +395,7 @@ namespace x360ce.Tests
 			var passedOver = Allocations.FewestBytes(5, () =>
 			{
 				for (var i = 0; i < passes; i++)
-					di(null, Game, null, passingOver);
+					di(null, Game, IntPtr.Zero, passingOver);
 			});
 			Console.WriteLine("Bytes per pass: converting a row " + converted / (double)passes + ", passing over a device " + passedOver / (double)passes);
 			Assert.IsTrue(converted < passes,

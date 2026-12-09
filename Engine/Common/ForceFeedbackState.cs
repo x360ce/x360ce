@@ -531,6 +531,12 @@ namespace x360ce.Engine
             centeringDue = false;
         }
 
+        /// <summary>Takes an effect off the device by disposing it, which asks the device nothing and so cannot fail.</summary>
+        /// <remarks>
+        /// Never stopped first: a stop is a call to the device, and after the device was reset or opened again it
+        /// answers one for an effect it no longer knows with E_HANDLE; the effect would then stay, and fail again on
+        /// every later try.
+        /// </remarks>
         static void Dispose(ref Effect effect)
         {
             if (effect == null)
@@ -654,17 +660,9 @@ namespace x360ce.Engine
             MotorEffects drop, make;
             PlanEffects(motors, held, motorsRefused, motorsChanged || forceChanged || resend, out drop, out make);
             if ((drop & MotorEffects.Left) != 0)
-            {
-                effectL.Stop();
-                effectL.Dispose();
-                effectL = null;
-            }
+                Dispose(ref effectL);
             if ((drop & MotorEffects.Right) != 0)
-            {
-                effectR.Stop();
-                effectR.Dispose();
-                effectR = null;
-            }
+                Dispose(ref effectR);
             // From here on, whether the effects are made again.
             forceChanged = make != MotorEffects.None;
 
@@ -1189,20 +1187,10 @@ namespace x360ce.Engine
         /// <summary>Takes the spring and its damping off the device, to be made again when next needed.</summary>
         void DropSpring()
         {
-            if (effectS != null)
-            {
-                effectS.Stop();
-                effectS.Dispose();
-                effectS = null;
-                paramsS = null;
-            }
-            if (effectD != null)
-            {
-                effectD.Stop();
-                effectD.Dispose();
-                effectD = null;
-                paramsD = null;
-            }
+            Dispose(ref effectS);
+            paramsS = null;
+            Dispose(ref effectD);
+            paramsD = null;
             springMagnitude = 0;
             damperCoefficient = 0;
             springRefused = false;

@@ -1936,7 +1936,7 @@ namespace x360ce.App
 			Issues.OnChangeIssue.Changed();
 			// Ahead of the check below, which skips the rest while the window is minimised, as it is while a game
 			// runs. Only the device thread's call asks: the same change comes through here again on the interface thread.
-			if (InvokeRequired)
+			if (ControlsHelper.InvokeRequired)
 				ControlsHelper.BeginInvoke(NoteMappedDeviceChanges);
 			lock (LockFormEvents)
 			{
@@ -1944,13 +1944,15 @@ namespace x360ce.App
 				if (!FormEventsEnabled)
 					return;
 			}
-			// Make sure method is executed on the same thread as this control.
-			if (InvokeRequired)
+			// Make sure method is executed on the interface thread. Asked of the thread, not of the form, whose own
+			// InvokeRequired is false while it has no handle, which would run the rest on the device thread.
+			if (ControlsHelper.InvokeRequired)
 			{
-				var method = new EventHandler<EventArgs>(DHelper_DevicesUpdated);
-				BeginInvoke(method, new object[] { sender, e });
+				ControlsHelper.BeginInvoke(() => DHelper_DevicesUpdated(sender, e));
 				return;
 			}
+			if (IsDisposed)
+				return;
 			SettingsManager.RefreshDeviceIsOnlineValueOnSettings(SettingsManager.UserSettings.Items.ToArray());
 			ShowDevicesRead();
 			// A controller arriving or leaving changes which XInput place everything holds, so the
@@ -2057,7 +2059,8 @@ namespace x360ce.App
 		private void InterfaceTimer_Tick(object sender, EventArgs e)
 		{
 			var helper = Global.DHelper;
-			if (!FormEventsEnabled || Program.IsClosing || helper == null)
+			// A window whose handle is gone or being made again cannot take the status bar's text.
+			if (!FormEventsEnabled || Program.IsClosing || helper == null || IsDisposed || !IsHandleCreated || RecreatingHandle)
 				return;
 			var hz = helper.CurrentUpdateFrequency;
 			if (hz != _shownUpdateFrequency)

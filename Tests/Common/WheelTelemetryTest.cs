@@ -1367,7 +1367,7 @@ namespace x360ce.Tests
 					live.Source = "Forza Data Out";
 					TelemetryProviderStub.NextSample = live;
 
-					helper.UpdateDiStates(null, game, null, withConsumer);
+					helper.UpdateDiStates(null, game, IntPtr.Zero, withConsumer);
 					Assert.AreEqual(1, TelemetryProviderStub.ActiveInstances, "Provider must open lazily when a ticked consumer is active.");
 					Assert.IsTrue((bool)hasActiveProp.GetValue(helper));
 					Assert.IsNotNull(TelemetryConsumerStub.LastCreated);
@@ -1376,18 +1376,18 @@ namespace x360ce.Tests
 					Assert.AreEqual(7.25f, TelemetryConsumerStub.LastCreated.LastTelemetry.PitchDeg, 0.01f);
 
 					// 2. Zero allocations on the 1000 Hz engine path while consumer receives live telemetry.
-					helper.UpdateDiStates(null, game, null, withConsumer); // prime second SourceState swap
+					helper.UpdateDiStates(null, game, IntPtr.Zero, withConsumer); // prime second SourceState swap
 					const int calls = 5000;
 					var allocated = Allocations.FewestBytes(5, () =>
 					{
 						for (var i = 0; i < calls; i++)
-							helper.UpdateDiStates(null, game, null, withConsumer);
+							helper.UpdateDiStates(null, game, IntPtr.Zero, withConsumer);
 					});
 					Assert.IsTrue(allocated < calls, "Consumer engine path allocated " + allocated + " bytes over " + calls + " passes.");
 
 					// 3. No fresh sample -> consumer receives WheelTelemetry.Neutral.
 					TelemetryProviderStub.EmitFresh = false;
-					helper.UpdateDiStates(null, game, null, withConsumer);
+					helper.UpdateDiStates(null, game, IntPtr.Zero, withConsumer);
 					Assert.IsTrue(float.IsNaN(TelemetryConsumerStub.LastCreated.LastTelemetry.SpeedKmh), "Idle telemetry must deliver Neutral speed (NaN).");
 					Assert.IsTrue(float.IsNaN(TelemetryConsumerStub.LastCreated.LastTelemetry.PitchDeg), "Idle telemetry must deliver Neutral pitch (NaN).");
 
@@ -1395,18 +1395,18 @@ namespace x360ce.Tests
 					TelemetryProviderStub.EmitFresh = true;
 					live.TimestampMs = Math.Max(1, WheelTelemetryMath.MonotonicNowMs() - WheelTelemetryMath.StaleMs - WheelTelemetryMath.DecayMs - 500);
 					TelemetryProviderStub.NextSample = live;
-					helper.UpdateDiStates(null, game, null, withConsumer);
+					helper.UpdateDiStates(null, game, IntPtr.Zero, withConsumer);
 					Assert.IsTrue(float.IsNaN(TelemetryConsumerStub.LastCreated.LastTelemetry.SpeedKmh), "Stale telemetry must deliver Neutral speed (NaN).");
 					Assert.IsTrue(float.IsNaN(TelemetryConsumerStub.LastCreated.LastTelemetry.PitchDeg), "Stale telemetry must deliver Neutral pitch (NaN).");
 
 					// 4. Unticking the consumer device releases the provider so sockets close immediately.
-					helper.UpdateDiStates(null, game, null, withoutConsumer);
+					helper.UpdateDiStates(null, game, IntPtr.Zero, withoutConsumer);
 					Assert.AreEqual(0, TelemetryProviderStub.ActiveInstances, "Provider must be disposed once no wheel or consumer is active.");
 					Assert.IsFalse((bool)hasActiveProp.GetValue(helper));
 
 					// 5. Telemetry disabled -> consumer receives Neutral and provider never opens.
 					x360ce.App.SettingsManager.Options.WheelTelemetryEnabled = false;
-					helper.UpdateDiStates(null, game, null, withConsumer);
+					helper.UpdateDiStates(null, game, IntPtr.Zero, withConsumer);
 					Assert.AreEqual(0, TelemetryProviderStub.ActiveInstances, "Provider must stay closed while telemetry is disabled.");
 					Assert.IsTrue(float.IsNaN(TelemetryConsumerStub.LastCreated.LastTelemetry.PitchDeg));
 				}

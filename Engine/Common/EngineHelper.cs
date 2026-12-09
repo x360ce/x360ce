@@ -228,6 +228,13 @@ namespace x360ce.Engine
 				if (Pictures.TryGetValue(name, out picture))
 					return picture;
 				picture = new System.Drawing.Bitmap(GetResourceStream(name));
+				// A paint let in on this thread while the picture loaded may have kept it already: callers hold that one.
+				System.Drawing.Bitmap kept;
+				if (Pictures.TryGetValue(name, out kept))
+				{
+					picture.Dispose();
+					return kept;
+				}
 				Pictures.Add(name, picture);
 				return picture;
 			}

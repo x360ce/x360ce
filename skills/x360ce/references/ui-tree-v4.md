@@ -1,6 +1,6 @@
 # X360 Controller Emulator navigation tree
 
-Version 4.33.72.0, built 2026-12-09.
+Version 4.33.76.0, built 2026-12-09.
 Written by the program itself, so it describes the build it came from.
 Regenerate with `x360ce.exe /ExportUi=<folder>`.
 
@@ -262,7 +262,7 @@ not shown in this state of the program.
 [Button]    │   │   │   │   │   ├── About the motors                                    # Shows what each motor is used for, their measured speeds, and what the multipliers mean.
 [List]      │   │   │   │   │   ├── Motor periods                                       # Sets both motor periods to the measured motors played this many times slower; 4x suits most wheels. Greyed out under Constant, which has no period.
 [Slider]    │   │   │   │   │   ├── Overall strength 0..100                             # Strength of force feedback. Range is 0 to 100. Default is 100.
-[Label]     │   │   │   │   │   └── Effect description                                  # What the chosen effect type does, or, for a device read through Raw Input whose DirectInput side takes no force feedback, that none reaches it.
+[Label]     │   │   │   │   │   └── Effect description                                  # What the chosen effect type does, or, for a device whose driver takes no force feedback, or one read through Raw Input whose DirectInput side takes none, that none reaches it.
 [Button]    │   │   │   │   ├── Defaults                                                # Puts every setting on this page back to its default.
 [Section]   │   │   │   │   ├── Force source (hidden)                                   # Where the selected controller’s force comes from. Shown only while the controller, or its twin read through another source, is on another controller tab too.
 [Label]     │   │   │   │   │   └── Force source                                        # Which controller tab’s settings shape the controller’s force, the lowest enabled tab it is on, and which controllers’ force it plays: on several, the strongest of each motor. Or why no force reaches it. On every other tab the settings that shape the force are greyed out.

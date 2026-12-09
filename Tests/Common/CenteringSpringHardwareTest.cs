@@ -135,6 +135,7 @@ namespace x360ce.Tests
 					// The first state pushes the wheel out with its motor, so the new one has somewhere to bring it home from.
 					var first = new ForceFeedbackState();
 					first.SetDeviceForces(ud, device, ps, full, true);
+					SendRange(first, ud);
 					SpringFor(first, device, pacer, 1500);
 					// Let go of as the engine lets go of a device its routing drops, and held again as one routed again.
 					first.StopDeviceForces();
@@ -189,6 +190,21 @@ namespace x360ce.Tests
 			ud.DevProductId = device.Properties.ProductId;
 			ud.HidDevicePath = device.Properties.InterfacePath;
 			return ud;
+		}
+
+		/// <summary>Sends the wheel the range its spring counts degrees against, as the device thread does, and gives the wheel time to turn to it.</summary>
+		/// <remarks>
+		/// The wheel turns the last range it was sent until it is unplugged: 200 degrees from power-up, or from
+		/// <see cref="WheelHardwareTest"/>. Left there, the spring is four and a half times steeper than set and the wheel
+		/// swings through the centre. Sent alone, without the wheel's own centering, which the device thread switches with it
+		/// and would hold the wheel against every push made here.
+		/// </remarks>
+		static void SendRange(ForceFeedbackState ff, UserDevice ud)
+		{
+			if (!LogitechWheel.SupportsRange(ud.DevVendorId, ud.DevProductId))
+				return;
+			Assert.IsTrue(LogitechWheel.SetRange(ud.HidDevicePath, ff.RangeDegrees), "The wheel did not take the range report.");
+			Thread.Sleep(500);
 		}
 
 		/// <summary>Holds the device as the program does while its spring is on: exclusively, with the device's own centring off, which left on holds the wheel against every push made here.</summary>
@@ -317,6 +333,7 @@ namespace x360ce.Tests
 					var ff = new ForceFeedbackState();
 					Assert.IsTrue(ff.SetDeviceForces(ud, device, ps, silence, true), "The device offered no actuator.");
 					Assert.IsTrue(ff.SpringAxisIndex >= 0, "The spring found no axis to read.");
+					SendRange(ff, ud);
 					var actuator = ud.DeviceObjects.First(x => x.Flags.HasFlag(DeviceObjectTypeFlags.ForceFeedbackActuator));
 					var pushParameters = WheelHardwareTest.PushParameters(actuator.ObjectId);
 					var pushForce = new ConstantForce();

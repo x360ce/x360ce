@@ -173,11 +173,11 @@ namespace x360ce.Tests
 			Assert.IsTrue(plan > 0, "The state does not decide through PlanEffects with the refusals it remembers.");
 			Assert.IsFalse(source.Contains("if (paramsL != null && effectL == null)") || source.Contains("if (paramsR != null && effectR == null)"),
 				"A missing effect still makes the pair again whatever the pad answered before.");
-			var dispose = source.IndexOf("effectL.Dispose();");
+			var dispose = source.IndexOf("Dispose(ref effectL);", plan);
 			var makeLeft = source.IndexOf("effectL = CreateEffect(device, GUID_Force, paramsL, out _);");
 			var makeRight = source.IndexOf("effectR = CreateEffect(device, GUID_Force, paramsR, out _);");
 			Assert.IsTrue(plan < dispose && dispose < makeLeft && makeLeft < makeRight,
-				"The held effects are not stopped and disposed, as planned, before new ones are made.");
+				"The held effects are not disposed, as planned, before new ones are made.");
 			var rememberLeft = source.IndexOf("motorsRefused |= MotorEffects.Left;");
 			var rememberRight = source.IndexOf("motorsRefused |= MotorEffects.Right;");
 			Assert.IsTrue(rememberLeft > makeLeft && rememberLeft < makeRight && rememberRight > makeRight,
@@ -190,7 +190,7 @@ namespace x360ce.Tests
 			var changeBlock = source.IndexOf("GUID_Force = ForceFeedbackDriver.EffectFor(");
 			Assert.IsTrue(forgetAll < source.IndexOf('}', changeBlock),
 				"A refusal is forgotten on every force update, not only after a new type or new motors.");
-			foreach (var step in new[] { "effectL.Stop();", "effectL.Dispose();", "effectR.Stop();", "effectR.Dispose();" })
+			foreach (var step in new[] { "Dispose(ref effectL);", "Dispose(ref effectR);" })
 			{
 				var at = source.IndexOf(step, plan);
 				Assert.IsTrue(at > plan && at < makeLeft, "The plan's " + step + " is not done before the new effects are made.");

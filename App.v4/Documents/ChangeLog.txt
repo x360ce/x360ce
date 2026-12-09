@@ -1,5 +1,8 @@
-﻿## [4.33.72.0] - 2026-12-09
+﻿## [4.33.76.0] - 2026-12-09
 
+- Fixed: A rare crash while the window closes.
+- Fixed: The program no longer crashes while drawing the controller picture.
+- Fixed: Force feedback works again after a controller resets.
 - Fixed: Stick and trigger charts follow buttons, D-Pad directions and button formulas, and fade if nothing moves them.
 - Fixed: Scroll bars no longer flicker while dragged.
 - Fixed: The UI Hz button on the status bar has the same rounded shape in both themes.
@@ -71,6 +74,7 @@
 - Added: A Raw Input option for keyboards and mice, off by default.
 - Added: Save Preset and Load Preset use YAML, XML, JSON and SDL files.
 - Added: Click a percentage box beside a slider to type its value.
+- Added: The Force Feedback page says when a controller's driver takes no vibration, as a PS4 or PS5 pad's does.
 
 ## [4.32.25.0] - 2026-11-29
 

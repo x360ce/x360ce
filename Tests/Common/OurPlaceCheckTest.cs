@@ -131,6 +131,9 @@ namespace x360ce.Tests
 						pad.InitPadData();
 						form.Show();
 						var trigger = pad.Controls.Find("LeftTriggerValueLabel", true).Single();
+						// A part whose box maps nothing shows nought whatever is pressed, so the trigger is mapped.
+						var box = (ComboBox)pad.Controls.Find("LeftTriggerComboBox", true).Single();
+						box.SelectedIndex = box.Items.Add("Axis 3");
 						helper.XiPlaceForPad[1] = 0;
 						update.Invoke(pad, null);
 						Application.DoEvents();

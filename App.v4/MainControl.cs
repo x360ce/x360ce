@@ -386,10 +386,14 @@ namespace x360ce.App
 		{
 			if (IsDisposed)
 				return;
-			if (InvokeRequired)
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (ControlsHelper.InvokeRequired)
 			{
-				if (IsHandleCreated)
-					BeginInvoke((Action)(() => UpdateGameLaunchButton()));
+				ControlsHelper.BeginInvoke(() =>
+				{
+					if (!IsDisposed)
+						UpdateGameLaunchButton();
+				});
 				return;
 			}
 			UpdateGameLaunchButton();

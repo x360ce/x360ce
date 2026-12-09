@@ -3127,10 +3127,14 @@ namespace x360ce.App.Controls
 		{
 			if (IsDisposed)
 				return;
-			if (InvokeRequired)
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (ControlsHelper.InvokeRequired)
 			{
-				if (IsHandleCreated)
-					BeginInvoke((Action)UpdateWheelTelemetryPluginUi);
+				ControlsHelper.BeginInvoke(() =>
+				{
+					if (!IsDisposed)
+						UpdateWheelTelemetryPluginUi();
+				});
 				return;
 			}
 			UpdateWheelTelemetryPluginUi();
@@ -4332,11 +4336,14 @@ namespace x360ce.App.Controls
 		/// </remarks>
 		public void RefreshPlaces()
 		{
-			if (InvokeRequired)
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (ControlsHelper.InvokeRequired)
 			{
-				BeginInvoke((Action)RefreshPlaces);
+				ControlsHelper.BeginInvoke(RefreshPlaces);
 				return;
 			}
+			if (IsDisposed)
+				return;
 			MappedDevicesDataGridView.AutoResizeColumn(XInputPlaceColumn.Index);
 			MappedDevicesDataGridView.Invalidate();
 		}
@@ -4846,10 +4853,10 @@ namespace x360ce.App.Controls
 			var pad = (int)MappedTo - 1;
 			var route = ForceRoute(routing, ud);
 			otherTabShapesForce = route != null && route.SettingsPad >= 0 && route.SettingsPad != pad;
-			// Only for a controller on another tab too. A Raw Input device that no force reaches is not shown it either:
+			// Only for a controller on another tab too. A device that no force reaches is not shown it either:
 			// the effect description already says so.
 			var shared = ud != null && OtherTabs(setting).Length > 0
-				&& RawInputForceNote(ud, SettingsManager.UserDevices.ItemsToArraySynchronized()) == null;
+				&& NoForceNote(ud,SettingsManager.UserDevices.ItemsToArraySynchronized()) == null;
 			ControlsHelper.SetText(ForceSourceLabel, "{0}", shared ? ForceSourceNote(pad, route) : string.Empty);
 			ForceSourceGroupBox.Visible = shared;
 			UpdateForceControls();
@@ -4880,37 +4887,50 @@ namespace x360ce.App.Controls
 			return string.Join(Environment.NewLine + Environment.NewLine, lines);
 		}
 
-		/// <summary>What the Force Feedback page says for a device read through Raw Input that no force feedback reaches, or null.</summary>
+		/// <summary>What the Force Feedback page says for a device that no force feedback reaches, or null.</summary>
 		/// <remarks>
 		/// Raw Input only reads, so a Raw Input device's force goes through its DirectInput twin (<see cref="UserDevice.ForceTwin"/>),
-		/// and the note is for one with no twin that takes it, such as an Xbox controller. Pass Through goes to an XInput
-		/// place, not through the device's source, so it reaches an Xbox controller from either row.
+		/// and the note is for one with no twin that takes it, such as an Xbox controller. A DirectInput device gets the note
+		/// when its driver declares no force feedback, as Windows' own driver for a PlayStation 4 or 5 controller does; a
+		/// device whose capabilities were never read does not, nor does a plugin device, which takes its force through its
+		/// plugin. Pass Through goes to an XInput place, not through the device's source, so it reaches an Xbox controller
+		/// from either row.
 		/// </remarks>
 		/// <param name="devices">The devices listed, among which the twin is looked for.</param>
-		public static string RawInputForceNote(UserDevice ud, IEnumerable<UserDevice> devices)
+		public static string NoForceNote(UserDevice ud, IEnumerable<UserDevice> devices)
 		{
-			return ud != null && ud.InputSource == InputSourceType.RawInput && ud.ForceTwin(devices) == null
-				? UiLanguage.T("PadControl.RawInputForceNote",
-					"No vibration or wheel forces reach this controller: Raw Input only reads, and its DirectInput side takes none. Pass Through reaches an Xbox controller.")
+			if (ud == null)
+				return null;
+			if (ud.InputSource == InputSourceType.RawInput)
+				return ud.ForceTwin(devices) == null
+					? UiLanguage.T("PadControl.RawInputForceNote",
+						"No vibration or wheel forces reach this controller: Raw Input only reads, and its DirectInput side takes none. Pass Through reaches an Xbox controller.")
+					: null;
+			var caps = (SharpDX.DirectInput.DeviceFlags)ud.CapFlags;
+			return ud.IsDirectInput && caps != 0
+				&& !caps.HasFlag(SharpDX.DirectInput.DeviceFlags.Emulated)
+				&& !caps.HasFlag(SharpDX.DirectInput.DeviceFlags.ForceFeedback)
+				? UiLanguage.T("PadControl.DirectInputForceNote",
+					"No vibration or wheel forces reach this controller: its driver takes none through DirectInput. Pass Through reaches an Xbox controller.")
 				: null;
 		}
 
-		bool _showingRawInputForceNote;
+		bool _showingNoForceNote;
 
-		/// <summary>Shows what the chosen effect type does, or <see cref="RawInputForceNote"/> in its place for a Raw Input device.</summary>
+		/// <summary>Shows what the chosen effect type does, or <see cref="NoForceNote"/> in its place for a device no force reaches.</summary>
 		/// <remarks>Written when the effect type changes and when another device is selected, so neither leaves the other's text.</remarks>
 		void UpdateEffectDescription()
 		{
-			var note = RawInputForceNote(GetSelectedDevice(), SettingsManager.UserDevices.ItemsToArraySynchronized());
+			var note = NoForceNote(GetSelectedDevice(), SettingsManager.UserDevices.ItemsToArraySynchronized());
 			if (note != null)
 			{
-				_showingRawInputForceNote = true;
+				_showingNoForceNote = true;
 				EffectDescriptionLabel.Text = note;
 				return;
 			}
-			if (_showingRawInputForceNote)
+			if (_showingNoForceNote)
 			{
-				_showingRawInputForceNote = false;
+				_showingNoForceNote = false;
 				EffectDescriptionLabel.Text = string.Empty;
 			}
 			if (ForceTypeComboBox.SelectedItem == null)

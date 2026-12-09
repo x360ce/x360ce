@@ -101,13 +101,15 @@ namespace x360ce.App.Controls
 
 		void ws_SearchSummariesCompleted(object sender, SoapHttpClientEventArgs e)
 		{
-			// Make sure method is executed on the same thread as this control.
-			if (InvokeRequired)
+			// Make sure method is executed on the interface thread. Asked of the thread: the control's own
+			// InvokeRequired is false while it has no handle.
+			if (JocysCom.ClassLibrary.Controls.ControlsHelper.InvokeRequired)
 			{
-				var method = new EventHandler<SoapHttpClientEventArgs>(ws_SearchSummariesCompleted);
-				BeginInvoke(method, new object[] { sender, e });
+				JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(() => ws_SearchSummariesCompleted(sender, e));
 				return;
 			}
+			if (IsDisposed)
+				return;
 			// Detach event handler so resource could be released.
 			var ws = (WebServiceClient)sender;
 			ws.SearchSettingsCompleted -= ws_SearchSummariesCompleted;

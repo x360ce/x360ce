@@ -53,8 +53,13 @@ namespace x360ce.App.Controls
 				return;
 			if (IsDisposed)
 				return;
-			if (InvokeRequired)
-				BeginInvoke((Action)ShowMapped);
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (JocysCom.ClassLibrary.Controls.ControlsHelper.InvokeRequired)
+				JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(() =>
+				{
+					if (!IsDisposed)
+						ShowMapped();
+				});
 			else
 				ShowMapped();
 		}
@@ -203,11 +208,14 @@ namespace x360ce.App.Controls
 		/// <summary>Reads the machine again, for when a controller has arrived or left.</summary>
 		public void ReloadPlaces()
 		{
-			if (InvokeRequired)
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (JocysCom.ClassLibrary.Controls.ControlsHelper.InvokeRequired)
 			{
-				BeginInvoke((Action)ReloadPlaces);
+				JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(ReloadPlaces);
 				return;
 			}
+			if (IsDisposed)
+				return;
 			Refresh_Click(null, null);
 		}
 

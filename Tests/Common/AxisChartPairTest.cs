@@ -355,7 +355,7 @@ namespace x360ce.Tests
 				SettingsManager.UpdateCurrentGame(game);
 				DeviceRouting.Refresh();
 				var pass = EngineSteps.RefreshAll(helper);
-				pass(null, null);
+				pass(null, IntPtr.Zero);
 				Assert.IsNotNull(ud.SourceState, "The Test Controller was not read, so the test shows nothing.");
 				var plugin = helper.GetPluginDevice(ud.InstanceGuid);
 				var steer = (Action<int, int>)Delegate.CreateDelegate(typeof(Action<int, int>), plugin, "Steer");
@@ -373,7 +373,7 @@ namespace x360ce.Tests
 						Assert.AreSame(row, pad.GetSelectedSetting(), "The Test Controller's row is not selected, so the test shows nothing.");
 						// The first update, while no pass runs.
 						steer(6144, 57213);
-						pass(null, null);
+						pass(null, IntPtr.Zero);
 						Update(pad);
 						var lastX = CheckStick("Before the engine runs, Left Stick X", pad.LeftThumbXUserControl, false, 6144, faults);
 						CheckStick("Before the engine runs, Left Stick Y", pad.LeftThumbYUserControl, true, 57213, faults);
@@ -390,7 +390,7 @@ namespace x360ce.Tests
 									while (Volatile.Read(ref stop) == 0)
 									{
 										steer(random.Next(ushort.MaxValue + 1), random.Next(ushort.MaxValue + 1));
-										pass(null, null);
+										pass(null, IntPtr.Zero);
 										Interlocked.Increment(ref passes);
 										if (Volatile.Read(ref paced) != 0)
 											pacer.Wait(1);

@@ -74,13 +74,13 @@ namespace x360ce.Tests
 			UserDevice ud;
 			DeviceRouting routing;
 			var read = Reading(out ud, out routing);
-			read(null, Game, null, routing);
+			read(null, Game, IntPtr.Zero, routing);
 			var first = ud.SourceState;
-			read(null, Game, null, routing);
+			read(null, Game, IntPtr.Zero, routing);
 			var second = ud.SourceState;
 			Assert.AreNotSame(first, second, "The poll wrote into the state shown until then.");
 			Assert.AreSame(first, ud.OldSourceState);
-			read(null, Game, null, routing);
+			read(null, Game, IntPtr.Zero, routing);
 			Assert.AreSame(first, ud.SourceState, "A third poll made a new state rather than filling the one from two polls ago.");
 			Assert.AreSame(second, ud.OldSourceState);
 			// A DirectInput device is read into its own two reserved states in turn, the same way.
@@ -100,12 +100,12 @@ namespace x360ce.Tests
 			DeviceRouting routing;
 			var read = Reading(out ud, out routing);
 			for (var i = 0; i < 10; i++)
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 			const int passes = 20000;
 			var allocated = Allocations.FewestBytes(5, () =>
 			{
 				for (var i = 0; i < passes; i++)
-					read(null, Game, null, routing);
+					read(null, Game, IntPtr.Zero, routing);
 			});
 			Console.WriteLine("Bytes per poll: " + allocated / (double)passes);
 			Assert.IsTrue(allocated < passes,

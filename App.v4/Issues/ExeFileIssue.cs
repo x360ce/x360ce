@@ -98,13 +98,14 @@ namespace x360ce.App.Issues
 				}
 				WinAPI.RunElevatedAsync(newFile.FullName, null);
 				//Close this instance because we have an elevated instance
-				Application.Exit();
+				// A fix runs on a worker thread, and the windows close on the interface thread.
+				JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(Application.Exit);
 			}
 			else if (FixType == FixRunElevated)
 			{
 				WinAPI.RunElevatedAsync(Application.ExecutablePath, null);
 				// This instance ends because an elevated one takes over.
-				Application.Exit();
+				JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(Application.Exit);
 			}
 		}
 	}

@@ -745,10 +745,10 @@ namespace x360ce.App.Controls
 		{
 			if (IsDisposed)
 				return;
-			if (InvokeRequired)
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (ControlsHelper.InvokeRequired)
 			{
-				if (IsHandleCreated)
-					BeginInvoke((Action)ShowSelectedGamePlugins);
+				ControlsHelper.BeginInvoke(ShowSelectedGamePlugins);
 				return;
 			}
 			ShowSelectedGamePlugins();
