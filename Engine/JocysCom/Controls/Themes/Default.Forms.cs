@@ -1158,16 +1158,16 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				label.TextChanged += Label_FontChanged;
 				FitLabel(label, state);
 			}
-			// A tool bar without a renderer of its own is drawn as the WPF programs draw one, and a status bar by the theme,
-			// both in both themes: Windows draws a status bar's buttons with pictures of its own, in another shape. The
-			// system renderer draws a checked button with the Windows colours, so in the dark theme a menu is drawn by a
-			// professional one. Each is made anew because it keeps the colours it worked out.
+			// A tool bar without a renderer of its own is drawn as the WPF programs draw one, and a menu or a status bar by
+			// the theme, in both themes: Windows draws a status bar's buttons with pictures of its own, in another shape, and
+			// the system renderer draws a checked button with the Windows colours. Each is made anew because it keeps the
+			// colours it worked out.
 			if (control is ToolStrip strip && state.RenderMode != ToolStripRenderMode.Custom)
 			{
 				var wpf = IsWpfToolBar(strip);
 				if (wpf)
 					strip.Renderer = new WpfToolStripRenderer();
-				else if (IsDark || (strip is StatusStrip && !SystemInformation.HighContrast))
+				else if (!SystemInformation.HighContrast)
 					strip.Renderer = new ThemeToolStripRenderer();
 				else
 					strip.RenderMode = state.RenderMode;
@@ -1965,8 +1965,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		}
 
 		/// <summary>
-		/// Whether a control is drawn as the WPF programs draw it, which the light theme does too, or is a status bar, which the
-		/// theme draws in both themes; a label for its disabled text.
+		/// Whether a control is drawn as the WPF programs draw it, which the light theme does too, or is a menu or a status bar,
+		/// which the theme draws in both themes; a label for its disabled text.
 		/// </summary>
 		static bool DrawnAsWpf(Control control)
 		{
@@ -1977,7 +1977,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				return PaintsGrid(grid, state);
 			return PaintsTabs(control)
 				|| (control is TabPage && PaintsTabs(control.Parent))
-				|| (control is ToolStrip strip && (IsWpfToolBar(strip) || (strip is StatusStrip && !SystemInformation.HighContrast)))
+				|| (control is ToolStrip && !SystemInformation.HighContrast)
 				|| PaintsGroupBox(control)
 				|| PaintsComboBox(control)
 				|| PaintsProgress(control)
@@ -2288,8 +2288,8 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		}
 
 		/// <summary>
-		/// Draws a menu in the dark theme and a status bar in both, as Windows Forms' professional renderer draws them: a status
-		/// bar plain in its own colour, the line along its top and the lines beside its labels in the theme's line colour
+		/// Draws a menu and a status bar, in both themes, as Windows Forms' professional renderer draws them: a status bar
+		/// plain in its own colour, the line along its top and the lines beside its labels in the theme's line colour
 		/// (BorderDark), as every other line of the theme, where Windows draws them in its own greys, and its buttons filled as
 		/// a tool bar's (<see cref="FillFace"/>), so they have one shape in both themes.
 		/// </summary>
