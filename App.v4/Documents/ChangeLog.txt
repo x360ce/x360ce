@@ -1,5 +1,6 @@
-﻿## [4.33.71.0] - 2026-12-09
+﻿## [4.33.72.0] - 2026-12-09
 
+- Fixed: Stick and trigger charts follow buttons, D-Pad directions and button formulas, and fade if nothing moves them.
 - Fixed: Scroll bars no longer flicker while dragged.
 - Fixed: The UI Hz button on the status bar has the same rounded shape in both themes.
 - Fixed: The Back, Start and Guide buttons have the same names in every language.

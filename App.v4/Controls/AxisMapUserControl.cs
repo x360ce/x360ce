@@ -107,7 +107,8 @@ namespace x360ce.App.Controls
 
 		/// <summary>
 		/// Greys out the dead zones and the sensitivity, which only a stick, pedal or slider row uses: a button row sends
-		/// full travel and a formula row works out its own value. The chart stays, so a formula's curve is still drawn.
+		/// full travel and a formula row works out its own value. The chart stays, so a formula's curve is still drawn, and
+		/// any other line is drawn straight, as the settings greyed out shape nothing the row sends.
 		/// </summary>
 		public void SetTuningEnabled(bool enabled)
 		{
@@ -124,6 +125,7 @@ namespace x360ce.App.Controls
 			foreach (var control in controls)
 				control.Enabled = enabled;
 			UpdateHeader();
+			RefreshBackgroundImageAsync();
 		}
 		bool _TuningEnabled = true;
 
@@ -365,9 +367,12 @@ namespace x360ce.App.Controls
 			var curveColor = Color.Empty;
 			Invoke(new Action(() =>
 			{
-				deadZone = (int)DeadZoneNumericUpDown.Value;
-				antiDeadZone = (int)AntiDeadZoneNumericUpDown.Value;
-				sensitivity = (int)SensitivityNumericUpDown.Value;
+				if (_TuningEnabled)
+				{
+					deadZone = (int)DeadZoneNumericUpDown.Value;
+					antiDeadZone = (int)AntiDeadZoneNumericUpDown.Value;
+					sensitivity = (int)SensitivityNumericUpDown.Value;
+				}
 				curveColor = AppHelper.ChartCurveColor;
 			}));
 			var chart = AppHelper.ChartBounds(MainPictureBox);

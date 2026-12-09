@@ -482,10 +482,7 @@ namespace x360ce.App.Controls
 			var ps = setting == null ? null : GetSelectedPadSetting();
 			var maps = ps == null ? null : ps.Maps;
 			for (var c = 0; c < _AxisCharts.Length; c++)
-			{
-				var target = _AxisCharts[c].TargetType;
-				_ChartReadings[c].Find(maps == null ? null : maps.FirstOrDefault(x => x.Target == target), target, routing, row);
-			}
+				_ChartReadings[c].Find(maps, _AxisCharts[c].TargetType, routing, row);
 			if (!CopyOnePass(helper, (int)MappedTo - 1, SettingsManager.Options.GetXInputStates, routing, row, setting))
 				return;
 			newState = _Copied.State;
@@ -550,7 +547,9 @@ namespace x360ce.App.Controls
 		/// chart used to be skipped entirely for one: the picture froze at whatever it last showed
 		/// while the controller picture beside it kept moving. The formula is asked which control it
 		/// reads, and that control's travel is the across of the chart, exactly as a plain mapping's
-		/// own control is. A row the pass did not convert keeps the point it shows.
+		/// own control is. A row with no travel of its own, a button, a POV's direction or a formula of buttons alone, and a
+		/// stick a direction moved after its own control, show what the row made where the straight line gives it. A row
+		/// whose mappings send nothing is faded. A row the pass did not convert keeps the point it shows.
 		/// </remarks>
 		/// <param name="chart">Chart for this row.</param>
 		/// <param name="reading">Where the chart's reading comes from, and what the pass copied.</param>
@@ -559,8 +558,14 @@ namespace x360ce.App.Controls
 		{
 			var map = reading.Map;
 			chart.SetExpression(map == null ? null : map.Expression);
-			chart.SetNothingToShow(map == null);
+			chart.SetNothingToShow(reading.Nothing);
 			chart.SetTuningEnabled(map != null && map.Expression == null && (map.IsAxis || map.IsSlider));
+			if (reading.Nothing)
+			{
+				// Nothing read and nothing made: the numbers a tab with no device shows.
+				chart.DrawPoint(0, 0, false, false);
+				return;
+			}
 			if (!reading.HasInput)
 				return;
 			int produced;
@@ -590,8 +595,18 @@ namespace x360ce.App.Controls
 				default:
 					return;
 			}
+			// The line follows the field's own axis or slider, inverted as it is.
+			var invert = map.IsInverted && (map.IsAxis || map.IsSlider);
+			var input = reading.Input;
+			if (!reading.Travel)
+			{
+				// What the row made, where the straight line gives it, on the chart's own scale.
+				input = trigger ? produced * (ushort.MaxValue / byte.MaxValue) : produced - short.MinValue;
+				if (invert)
+					input = ushort.MaxValue - input;
+			}
 			// A trigger on a control that reports movement reads the half past its middle, as the engine reads it.
-			chart.DrawPoint(reading.Input, produced, map.IsInverted, map.IsHalf || trigger && reading.Moving);
+			chart.DrawPoint(input, produced, invert, map.IsHalf || trigger && reading.Moving);
 		}
 
 		/// <summary>The trigger and stick charts, each drawn for the target its <see cref="AxisMapUserControl.TargetType"/> names.</summary>
@@ -600,13 +615,19 @@ namespace x360ce.App.Controls
 		/// <summary>For each of <see cref="_AxisCharts"/>, where its reading comes from and what the last pass copied gave it.</summary>
 		ChartReading[] _ChartReadings;
 
-		/// <summary>Where a trigger or stick chart's reading comes from, worked out from the row's mapping, and the reading one pass gave it.</summary>
+		/// <summary>Where a trigger or stick chart's reading comes from, worked out from the row's mappings, and the reading one pass gave it.</summary>
 		sealed class ChartReading
 		{
-			/// <summary>The row's mapping for the chart's target, or null when it maps none.</summary>
+			/// <summary>The row's mapping in the chart's own field, or null when the row has no mappings.</summary>
 			public Map Map;
 
-			/// <summary>The axis or slider read, counted from one, or 0 when the row reads none for the chart: no mapping, a button, a POV, or a formula of buttons alone.</summary>
+			/// <summary>The row's other mappings that move the chart's target, a stick's directions, in the order Step 3 applies them after <see cref="Map"/>.</summary>
+			readonly List<Map> _Directions = new List<Map>();
+
+			/// <summary>True when none of the row's mappings for the chart's target sends anything: each is empty, or a whole POV, which Step 3 sends nothing for.</summary>
+			public bool Nothing;
+
+			/// <summary>The axis or slider read, counted from one, or 0 when the field has no travel to read: no mapping, a button, a POV, or a formula of buttons alone.</summary>
 			public int Index;
 
 			/// <summary>True when a slider is read, false for an axis.</summary>
@@ -624,31 +645,56 @@ namespace x360ce.App.Controls
 			/// <summary>True when the pass copied converted the row and gave the chart a reading.</summary>
 			public bool HasInput;
 
-			/// <summary>The reading the engine converted, 0 to 65535.</summary>
+			/// <summary>
+			/// True when <see cref="Input"/> is the travel of the field's own control, which the engine sent; false when the row
+			/// has no travel of its own, or a direction moved the stick after it, so what the row made is shown instead.
+			/// </summary>
+			public bool Travel;
+
+			/// <summary>The reading the engine converted, 0 to 65535, while <see cref="Travel"/> is true.</summary>
 			public int Input;
 
 			/// <summary>True when the control reports movement rather than where it is.</summary>
 			public bool Moving;
 
 			/// <summary>Works out where the chart's reading comes from, as Step 3 reads it.</summary>
-			/// <param name="map">The row's mapping for the chart's target, or null.</param>
+			/// <param name="maps">The row's mappings, in the order Step 3 applies them, or null when it has none.</param>
 			/// <param name="target">The chart's target.</param>
 			/// <param name="routing">The routing the engine converts by.</param>
 			/// <param name="row">The row's place in its <see cref="DeviceRouting.Rows"/>, or -1 when it is not routed.</param>
-			public void Find(Map map, TargetType target, DeviceRouting routing, int row)
+			public void Find(List<Map> maps, TargetType target, DeviceRouting routing, int row)
 			{
-				Map = map;
+				Map = null;
+				_Directions.Clear();
+				Nothing = true;
 				Index = 0;
 				Slider = false;
 				Other = false;
 				Named = null;
 				Stick = null;
-				if (map == null)
+				if (maps == null)
 					return;
-				if (map.Expression != null)
+				// The target's own field comes first, then a stick's directions.
+				foreach (var map in maps)
 				{
-					var swept = MapExpressionUnits.GetSweptSource(map.Expression);
-					// A formula of buttons alone has no travel to show, so there is nothing to place.
+					if (map.Target != target)
+						continue;
+					var sends = map.Expression != null
+						|| map.Index != 0 && (map.IsButton || map.IsAxis || map.IsSlider || map.Type == MapType.DPOVButton);
+					if (sends)
+						Nothing = false;
+					if (Map == null)
+						Map = map;
+					else if (sends)
+						_Directions.Add(map);
+				}
+				var field = Map;
+				if (field == null)
+					return;
+				if (field.Expression != null)
+				{
+					var swept = MapExpressionUnits.GetSweptSource(field.Expression);
+					// A formula of buttons alone has no travel to read.
 					if (!swept.HasValue)
 						return;
 					var source = swept.Value;
@@ -659,10 +705,10 @@ namespace x360ce.App.Controls
 				}
 				else
 				{
-					if (!map.IsAxis && !map.IsSlider)
+					if (!field.IsAxis && !field.IsSlider)
 						return;
-					Index = map.Index;
-					Slider = map.IsSlider;
+					Index = field.Index;
+					Slider = field.IsSlider;
 				}
 				// A stick the Mouse page sets is read from the stick's state, plain and formula alike, as Step 3 reads it.
 				var left = target == TargetType.LeftThumbX || target == TargetType.LeftThumbY;
@@ -678,8 +724,16 @@ namespace x360ce.App.Controls
 			public void Copy(SourceState input, UserDevice device)
 			{
 				HasInput = false;
-				if (input == null || Index <= 0)
+				if (input == null || Nothing)
 					return;
+				// No travel of its own, or a direction Step 3 applies after it moved the stick: what the row made is shown.
+				if (Index <= 0 || Moved(input))
+				{
+					Travel = false;
+					Moving = false;
+					HasInput = true;
+					return;
+				}
 				// Read as Step 3 reads it: on a stick the Mouse page sets, the stick's state.
 				var state = Other ? DInputHelper.GetDeviceState(Named) : Stick?.State ?? input;
 				if (state == null)
@@ -691,7 +745,27 @@ namespace x360ce.App.Controls
 				var moving = !Other && Map.Expression == null && ((Slider ? device.DiRelativeSliderMask : device.DiRelativeAxisMask) & (1 << (Index - 1))) != 0;
 				Input = value;
 				Moving = moving;
+				Travel = true;
 				HasInput = true;
+			}
+
+			/// <summary>
+			/// True when one of the stick's directions moves it this pass: a button or a POV's direction held, read from the
+			/// device's state as Step 3 reads it, an inverted button while it is released, or a control or formula read every pass.
+			/// </summary>
+			bool Moved(SourceState input)
+			{
+				foreach (var map in _Directions)
+				{
+					if (map.Expression != null || map.IsAxis || map.IsSlider)
+						return true;
+					var pov = (map.Index - 1) / 4;
+					if (map.IsButton
+						? ConvertHelper.IsButtonPressed(input.Buttons, map.Index, map.IsInverted)
+						: pov < input.Povs.Length && ConvertHelper.IsPovDirectionPressed(input.Povs[pov], (map.Index - 1) % 4))
+						return true;
+				}
+				return false;
 			}
 		}
 
