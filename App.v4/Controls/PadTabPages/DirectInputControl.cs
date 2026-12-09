@@ -47,9 +47,8 @@ namespace x360ce.App.Controls
 		internal DataTable DiPovsTable;
 		DataTable DiEffectsTable;
 
-		/// <summary>The narrowest a value cell of the state lists is, and the room the theme keeps before a list's first column, at 100 %.</summary>
+		/// <summary>The narrowest a value cell of the state lists is, at 100 %.</summary>
 		const int CellWidth = 33;
-		const int FirstColumnRoom = 4;
 
 		/// <summary>The lists of values read from the device: each is as wide as its columns.</summary>
 		DataGridView[] ValueGrids => new[] { DiAxisDataGridView, DiSlidersDataGridView, DiPovsDataGridView };
@@ -66,7 +65,7 @@ namespace x360ce.App.Controls
 			CreateEffectsTable();
 			DiButtonsDataGridView.Rows.Add("");
 			DiButtonsDataGridView.ClearSelection();
-			var room = (int)Math.Round(FirstColumnRoom * ControlsHelper.DpiScale);
+			var room = FormsTheme.Pixels(FormsTheme.GridFirstColumnRoom);
 			foreach (var grid in ValueGrids)
 			{
 				foreach (DataGridViewColumn column in grid.Columns)
@@ -133,7 +132,7 @@ namespace x360ce.App.Controls
 		/// <summary>Lets the state grids' columns fit the next device's values, narrower ones too.</summary>
 		void ReleaseStateColumns()
 		{
-			var width = (int)Math.Round(CellWidth * ControlsHelper.DpiScale);
+			var width = FormsTheme.Pixels(CellWidth);
 			foreach (var grid in ValueGrids)
 				foreach (DataGridViewColumn column in grid.Columns)
 					column.MinimumWidth = width;

@@ -22,7 +22,7 @@ namespace x360ce.App.Controls
 			AutoScaleDimensions = new SizeF(6F, 13F);
 			ResumeLayout(false);
 			// The pictures stay square at the screen's scale: scaled by the font, a row is scaled more down than across.
-			var side = (int)Math.Round(24 * ControlsHelper.DpiScale);
+			var side = FormsTheme.Pixels(24);
 			ButtonImagePictureBox.Size = new Size(side, side);
 			ArrowPictureBox.Size = new Size(side, side);
 			LayoutPanel.Layout += LayoutPanel_Layout;

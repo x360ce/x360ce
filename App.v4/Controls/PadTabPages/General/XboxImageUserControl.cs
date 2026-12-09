@@ -186,7 +186,7 @@ namespace x360ce.App.Controls
 		/// </remarks>
 		public override Size GetPreferredSize(Size proposedSize)
 		{
-			return new Size((int)Math.Round(DisplayWidth * ControlsHelper.DpiScale), 0);
+			return new Size(FormsTheme.Pixels(DisplayWidth), 0);
 		}
 
 		/// <summary>

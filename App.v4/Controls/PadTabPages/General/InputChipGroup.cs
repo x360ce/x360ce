@@ -1,5 +1,6 @@
 using JocysCom.ClassLibrary;
 using JocysCom.ClassLibrary.Controls;
+using JocysCom.ClassLibrary.Controls.Themes;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -52,21 +53,16 @@ namespace x360ce.App.Controls
 		public event EventHandler DragStarted;
 		public event EventHandler DragEnded;
 
-		/// <summary>
-		/// The room between chips, the window's one gap between items, and the room round its caption across and above and
-		/// below, in device-independent pixels.
-		/// </summary>
-		const int Gap = 8;
-		const int PadX = 4;
-		const int PadY = 4;
-
 		int _Columns = 1;
 		Font _ValueFont;
 		int _ChipWidth;
 		int _ChipHeight;
 		int _ValueHeight;
 
-		/// <summary><see cref="Gap"/>, <see cref="AppHelper.CornerRadius"/> and <see cref="PadX"/> in this screen's pixels, set as the chips are laid out.</summary>
+		/// <summary>
+		/// The room between chips, the rounding of their corners and the room round a caption on every side, in this screen's
+		/// pixels, set as the chips are laid out.
+		/// </summary>
 		int _Gap, _Radius, _PadX;
 		InputChip _Pressed;
 		Point _PressedAt;
@@ -131,11 +127,11 @@ namespace x360ce.App.Controls
 		/// </summary>
 		void Relayout()
 		{
-			var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
-			_Gap = (int)Math.Round(Gap * scale);
-			_Radius = (int)Math.Round(AppHelper.CornerRadius * scale);
-			_PadX = (int)Math.Round(PadX * scale);
-			_ChipHeight = Font.Height + (int)Math.Round(PadY * scale) * 2;
+			// The chips stand the window's one gap apart, rounded and padded round their captions as a button is.
+			_Gap = FormsTheme.Pixels(FormsTheme.ItemGap);
+			_Radius = FormsTheme.Pixels(FormsTheme.CornerRadius);
+			_PadX = FormsTheme.Pixels(FormsTheme.ButtonPadding);
+			_ChipHeight = Font.Height + _PadX * 2;
 			_ChipWidth = ChipWidth();
 			_Columns = Math.Max(1, (ClientSize.Width - Padding.Horizontal + _Gap) / (_ChipWidth + _Gap));
 			_ValueHeight = ShowsValues ? ValueFont.Height + 2 : 0;
@@ -191,7 +187,7 @@ namespace x360ce.App.Controls
 				var face = new Rectangle(cell.X, cell.Y, cell.Width, _ChipHeight);
 				var marked = chip == _Dragging || chip.Lit;
 				var back = chip == _Dragging ? PadControlImager.LightColor(NavImageType.Record) : chip.Lit ? PadControlImager.LightColor(NavImageType.Active) : SystemColors.ControlLight;
-				using (var path = AppHelper.RoundedRectangle(new Rectangle(face.X, face.Y, face.Width - 1, face.Height - 1), _Radius))
+				using (var path = FormsTheme.RoundedRectangle(new Rectangle(face.X, face.Y, face.Width - 1, face.Height - 1), _Radius))
 				using (var brush = new SolidBrush(back))
 					g.FillPath(brush, path);
 				// The status colours are as light in both themes, so the text on them is the light theme's.

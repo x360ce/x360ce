@@ -2212,8 +2212,8 @@ namespace x360ce.App
 			win = new Forms.ErrorReportForm();
 			ControlsHelper.CheckTopMost(win);
 			// In pixels at 100%, so enlarged with the screen as the window's own sizes are.
-			var scale = ControlsHelper.DpiScale;
-			win.Width = Math.Min((int)Math.Round(1450 * scale), Screen.FromControl(this).WorkingArea.Width - (int)Math.Round(200 * scale));
+			win.Width = Math.Min(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(1450),
+				Screen.FromControl(this).WorkingArea.Width - JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(200));
 			// Suspend displaying cloud queue results, because ShowDialog locks UI upates in the back.
 			Global.DHelper.Stop();
 			FormEventsEnabled = false;

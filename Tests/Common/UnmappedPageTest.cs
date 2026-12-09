@@ -620,7 +620,7 @@ namespace x360ce.Tests
 									}
 									// Rounded as the boxes beside it are: each corner shows what is behind the list, and a radius in, the list.
 									var behind = AppHelper.ColorBehind(grid).ToArgb();
-									var radius = (int)Math.Round(AppHelper.CornerRadius * scale);
+									var radius = FormsTheme.Pixels(FormsTheme.CornerRadius);
 									foreach (var corner in new[] { new Point(0, 0), new Point(grid.Width - 1, 0), new Point(0, grid.Height - 1), new Point(grid.Width - 1, grid.Height - 1) })
 									{
 										var inside = new Point(corner.X == 0 ? radius : corner.X - radius, corner.Y == 0 ? radius : corner.Y - radius);
@@ -680,7 +680,7 @@ namespace x360ce.Tests
 							var grey = FormsTheme.GetColor("BackgroundDark");
 							var slack = Math.Max(1, (int)Math.Round(scale));
 							// The rounded corners show what is behind a list, blended into the grey: they are not text.
-							var corner = (int)Math.Round(AppHelper.CornerRadius * scale);
+							var corner = FormsTheme.Pixels(FormsTheme.CornerRadius);
 							var fits = 0;
 							foreach (var grid in new[] { page.DiAxisDataGridView, page.DiSlidersDataGridView, page.DiPovsDataGridView })
 							{

@@ -164,13 +164,12 @@ namespace x360ce.App.Controls
 			if (value && !BusyLoadingCircle.Active)
 			{
 				// In pixels, so enlarged with the screen like the box the circle is drawn in.
-				var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
 				BusyLoadingCircle.Color = Color.SteelBlue;
-				BusyLoadingCircle.InnerCircleRadius = (int)Math.Round(12 * scale);
+				BusyLoadingCircle.InnerCircleRadius = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(12);
 				BusyLoadingCircle.NumberSpoke = 100;
-				BusyLoadingCircle.OuterCircleRadius = (int)Math.Round(18 * scale);
+				BusyLoadingCircle.OuterCircleRadius = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(18);
 				BusyLoadingCircle.RotationSpeed = 10;
-				BusyLoadingCircle.SpokeThickness = (int)Math.Round(3 * scale);
+				BusyLoadingCircle.SpokeThickness = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(3);
 				BusyLoadingCircle.Active = value;
 				BusyLoadingCircle.Visible = value;
 			}

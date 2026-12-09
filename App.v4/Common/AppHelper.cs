@@ -13,6 +13,7 @@ using System.Security.Principal;
 using x360ce.Engine.Data;
 using SharpDX.XInput;
 using JocysCom.ClassLibrary.Win32;
+using JocysCom.ClassLibrary.Controls.Themes;
 using x360ce.App.ViGEm;
 using x360ce.App.DInput;
 
@@ -756,22 +757,6 @@ namespace x360ce.App
 
 		static readonly Dictionary<string, Bitmap> StatusIcons = new Dictionary<string, Bitmap>();
 
-		/// <summary>The rounding of the corners of a box the program draws (a chart, a chip, a switch), in device-independent pixels, as the theme rounds its own controls.</summary>
-		public const int CornerRadius = 4;
-
-		/// <summary>The outline of a rectangle with its corners rounded by the radius given, in pixels.</summary>
-		public static GraphicsPath RoundedRectangle(Rectangle r, int radius)
-		{
-			var d = radius * 2;
-			var path = new GraphicsPath();
-			path.AddArc(r.Left, r.Top, d, d, 180, 90);
-			path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-			path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-			path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-			path.CloseFigure();
-			return path;
-		}
-
 		/// <summary>Puts the check boxes of a list, and the titles over them, at the left of their cells, as the text of the other columns is.</summary>
 		public static void AlignCheckBoxColumnsLeft(System.Windows.Forms.DataGridView grid)
 		{
@@ -953,9 +938,7 @@ namespace x360ce.App
 		/// </summary>
 		public static System.Windows.Forms.Padding ScaledPadding(int left, int top, int right, int bottom)
 		{
-			var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
-			return new System.Windows.Forms.Padding((int)Math.Round(left * scale), (int)Math.Round(top * scale),
-				(int)Math.Round(right * scale), (int)Math.Round(bottom * scale));
+			return new System.Windows.Forms.Padding(FormsTheme.Pixels(left), FormsTheme.Pixels(top), FormsTheme.Pixels(right), FormsTheme.Pixels(bottom));
 		}
 
 		/// <summary>
@@ -992,7 +975,7 @@ namespace x360ce.App
 		/// <summary>Where a chart stands inside its box: the box less the room round it.</summary>
 		public static Rectangle ChartBounds(System.Windows.Forms.Control box)
 		{
-			var room = (int)Math.Round(ChartPadding * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+			var room = FormsTheme.Pixels(ChartPadding);
 			return new Rectangle(room, room, Math.Max(1, box.Width - room * 2), Math.Max(1, box.Height - room * 2));
 		}
 
@@ -1006,9 +989,9 @@ namespace x360ce.App
 		{
 			var smoothing = g.SmoothingMode;
 			g.SmoothingMode = SmoothingMode.AntiAlias;
-			var corner = (int)Math.Round(CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+			var corner = FormsTheme.Pixels(FormsTheme.CornerRadius);
 			using (var face = new SolidBrush(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.FrameFace(box)))
-			using (var path = RoundedRectangle(new Rectangle(0, 0, box.Width - 1, box.Height - 1), corner))
+			using (var path = FormsTheme.RoundedRectangle(new Rectangle(0, 0, box.Width - 1, box.Height - 1), corner))
 				g.FillPath(face, path);
 			g.SmoothingMode = smoothing;
 		}
@@ -1024,11 +1007,11 @@ namespace x360ce.App
 			var offset = g.PixelOffsetMode;
 			g.SmoothingMode = SmoothingMode.AntiAlias;
 			g.PixelOffsetMode = PixelOffsetMode.Half;
-			var corner = (int)Math.Round(CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+			var corner = FormsTheme.Pixels(FormsTheme.CornerRadius);
 			var bounds = new Rectangle(0, 0, control.Width, control.Height);
 			var behind = ColorBehind(control);
 			using (var corners = new GraphicsPath(FillMode.Alternate))
-			using (var face = RoundedRectangle(bounds, corner))
+			using (var face = FormsTheme.RoundedRectangle(bounds, corner))
 			using (var brush = new SolidBrush(behind))
 			{
 				corners.AddRectangle(bounds);

@@ -280,8 +280,8 @@ namespace x360ce.Tests
 		{
 			var app = System.IO.Path.Combine(Ui.RepoRoot.FullName, "App.v4");
 			var own = System.IO.Directory.GetFiles(app, "*.cs", System.IO.SearchOption.AllDirectories)
-				.Where(x => !x.Contains(@"\bin\") && !x.Contains(@"\obj\") && !x.EndsWith("AppHelper.cs"))
-				.Where(x => System.IO.File.ReadAllText(x).Contains("AppHelper.RoundedRectangle(") && !System.IO.File.ReadAllText(x).Contains("AppHelper.CornerRadius"))
+				.Where(x => !x.Contains(@"\bin\") && !x.Contains(@"\obj\"))
+				.Where(x => System.IO.File.ReadAllText(x).Contains("FormsTheme.RoundedRectangle(") && !System.IO.File.ReadAllText(x).Contains("FormsTheme.CornerRadius"))
 				.Select(x => x.Substring(app.Length + 1))
 				.ToList();
 			Assert.AreEqual(0, own.Count, "These round a shape by a radius of their own: " + string.Join(", ", own));
@@ -306,7 +306,7 @@ namespace x360ce.Tests
 							grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
 							var behind = AppHelper.ColorBehind(grid);
 							var face = picture.GetPixel(grid.Width / 2, grid.Height / 2);
-							var size = (int)Math.Round(AppHelper.CornerRadius * 3 * ControlsHelper.DpiScale);
+							var size = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.CornerRadius * 3);
 							var shown = new[]
 							{
 								CornerShown(picture, 0, 0, 1, 1, size, behind, face),

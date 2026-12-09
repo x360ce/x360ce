@@ -1,4 +1,5 @@
 ﻿using JocysCom.ClassLibrary.Controls;
+using JocysCom.ClassLibrary.Controls.Themes;
 using JocysCom.ClassLibrary.Controls.UiTree;
 using System;
 using System.Collections.Generic;
@@ -187,8 +188,7 @@ namespace x360ce.App.Controls
 			var navigateUrl = url.Substring(0, url.Length - pql) + "/Security/Login.aspx?ShowLogin=0&ShowReset=0";
 			var form = new WebBrowserForm();
 			// In pixels at 100%, so enlarged with the screen as the window's own sizes are.
-			var scale = ControlsHelper.DpiScale;
-			form.Size = new Size((int)Math.Round(400 * scale), (int)Math.Round(500 * scale));
+			form.Size = new Size(FormsTheme.Pixels(400), FormsTheme.Pixels(500));
 			form.Text = UiLanguage.T("OptionsInternetUserControl.CreateLogin", "Create Login");
 			form.StartPosition = FormStartPosition.CenterParent;
 			form.NavigateUrl = navigateUrl;
@@ -205,8 +205,7 @@ namespace x360ce.App.Controls
 			var navigateUrl = url.Substring(0, url.Length - pql) + "/Security/Login.aspx?ShowLogin=0&ShowCreate=0";
 			var form = new WebBrowserForm();
 			// In pixels at 100%, so enlarged with the screen as the window's own sizes are.
-			var scale = ControlsHelper.DpiScale;
-			form.Size = new Size((int)Math.Round(400 * scale), (int)Math.Round(300 * scale));
+			form.Size = new Size(FormsTheme.Pixels(400), FormsTheme.Pixels(300));
 			form.Text = UiLanguage.T("OptionsInternetUserControl.ResetLogin", "Reset Login");
 			form.StartPosition = FormStartPosition.CenterParent;
 			form.NavigateUrl = navigateUrl;

@@ -1380,7 +1380,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		}
 
 		/// <summary>The rounding of a button's corners, a tab's top corners and a tab page's frame, as Default.xaml draws them, in device-independent pixels.</summary>
-		const int CornerRadius = 4;
+		public const int CornerRadius = 4;
 
 		/// <summary>A size Default.xaml gives in device-independent pixels, in the pixels of the surface drawn on, as WPF scales it.</summary>
 		static float Dip(Graphics g, float value)
@@ -1532,7 +1532,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		}
 
 		/// <summary>A size in device-independent pixels, in whole pixels of this program's windows.</summary>
-		static int Pixels(float value)
+		public static int Pixels(float value)
 		{
 			return (int)Math.Round(value * ControlsHelper.DpiScale);
 		}
@@ -1642,7 +1642,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var radius = round ? box.Height / 2f : Dip(g, CheckBoxRadius) * size;
 			var edge = accent ? "ColorAccent" : hot ? "BackgroundDarkSelected" : check != CheckState.Unchecked || onField ? "BorderField" : "BorderCheck";
 			var ticked = accent && check != CheckState.Unchecked;
-			using (var face = RoundedRectangle(Inset(box, line / 2), radius, radius, radius, radius))
+			using (var face = RoundedRectangle(Inset(box, line / 2), radius))
 			{
 				var fill = ticked ? Themed("ColorAccent", SystemColors.Highlight) : Themed("BackgroundWhite", SystemColors.Window);
 				using (var brush = new SolidBrush(Color.FromArgb(alpha, fill)))
@@ -2249,6 +2249,12 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			return new RectangleF(r.X + room, r.Y + room, r.Width - room * 2, r.Height - room * 2);
 		}
 
+		/// <summary>A rectangle with its four corners rounded by one radius, as a button's face (<see cref="CornerRadius"/>).</summary>
+		public static GraphicsPath RoundedRectangle(RectangleF r, float radius)
+		{
+			return RoundedRectangle(r, radius, radius, radius, radius);
+		}
+
 		/// <summary>A rectangle with each corner rounded by its own radius; nought leaves that corner square.</summary>
 		static GraphicsPath RoundedRectangle(RectangleF r, float topLeft, float topRight, float bottomRight, float bottomLeft)
 		{
@@ -2282,7 +2288,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var saved = Smooth(g);
 			var radius = Dip(g, CornerRadius);
 			using (var brush = new SolidBrush(color))
-			using (var face = RoundedRectangle(new RectangleF(0, 0, item.Width, item.Height - bottomRoom), radius, radius, radius, radius))
+			using (var face = RoundedRectangle(new RectangleF(0, 0, item.Width, item.Height - bottomRoom), radius))
 				g.FillPath(brush, face);
 			g.Restore(saved);
 		}
@@ -2508,10 +2514,10 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		/// The one gap of every window, in device-independent pixels: every item keeps it at its left and above, and every
 		/// container at its right and below, so items stand one gap from their container's edges and one gap apart.
 		/// </summary>
-		const int ItemGap = 8;
+		public const int ItemGap = 8;
 
 		/// <summary>The room between a button's fill and what is on it at either side, in device-independent pixels: Default.xaml's button padding.</summary>
-		const int ButtonPadding = 4;
+		public const int ButtonPadding = 4;
 
 		/// <summary>The room Windows Forms leaves inside a tool bar button's edge, in pixels.</summary>
 		const int WindowsToolBarButtonBorder = 2;
@@ -2703,10 +2709,10 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var radius = Dip(g, CornerRadius);
 			var frame = new RectangleF(0, top, client.Width - line, client.Height - top - line);
 			using (var pen = new Pen(Themed("BorderHighlight", SystemColors.ControlLightLight), line))
-			using (var path = RoundedRectangle(Inset(new RectangleF(frame.X + line, frame.Y + line, frame.Width, frame.Height), line / 2), radius, radius, radius, radius))
+			using (var path = RoundedRectangle(Inset(new RectangleF(frame.X + line, frame.Y + line, frame.Width, frame.Height), line / 2), radius))
 				g.DrawPath(pen, path);
 			using (var pen = new Pen(Themed("BorderShadow", SystemColors.ControlDark), line))
-			using (var path = RoundedRectangle(Inset(frame, line / 2), radius, radius, radius, radius))
+			using (var path = RoundedRectangle(Inset(frame, line / 2), radius))
 				g.DrawPath(pen, path);
 			g.Restore(saved);
 			if (box.Text.Length == 0)
@@ -3001,7 +3007,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				var saved = Smooth(g);
 				var radius = Dip(g, CornerRadius);
 				using (var brush = new SolidBrush(Themed("BackgroundDarkSelected", SystemColors.Highlight)))
-				using (var face = RoundedRectangle(e.Bounds, radius, radius, radius, radius))
+				using (var face = RoundedRectangle(e.Bounds, radius))
 					g.FillPath(brush, face);
 				g.Restore(saved);
 			}
@@ -3338,7 +3344,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var lit = LitFace(combo);
 			if (!editable)
 				using (var brush = new SolidBrush(Color.FromArgb(alpha, lit.IsEmpty ? Themed(hot ? "BackgroundDarkSelected" : "BackgroundDark", SystemColors.ControlLight) : lit)))
-				using (var face = RoundedRectangle(client, radius, radius, radius, radius))
+				using (var face = RoundedRectangle(client, radius))
 					g.FillPath(brush, face);
 			g.Restore(saved);
 			// Inside the face's line, the room before the text and round the triangle, which stands in the middle of its column.
@@ -3955,7 +3961,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		/// The room before the header and cells of the first column shown, in device-independent pixels, so its text, picture or
 		/// check box does not stand against the grid's edge.
 		/// </summary>
-		const int GridFirstColumnRoom = 4;
+		public const int GridFirstColumnRoom = 4;
 
 		/// <summary>The room before a cell's check box, in device-independent pixels: CheckBoxCell's margin.</summary>
 		const int GridCheckBoxMargin = 4;
@@ -4323,7 +4329,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var saved = Smooth(g);
 			var radius = Dip(g, CornerRadius);
 			using (var brush = new SolidBrush(fill))
-			using (var path = RoundedRectangle(face, radius, radius, radius, radius))
+			using (var path = RoundedRectangle(face, radius))
 				g.FillPath(brush, path);
 			g.Restore(saved);
 			var textBounds = new Rectangle(face.X + textShift, face.Y, face.Width, face.Height);
@@ -4919,13 +4925,13 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var saved = Smooth(g);
 			var line = Line(g);
 			var radius = Dip(g, CornerRadius);
-			using (var face = RoundedRectangle(bounds, radius, radius, radius, radius))
+			using (var face = RoundedRectangle(bounds, radius))
 			using (var brush = new SolidBrush(FrameFace(control)))
 				g.FillPath(brush, face);
 			var color = FrameEdge(control);
 			if (!color.IsEmpty)
 				using (var pen = new Pen(color, line))
-				using (var path = RoundedRectangle(Inset(bounds, line / 2), radius, radius, radius, radius))
+				using (var path = RoundedRectangle(Inset(bounds, line / 2), radius))
 					g.DrawPath(pen, path);
 			g.Restore(saved);
 		}

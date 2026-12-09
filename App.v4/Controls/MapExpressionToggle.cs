@@ -204,8 +204,8 @@ namespace x360ce.App.Controls
 			var alpha = Enabled ? 255 : 64;
 			var smoothing = e.Graphics.SmoothingMode;
 			e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-			var radius = (int)Math.Round(AppHelper.CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
-			using (var path = AppHelper.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), radius))
+			var radius = FormsTheme.Pixels(FormsTheme.CornerRadius);
+			using (var path = FormsTheme.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), radius))
 			using (var brush = new SolidBrush(Color.FromArgb(alpha, plate)))
 			using (var pen = new Pen(Color.FromArgb(alpha, edge)))
 			{

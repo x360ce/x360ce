@@ -57,8 +57,8 @@ namespace x360ce.App.Forms
 			var smoothing = g.SmoothingMode;
 			g.SmoothingMode = SmoothingMode.AntiAlias;
 			using (var pen = new Pen(color))
-			using (var path = AppHelper.RoundedRectangle(new Rectangle(box.X, box.Y, box.Width - 1, box.Height - 1),
-				(int)Math.Round(AppHelper.CornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale)))
+			using (var path = FormsTheme.RoundedRectangle(new Rectangle(box.X, box.Y, box.Width - 1, box.Height - 1),
+				FormsTheme.Pixels(FormsTheme.CornerRadius)))
 				g.DrawPath(pen, path);
 			g.SmoothingMode = smoothing;
 			TextRenderer.DrawText(g, text, font, new Point(box.X + room.Width, box.Y + room.Height), color, TextFormatFlags.NoPadding);
@@ -75,8 +75,7 @@ namespace x360ce.App.Forms
 				| ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
 			BackColor = Color.Transparent;
 			// Made after the window was scaled to the screen, so scaled here as the designer's margins are.
-			var margin = (int)Math.Round(4 * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
-			Margin = new Padding(margin);
+			Margin = new Padding(FormsTheme.Pixels(4));
 		}
 
 		Font _bold, _large;

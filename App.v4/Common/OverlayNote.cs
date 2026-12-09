@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using JocysCom.ClassLibrary.Controls.Themes;
 using JocysCom.ClassLibrary.Controls.UiTree;
 
 namespace x360ce.App
@@ -20,16 +21,9 @@ namespace x360ce.App
 	{
 		public const int DefaultSeconds = 2;
 
-		/// <summary>The room round the words and the mark, the mark's size and the rounding of the note's corners, in device-independent pixels.</summary>
+		/// <summary>The room round the words and the mark, and the mark's size, in device-independent pixels.</summary>
 		const int Pad = 16;
 		const int Mark = 12;
-		const int Corner = AppHelper.CornerRadius;
-
-		/// <summary>A size in device-independent pixels, in the screen's pixels.</summary>
-		static int Pixels(int value)
-		{
-			return (int)Math.Round(value * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
-		}
 
 		static Note _note;
 		static Timer _timer;
@@ -80,8 +74,8 @@ namespace x360ce.App
 		/// <summary>Where the note goes: centred across the monitor, a tenth of the way down, sized to its words plus the mark and the padding.</summary>
 		public static Rectangle Place(Rectangle screen, Size words)
 		{
-			var pad = Pixels(Pad);
-			var mark = Pixels(Mark);
+			var pad = FormsTheme.Pixels(Pad);
+			var mark = FormsTheme.Pixels(Mark);
 			var width = pad + mark + pad + words.Width + pad;
 			var height = Math.Max(words.Height, mark) + pad * 2;
 			return new Rectangle(screen.Left + (screen.Width - width) / 2, screen.Top + screen.Height / 10, width, height);
@@ -116,9 +110,9 @@ namespace x360ce.App
 				var g = e.Graphics;
 				// The corners are cut by the see-through colour, so their edge must not be blended with it.
 				g.SmoothingMode = SmoothingMode.None;
-				var pad = Pixels(Pad);
-				var size = Pixels(Mark);
-				using (var path = AppHelper.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), Pixels(Corner)))
+				var pad = FormsTheme.Pixels(Pad);
+				var size = FormsTheme.Pixels(Mark);
+				using (var path = FormsTheme.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), FormsTheme.Pixels(FormsTheme.CornerRadius)))
 				using (var panel = new SolidBrush(Panel))
 					g.FillPath(panel, path);
 				g.SmoothingMode = SmoothingMode.AntiAlias;
