@@ -41,7 +41,10 @@
 		{ "Source": "Save Preset... (button)", "Text": "Speichern unter...", "Note": "Windows' own Save As... command, which the button is: it writes the controller's preset to a file the person names." },
 		{ "Source": "Load Preset... (button)", "Text": "Öffnen...", "Note": "Windows' own Open... command, the partner of Speichern unter... beside it: it fills the controller from a saved preset. With the preset row's other buttons and its help line saying it is the preset, it keeps the row within the smallest window at 100 %." },
 		{ "Source": "mod (game)", "Text": "Mod", "Note": "gaming term as GTA V communities and Steam Workshop (de) write it" },
-		{ "Source": "story mode (GTA V)", "Text": "Story-Modus", "Note": "the game's own menu name in German" }
+		{ "Source": "story mode (GTA V)", "Text": "Story-Modus", "Note": "the game's own menu name in German" },
+		{ "Source": "Back (Xbox 360 button)", "Text": "Back", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Start and Guide. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the Ansicht-Taste." },
+		{ "Source": "Start (Xbox 360 button)", "Text": "Start", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Back and Guide. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the Menü-Taste." },
+		{ "Source": "Guide (Xbox 360 button)", "Text": "Guide", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Back and Start. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the XBOX-Taste, which opens the Guide." }
 	],
 	"Items": [
 		{ "Key": "AboutControl.AboutDescriptionLabel.Text", "Source": "Settings editor and test application for XBOX 360 Controller Emulator", "Text": "Einstellungseditor und Testanwendung für XBOX 360 Controller Emulator" },
@@ -1621,7 +1624,7 @@
 		{ "Key": "PadControl.AutoPresetButton.Text", "Source": "&Auto Preset", "Text": "&Automatische Voreinstellung" },
 		{ "Key": "PadControl.AxisToButtonADeadZonePanel.ButtonNameLabel.Text", "Source": "A Button", "Text": "A-Taste" },
 		{ "Key": "PadControl.AxisToButtonBDeadZonePanel.ButtonNameLabel.Text", "Source": "B Button", "Text": "B-Taste" },
-		{ "Key": "PadControl.AxisToButtonBackDeadZonePanel.ButtonNameLabel.Text", "Source": "Back", "Text": "Zurück" },
+		{ "Key": "PadControl.AxisToButtonBackDeadZonePanel.ButtonNameLabel.Text", "Source": "Back", "Text": "Back" },
 		{ "Key": "PadControl.AxisToButtonNoteLabel.AccessibleDescription", "Source": "For each button mapped to a stick or pedal, how far it must move to count as pressed.", "Text": "Für jede einem Stick oder Pedal zugeordnete Taste, wie weit es bewegt werden muss, damit sie als gedrückt gilt." },
 		{ "Key": "PadControl.AxisToButtonNoteLabel.AccessibleName", "Source": "Press points", "Text": "Druckpunkte" },
 		{ "Key": "PadControl.AxisToButtonNoteLabel.Text", "Source": "Device Input Axis To Virtual XInput Button Dead Zones (Map on [General] Tab First)", "Text": "Totzonen für Geräteeingabe-Achse zu virtueller XInput-Taste (zuerst auf der Registerkarte [Allgemein] zuordnen)" },
@@ -1658,8 +1661,8 @@
 		{ "Key": "PadControl.ButtonBComboBox.AccessibleDescription", "Source": "Which control on your device works the B button.", "Text": "Welches Bedienelement Ihres Geräts die B-Taste betätigt." },
 		{ "Key": "PadControl.ButtonBLabel.Text", "Source": "B Button", "Text": "B-Taste" },
 		{ "Key": "PadControl.ButtonBValueLabel.AccessibleDescription", "Source": "1 while the game is being given this button pressed, otherwise 0.", "Text": "1, während dem Spiel diese Taste als gedrückt übergeben wird, sonst 0." },
-		{ "Key": "PadControl.ButtonBackComboBox.AccessibleDescription", "Source": "Which control on your device works the Back button.", "Text": "Welches Bedienelement Ihres Geräts die Zurück-Taste betätigt." },
-		{ "Key": "PadControl.ButtonBackLabel.Text", "Source": "Back", "Text": "Zurück" },
+		{ "Key": "PadControl.ButtonBackComboBox.AccessibleDescription", "Source": "Which control on your device works the Back button.", "Text": "Welches Bedienelement Ihres Geräts die Back-Taste betätigt." },
+		{ "Key": "PadControl.ButtonBackLabel.Text", "Source": "Back", "Text": "Back" },
 		{ "Key": "PadControl.ButtonBackValueLabel.AccessibleDescription", "Source": "1 while the game is being given this button pressed, otherwise 0.", "Text": "1, während dem Spiel diese Taste als gedrückt übergeben wird, sonst 0." },
 		{ "Key": "PadControl.ButtonGuideComboBox.AccessibleDescription", "Source": "Which control on your device works the Guide button.", "Text": "Welches Bedienelement Ihres Geräts die Guide-Taste betätigt." },
 		{ "Key": "PadControl.ButtonGuideLabel.Text", "Source": "Guide", "Text": "Guide" },

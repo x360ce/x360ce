@@ -37,7 +37,10 @@
 		{ "Source": "Copy Preset (button)", "Text": "Kopyala", "Note": "Windows' own command word, as Edit menus and right-click menus show it; on the preset row, whose other buttons and help line say it is the preset, it keeps the row within the window." },
 		{ "Source": "Paste Preset (button)", "Text": "Yapıştır", "Note": "Windows' own command word, as Edit menus and right-click menus show it; on the preset row, whose other buttons and help line say it is the preset, it keeps the row within the window." },
 		{ "Source": "mod (game)", "Text": "mod", "Note": "gaming term, Steam Workshop (tr)" },
-		{ "Source": "story mode (GTA V)", "Text": "hikaye modu", "Note": "GTA V has no Turkish menus; the usual Turkish gaming term" }
+		{ "Source": "story mode (GTA V)", "Text": "hikaye modu", "Note": "GTA V has no Turkish menus; the usual Turkish gaming term" },
+		{ "Source": "Back (Xbox 360 button)", "Text": "Back", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Start and Guide. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the Görünüm düğmesi." },
+		{ "Source": "Start (Xbox 360 button)", "Text": "Start", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Back and Guide. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the Menü düğmesi." },
+		{ "Source": "Guide (Xbox 360 button)", "Text": "Guide", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Back and Start. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the XBOX düğmesi, which opens the kılavuz." }
 	],
 	"Items": [
 		{ "Key": "AboutControl.AboutDescriptionLabel.Text", "Source": "Settings editor and test application for XBOX 360 Controller Emulator", "Text": "XBOX 360 Controller Emulator için ayar düzenleyicisi ve test uygulaması" },

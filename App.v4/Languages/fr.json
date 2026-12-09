@@ -39,7 +39,10 @@
 		{ "Source": "Save Preset... (button)", "Text": "Enregistrer sous...", "Note": "Windows' own Save As... command, which the button is: it writes the controller's preset to a file the person names. It keeps the preset row within the smallest window at 100 %." },
 		{ "Source": "Load Preset... (button)", "Text": "Ouvrir...", "Note": "Windows' own Open... command, the partner of Save As... beside it: it fills the controller from a saved preset. With the preset row's other buttons and its help line saying it is the preset, it keeps the row within the smallest window at 100 %." },
 		{ "Source": "mod (game)", "Text": "mod", "Note": "gaming term, Steam Workshop (fr)" },
-		{ "Source": "story mode (GTA V)", "Text": "mode Histoire", "Note": "the game's own menu name in French" }
+		{ "Source": "story mode (GTA V)", "Text": "mode Histoire", "Note": "the game's own menu name in French" },
+		{ "Source": "Back (Xbox 360 button)", "Text": "Back", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Start and Guide. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the Touche Affichage." },
+		{ "Source": "Start (Xbox 360 button)", "Text": "Start", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Back and Guide. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the Touche Menu." },
+		{ "Source": "Guide (Xbox 360 button)", "Text": "Guide", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Back and Start. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the Touche XBOX, which opens the guide." }
 	],
 	"Items": [
 		{ "Key": "AboutControl.AboutDescriptionLabel.Text", "Source": "Settings editor and test application for XBOX 360 Controller Emulator", "Text": "Éditeur de paramètres et application de test pour XBOX 360 Controller Emulator" },

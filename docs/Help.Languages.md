@@ -71,7 +71,8 @@ language's file. Research a term that is unclear, and add it to the glossary wit
   the translation. Chinese, Japanese and Korean write the English letter after the text, as Windows does:
   `删除(&D)`. `&&` is an ampersand and stays `&&`.
 - Keep the names of products and standards as they are: x360ce, XInput, DirectInput, ViGEmBus, HID Hide, Logitech,
-  AutoHotkey, SDL, Raw Input, Xbox.
+  AutoHotkey, SDL, Raw Input, Xbox. Keep the Xbox 360 button names Back, Start and Guide too: Xbox's list of required
+  terms has no entry for them, as the current controller's buttons in their place are View, Menu and Xbox.
 - Use the glossary's word for each of the program's terms (dead zone, anti-dead zone, force feedback, trigger, axis,
   rumble and others), so one term reads the same on every page. Change a term in the glossary and in every text at
   once.

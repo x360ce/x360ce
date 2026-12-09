@@ -35,7 +35,10 @@
 		{ "Source": "calibrate", "Text": "校正", "Note": "usage, not web-checked: Windows Game Controllers (joy.cpl) zh-TW" },
 		{ "Source": "profile", "Text": "設定檔", "Note": "usage, not web-checked: Windows UI zh-TW / Microsoft Terminology; Logitech G HUB zh-tw" },
 		{ "Source": "mod (game)", "Text": "模組", "Note": "gaming term, Steam Workshop (zh-TW)" },
-		{ "Source": "story mode (GTA V)", "Text": "故事模式", "Note": "the game's own menu name in Traditional Chinese" }
+		{ "Source": "story mode (GTA V)", "Text": "故事模式", "Note": "the game's own menu name in Traditional Chinese" },
+		{ "Source": "Back (Xbox 360 button)", "Text": "Back", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Start and Guide. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the 視圖按鈕." },
+		{ "Source": "Start (Xbox 360 button)", "Text": "Start", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Back and Guide. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the 選項按鈕." },
+		{ "Source": "Guide (Xbox 360 button)", "Text": "Guide", "Note": "Xbox 360 controller button name, as in the program's English, kept in every language like Back and Start. The Xbox Console Required Terminology List (Microsoft Learn, GDK) has no entry for it: the button in its place on the current controller is the XBOX 按鈕, which opens the 快顯功能表." }
 	],
 	"Items": [
 		{ "Key": "AboutControl.AboutDescriptionLabel.Text", "Source": "Settings editor and test application for XBOX 360 Controller Emulator", "Text": "XBOX 360 Controller Emulator 的設定編輯器和測試應用程式" },
