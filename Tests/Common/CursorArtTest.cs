@@ -42,7 +42,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("pad-images")]
-		[Description("Each pointer is drawn at every pointer size a screen asks for: a square of that size with nothing in its corners, the hand as large as Windows' hand (the art's where that is shaped otherwise), centred, white outlined in black, the sign red and only on the stop pointer, and the three differ")]
+		[Description("Each pointer is drawn at every pointer size a screen asks for: a square of that size with nothing in its corners, the hand as large as Windows' hand (the art's where that is shaped otherwise), centred, white outlined in black, the sign red, only on the stop pointer and over the middle of the hand's lowest row with white below it, and the three differ")]
 		public void The_pointers_are_drawn_at_every_pointer_size_holding_their_middle()
 		{
 			DrawnAtEverySize(false);
@@ -118,14 +118,43 @@ namespace x360ce.Tests
 					}
 				}
 				Assert.AreEqual(reach[CursorArt.Look.GrabbingHand], reach[CursorArt.Look.GrabbingHandStop], size + " px: the sign moves or enlarges the hand.");
+				if (windowsHand > 0)
+					SignStandsClearOnTheLowestRow(drawn[1], drawn[2], size);
 				for (var i = 0; i < drawn.Count; i++)
 					for (var j = i + 1; j < drawn.Count; j++)
 						Assert.IsFalse(drawn[i].SequenceEqual(drawn[j]), size + " px: pointers " + i + " and " + j + " are the same picture.");
 			}
 		}
 
+		/// <summary>
+		/// Checks the stop sign on the closed hand made from Windows' hand: its middle within a pixel of the middle of the hand's
+		/// lowest row, and white below it in every column it covers, clear of the outline. The sign is where the stop pointer
+		/// differs from the closed hand by more than a trace.
+		/// </summary>
+		static void SignStandsClearOnTheLowestRow(int[] grab, int[] stop, int n)
+		{
+			var columns = new List<int>();
+			for (var x = 0; x < n; x++)
+			{
+				var lowest = -1;
+				for (var y = 0; y < n; y++)
+				{
+					Color a = Color.FromArgb(grab[y * n + x]), b = Color.FromArgb(stop[y * n + x]);
+					if (Math.Abs(a.A - b.A) + Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) > 24)
+						lowest = y;
+				}
+				if (lowest < 0)
+					continue;
+				columns.Add(x);
+				Assert.IsTrue(White(stop[(lowest + 1) * n + x]), n + " px: the stop sign touches the outline below it in column " + x + ".");
+			}
+			var bottom = Enumerable.Range(0, n).Last(y => Enumerable.Range(0, n).Any(x => Color.FromArgb(grab[y * n + x]).A >= 128));
+			var solid = Enumerable.Range(0, n).Where(x => Color.FromArgb(grab[bottom * n + x]).A >= 128).ToArray();
+			Assert.IsTrue(Math.Abs(columns.First() + columns.Last() - solid.First() - solid.Last()) <= 2, n + " px: the stop sign is off the middle of the hand's lowest row.");
+		}
+
 		[TestMethod, TestCategory("pad-images")]
-		[Description("Made from each of Windows' link hands at every size it holds: in the open hand the middle finger is the longest, the pointing and ring fingers two thirds of a width shorter, the little finger a width shorter still; in the closed hand the fingers curl lower, the middle one highest, the pointing one level with the ring one, and the thumb folds against the palm; both keep Windows' colours, soft round fingertips, fingers and palm")]
+		[Description("Made from each of Windows' link hands at every size it holds: in the open hand the middle finger is the longest, the pointing and ring fingers two thirds of a width shorter, the little finger a width shorter still; in the closed hand the fingers curl lower, the middle one highest, the pointing one level with the ring one, and the thumb folds against the palm, its side bending round into the palm's edge; both keep Windows' colours, soft round fingertips, fingers and palm")]
 		public void The_hands_made_from_Windows_hand_have_a_hands_fingers()
 		{
 			var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Cursors");
@@ -163,6 +192,7 @@ namespace x360ce.Tests
 					var openReach = CursorArt.Reach(hands[0], held);
 					var closedReach = CursorArt.Reach(hands[1], held);
 					Assert.IsTrue(closedReach.Left > openReach.Left, at + ": the closed hand's thumb sticks out as far as the open hand's.");
+					Assert.IsTrue(CornerTurn(hands[1], held) < 0.4, at + ": the thumb's straight side meets the palm's slanting edge at a sharp corner.");
 					Assert.AreEqual(openReach.Right, closedReach.Right, at + ": the palm's side moves when the hand closes.");
 					Assert.AreEqual(openReach.Bottom, closedReach.Bottom, at + ": the wrist moves when the hand closes.");
 					var wrist = (openReach.Bottom - 1) * held;
@@ -228,6 +258,22 @@ namespace x360ce.Tests
 			var columns = most.Skip(most.Count - 4).Select(run => (run.X + run.Y) / 2).ToArray();
 			middles = columns;
 			return columns.Select(x => Top(hand, n, x)).ToArray();
+		}
+
+		/// <summary>
+		/// How sharply the closed hand's left edge turns from the thumb's straight side into the palm's slanting edge: its first
+		/// step right below the straight side, as a part of the slanting edge's own step further down. A row's edge is how far
+		/// in from the left the hand starts, a soft pixel counted by how much of it is clear.
+		/// </summary>
+		static double CornerTurn(int[] hand, int n)
+		{
+			var edge = Enumerable.Range(0, n).Select(y => Enumerable.Range(0, n / 2).Sum(x => 1 - Color.FromArgb(hand[y * n + x]).A / 255.0)).ToArray();
+			var straight = edge.Min();
+			var k = Array.FindLastIndex(edge, e => e < straight + 0.05);
+			while (edge[k + 1] - edge[k] <= 0.05)
+				k++;
+			var below = k + Math.Max(2, n / 16);
+			return (edge[k + 1] - edge[k]) / ((edge[below + 3] - edge[below]) / 3);
 		}
 
 		/// <summary>The first row down the column where the hand is at least half opaque, or the square's size where it never is.</summary>

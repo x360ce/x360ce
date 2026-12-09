@@ -1,5 +1,6 @@
 ﻿using Microsoft.Win32;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -181,16 +182,44 @@ namespace x360ce.App.Controls
 			var picture = ToBitmap(hand, held);
 			if (look == Look.GrabbingHandStop)
 			{
-				// The sign is placed on the hand as the art places it on its own closed hand.
+				// The sign is as large on the hand as the art draws it on its own closed hand. It sits on the middle of the
+				// hand's lowest row, a third of its width above the inside of the outline there, moved to whole pixels so its
+				// edge stays sharp.
 				var reach = Reach(hand, held);
 				var art = GrabbingHandArt.Bounds();
 				var scale = Math.Min(reach.Width / art.Width, reach.Height / art.Height);
+				// The circle's own reach, from its outline made of straight lines: its box reaches out to its curves' control
+				// points, past the circle.
+				RectangleF sign;
+				using (var path = StopSignArt.ToPath())
+				{
+					path.Flatten(null, 0.001f);
+					sign = path.GetBounds();
+				}
+				var radius = (sign.Width + StopSignArt.Stroke) / 2 * scale;
+				// The lowest row with a solid pixel, the run of them across it, and the row the outline begins at above
+				// the run's middle.
+				int bottom = reach.Bottom, left = reach.Right, right;
+				while (left == reach.Right && bottom > reach.Top)
+				{
+					bottom--;
+					left = reach.Left;
+					while (left < reach.Right && !Solid(hand, held, left, bottom))
+						left++;
+				}
+				Run(hand, held, left, bottom, out left, out right);
+				var middle = (left + right) / 2;
+				var inner = bottom;
+				while (Solid(hand, held, middle, inner - 1) && Distance(hand[(inner - 1) * held + middle], hand[bottom * held + middle]) < 128)
+					inner--;
 				using (var g = Graphics.FromImage(picture))
 				{
+					// Whole numbers are the edges of pixels, as the hand's rows and columns are counted.
 					g.SmoothingMode = SmoothingMode.AntiAlias;
-					g.TranslateTransform(reach.X + reach.Width / 2f, reach.Y + reach.Height / 2f);
+					g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+					g.TranslateTransform((float)Math.Round((left + right + 1) / 2f - radius) + radius, (float)Math.Round(inner - radius * 8 / 3) + radius);
 					g.ScaleTransform(scale, scale);
-					g.TranslateTransform(-(art.X + art.Width / 2), -(art.Y + art.Height / 2));
+					g.TranslateTransform(-(sign.X + sign.Width / 2), -(sign.Y + sign.Height / 2));
 					StopSignArt.Draw(g, scale);
 				}
 			}
@@ -369,13 +398,17 @@ namespace x360ce.App.Controls
 			// its soft pixels included, comes in that far, and the edge is drawn straight down to it, as thick as the finger's
 			// straight outline.
 			var side = l - pitch;
+			var corner = n;
 			for (var y = tip; y < n; y++)
 			{
 				var edge = 0;
 				while (edge < n && Alpha(hand[y * n + edge]) == 0)
 					edge++;
 				if (y >= joint && edge >= side)
+				{
+					corner = y;
 					break;
+				}
 				Array.Clear(closed, y * n, y < thumb ? l : side);
 				for (var x = 0; y >= joint && isLine(hand[straight + l + x]); x++)
 					closed[y * n + side + x] = hand[straight + l + x];
@@ -389,6 +422,33 @@ namespace x360ce.App.Controls
 						continue;
 					closed[to] = from;
 				}
+			// The corner where that edge meets Windows' own, slanting down to the right, is rounded as wide as a finger. The
+			// pixels between the round's ends are drawn again by how far inside it each one's middle lies: the outline across
+			// its thickness, then the fill, each pixel in the colour of Windows' hand that shows most like it. Where the
+			// slanting edge crosses a row is read from how much of the row is clear.
+			Func<int, double> clear = y =>
+			{
+				var sum = 0.0;
+				for (var x = 0; x <= side + w; x++)
+					sum += 1 - Alpha(hand[y * n + x]) / 255.0;
+				return sum;
+			};
+			var slant = corner + 3 < n ? (clear(corner + 3) - clear(corner)) / 3 : 0;
+			if (slant > 0.2 && slant < 5)
+			{
+				var thick = 0;
+				while (isLine(hand[straight + l + thick]))
+					thick++;
+				var colours = new HashSet<int>(hand);
+				double cx = side + w, cy = corner + 0.5 - (clear(corner) - side) / slant - w * slant / (1 + Math.Sqrt(1 + slant * slant));
+				for (var y = (int)cy; y < cy + w && y < n; y++)
+					for (var x = side; x < cx; x++)
+					{
+						double across = x + 0.5 - cx, down = y + 0.5 - cy, depth = w - Math.Sqrt(across * across + down * down);
+						if (down >= 0 && down <= -across * slant && depth <= thick + 1)
+							closed[y * n + x] = Nearest(colours, Blend(line, fill, depth - thick + 0.5, depth + 0.5));
+					}
+			}
 			var both = Rectangle.Union(Reach(open, n), Reach(closed, n));
 			var dx = (n - both.Width) / 2 - both.X;
 			var dy = (n - both.Height) / 2 - both.Y;
@@ -559,6 +619,41 @@ namespace x360ce.App.Controls
 		static int Distance(int a, int b)
 		{
 			return Math.Abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.Abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.Abs((a & 255) - (b & 255));
+		}
+
+		/// <summary>
+		/// A pixel a shape's edge crosses: <paramref name="line"/> blended into <paramref name="fill"/> by how much of the pixel
+		/// the fill covers, as opaque as the shape covers it. Each cover runs from 0, none of the pixel, to 1, all of it.
+		/// </summary>
+		static int Blend(int line, int fill, double filled, double covered)
+		{
+			covered = Math.Max(0, Math.Min(1, covered));
+			var part = covered == 0 ? 0 : Math.Max(0, Math.Min(1, filled)) / covered;
+			var argb = 0;
+			for (var shift = 0; shift < 32; shift += 8)
+			{
+				var channel = ((line >> shift) & 255) * (1 - part) + ((fill >> shift) & 255) * part;
+				argb |= (int)Math.Round(shift == 24 ? channel * covered : channel) << shift;
+			}
+			return argb;
+		}
+
+		/// <summary>The colour that shows most like the given one: the nearest in opacity, which counts three times, and in red, green and blue as each shows over black.</summary>
+		static int Nearest(IEnumerable<int> colours, int argb)
+		{
+			int nearest = 0, least = int.MaxValue;
+			foreach (var c in colours)
+			{
+				var apart = 3 * Math.Abs(Alpha(c) - Alpha(argb));
+				for (var shift = 0; shift < 24; shift += 8)
+					apart += Math.Abs(((c >> shift) & 255) * Alpha(c) - ((argb >> shift) & 255) * Alpha(argb)) / 255;
+				if (apart < least)
+				{
+					least = apart;
+					nearest = c;
+				}
+			}
+			return nearest;
 		}
 
 		const uint IMAGE_CURSOR = 2;
