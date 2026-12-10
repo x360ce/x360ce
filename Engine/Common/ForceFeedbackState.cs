@@ -350,6 +350,9 @@ namespace x360ce.Engine
         /// <summary>The last force update threw before it finished, so settings it recorded as sent may not have reached the device.</summary>
         bool interrupted;
 
+        /// <summary>The device the effects this state holds were made on.</summary>
+        Joystick effectsDevice;
+
         /// <summary>What force updates asked of the motor effects since this state was made, counted for a bug report recording.</summary>
         /// <remarks>Written by the engine thread only. Read by any thread: each count is one number, read whole.</remarks>
         public sealed class CallCounts
@@ -615,6 +618,13 @@ namespace x360ce.Engine
 			// setting, as a new type or new motors do, not only what changed since.
 			var resend = interrupted;
 			interrupted = true;
+			// Effects made on another device, as before the device was opened again, are not on this one, so they are
+			// made again as after an update that threw.
+			if (effectsDevice != device)
+			{
+				resend = true;
+				effectsDevice = device;
+			}
 
 			// A new state on a device still carrying effects from an earlier one starts clean, so
 			// the effects it makes are the only ones the device holds. A state that remembers a
@@ -622,8 +632,9 @@ namespace x360ce.Engine
 			if (effectL == null && effectR == null && effectS == null && effectD == null && motorsRefused == MotorEffects.None)
 				DisposeDeviceEffects(device);
 			Counts.Updates++;
-			// Only after the device was held again; each one resumed, so not short-circuited.
-			var restarted = heldAgain && (Resume(effectL) | Resume(effectR) | Resume(effectS) | Resume(effectD));
+			// Only after the device was held again; each one resumed, so not short-circuited. Not when every effect is made
+			// again in this update: resuming asks the device, and an effect it lost would fail before it is dropped.
+			var restarted = heldAgain && !resend && (Resume(effectL) | Resume(effectR) | Resume(effectS) | Resume(effectD));
 
 			// Effect type changed.
 			bool forceChanged =	Changed(ref old_ForceType, ps.ForceType);
@@ -929,9 +940,9 @@ namespace x360ce.Engine
             Right = 2,
         }
 
-        /// <summary>Which of its motor effects a force update stops and disposes, and which it makes.</summary>
+        /// <summary>Which of its motor effects a force update disposes, and which it makes.</summary>
         /// <remarks>
-        /// Whenever an effect is made, every effect the state still holds is stopped and disposed
+        /// Whenever an effect is made, every effect the state still holds is disposed
         /// first and made again with it, so the device never holds two for one motor. An effect the
         /// device refused with the current settings is not asked for again: the answer would be the
         /// same, and each ask would make the others again. A new type or new motors ask again. Runs
@@ -941,7 +952,7 @@ namespace x360ce.Engine
         /// <param name="held">The effects the state holds on the device.</param>
         /// <param name="refused">The effects the device refused to make with the current settings.</param>
         /// <param name="changed">The effect type changed, or the motors or which way round they are.</param>
-        /// <param name="drop">The held effects to stop and dispose, before any is made.</param>
+        /// <param name="drop">The held effects to dispose, before any is made.</param>
         /// <param name="make">The effects to make.</param>
         public static void PlanEffects(MotorEffects motors, MotorEffects held, MotorEffects refused, bool changed,
             out MotorEffects drop, out MotorEffects make)

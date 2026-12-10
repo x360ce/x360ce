@@ -205,7 +205,7 @@ namespace x360ce.Tests
 			var state = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "Engine", "Common", "ForceFeedbackState.cs"));
 			var start = state.IndexOf("public bool SetDeviceForces(");
 			StringAssert.Contains(state, "public bool SetDeviceForces(UserDevice ud, Joystick device, PadSetting ps, Vibration v, bool heldAgain)");
-			var resume = state.IndexOf("var restarted = heldAgain && (Resume(effectL) | Resume(effectR) | Resume(effectS) | Resume(effectD));", start);
+			var resume = state.IndexOf("var restarted = heldAgain && !resend && (Resume(effectL) | Resume(effectR) | Resume(effectS) | Resume(effectD));", start);
 			Assert.IsTrue(resume > start, "Effects are started again on updates that did not follow a new hold.");
 			Assert.AreEqual(4, Regex.Matches(state, @"\bResume\(effect").Count, "An effect is started again somewhere else as well.");
 			// The engine notes the new hold on the device, so a poll that skips the force while it rests does not lose it.
