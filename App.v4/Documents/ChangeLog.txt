@@ -1,5 +1,7 @@
-﻿## [4.33.79.0] - 2026-12-10
+﻿## [4.33.81.0] - 2026-12-10
 
+- Fixed: A rare crash while the controller picture first loads.
+- Fixed: Force feedback comes back after x360ce reopens a controller.
 - Fixed: The Wheel tab chart's lines have the colours of the values above.
 - Fixed: Game telemetry is received from the start, without ticking its box again.
 - Fixed: A rare crash while the window closes.
