@@ -1,5 +1,6 @@
 // @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadControl.Designer.cs, App.v4/Controls/PadTabPages/WheelChartUserControl.cs
 // @area: force-feedback   @layer: unit
+using JocysCom.ClassLibrary.Controls;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Drawing;
@@ -226,6 +227,54 @@ namespace x360ce.Tests
 			var c = bitmap.GetPixel(p.X, p.Y);
 			var window = SystemColors.Window;
 			return c.R == window.R && c.G == window.G && c.B == window.B;
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("force-feedback")]
+		[Description("The line through the wheel's angle has the blue of the Wheel value above the chart and the line through its force the green of the Force value, as the stick charts colour a device's reading and what the curve gives for it")]
+		public void Each_line_through_the_wheel_takes_its_value_s_colour()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var chart = new WheelChartUserControl { Size = new Size(640, 520) })
+				{
+					chart.CreateControl();
+					chart.PerformLayout();
+					chart.SetCurve(60, 12, 60, 40, 900, 100);
+					// The wheel 32 degrees to the left, where the force pushes right.
+					var position = (int)Math.Round(SpringCalibration.Center - 32.0 / 450 * SpringCalibration.Center);
+					chart.UpdateWheel(position, null, 0);
+					var picture = (PictureBox)Find(chart, nameof(WheelChartUserControl.MainPictureBox));
+					var area = AppHelper.ChartBounds(picture);
+					var curve = new SpringCurve();
+					curve.Set(60, 12, 60, 40, 900, 100, 0);
+					// The lines stand on whole pixels, as the chart puts them.
+					var x = (int)Math.Floor((float)position / SpringCalibration.AxisMax * (area.Width - 1));
+					var middle = (area.Height - 1) / 2f;
+					var y = (int)Math.Floor(middle - curve.Force(position) / 100f * middle);
+					var angle = Find(chart, nameof(WheelChartUserControl.AngleValueLabel)).ForeColor;
+					var force = Find(chart, nameof(WheelChartUserControl.ForceValueLabel)).ForeColor;
+					Assert.AreNotEqual(angle.ToArgb(), force.ToArgb(), "The Wheel and Force values share a colour.");
+					// The dot covers both lines where they cross.
+					var clear = (int)Math.Ceiling(3 * ControlsHelper.DpiScale) + 2;
+					using (var drawn = Draw(picture))
+					{
+						for (var row = 0; row < area.Height; row++)
+							if (Math.Abs(row - y) > clear)
+								AssertColour(drawn, picture, x, row, angle, "The angle's line");
+						for (var column = 0; column < area.Width; column++)
+							if (Math.Abs(column - x) > clear)
+								AssertColour(drawn, picture, column, y, force, "The force's line");
+					}
+				}
+			});
+		}
+
+		static void AssertColour(Bitmap bitmap, PictureBox picture, int x, int y, Color expected, string what)
+		{
+			var p = ToBitmap(picture, x, y);
+			var c = bitmap.GetPixel(p.X, p.Y);
+			Assert.AreEqual(expected.ToArgb(), c.ToArgb(), string.Format("{0} is {1} at {2},{3}, not its value's {4}.",
+				what, ColorTranslator.ToHtml(c), x, y, ColorTranslator.ToHtml(expected)));
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("critical")]

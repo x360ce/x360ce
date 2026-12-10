@@ -1,4 +1,8 @@
-﻿## [4.33.78.0] - 2026-12-10
+﻿## [4.34.1.0] - 2026-12-10
+
+- Fixed: The Wheel tab chart's lines have the colours of the values above.
+
+## [4.33.78.0] - 2026-12-10
 
 - Fixed: Game telemetry is received from the start, without ticking its box again.
 - Fixed: A rare crash while the window closes.
