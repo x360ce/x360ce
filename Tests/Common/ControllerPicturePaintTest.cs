@@ -138,6 +138,41 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("pad-images"), TestCategory("critical")]
+		[Description("A picture asked for again on the same thread while it loads is loaded once more, and the first one kept is shared")]
+		public void A_picture_asked_for_while_it_loads_is_shared()
+		{
+			// 19 of 26 crash reports on 4.32.25.0: a paint that reached the body while another paint on the interface
+			// thread was loading it added it first, and the outer load then added the same theme again.
+			var cache = new System.Collections.Generic.Dictionary<bool, Bitmap>();
+			Bitmap inner = null;
+			var loads = 0;
+			Bitmap extra = null;
+			Func<bool, Bitmap> load = null;
+			load = dark =>
+			{
+				loads++;
+				var picture = new Bitmap(1, 1);
+				if (loads == 1)
+				{
+					extra = picture;
+					inner = x360ce.Engine.EngineHelper.GetOrLoad(cache, dark, load);
+				}
+				return picture;
+			};
+			var outer = x360ce.Engine.EngineHelper.GetOrLoad(cache, true, load);
+			Assert.AreEqual(2, loads, "The nested request did not load the picture.");
+			Assert.AreSame(inner, outer, "The two paints got different pictures.");
+			Assert.AreNotSame(extra, outer, "The picture loaded second was kept over the first.");
+			// GDI+ answers a disposed picture with "Parameter is not valid".
+			var disposed = false;
+			try { extra.GetPixel(0, 0); }
+			catch (ArgumentException) { disposed = true; }
+			Assert.IsTrue(disposed, "The picture loaded second was not disposed.");
+			Assert.AreSame(inner, x360ce.Engine.EngineHelper.GetOrLoad(cache, true, load), "The picture kept is not the one shared.");
+			Assert.AreEqual(2, loads, "A kept picture was loaded again.");
+		}
+
+		[TestMethod, TestCategory("pad-images"), TestCategory("critical")]
 		[Description("A faded copy is the picture at half its opacity, pixel for pixel, in both themes")]
 		public void Faded_pictures_are_half_as_opaque()
 		{
