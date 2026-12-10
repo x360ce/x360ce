@@ -56,7 +56,7 @@ namespace x360ce.App.Controls
 			{
 				Name = nameof(PositionsDataGridView),
 				Dock = DockStyle.Fill,
-				Margin = AppHelper.ScaledPadding(8, 8, 0, 0),
+				Margin = AppHelper.ItemMargin,
 				AutoGenerateColumns = false,
 				AllowUserToAddRows = false,
 				AllowUserToDeleteRows = false,
@@ -130,12 +130,12 @@ namespace x360ce.App.Controls
 		static Label NewLabel(string name)
 		{
 			// Across the column, so the table wraps it at the page's width.
-			return new Label { Name = name, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = AppHelper.ScaledPadding(8, 8, 0, 0) };
+			return new Label { Name = name, AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = AppHelper.ItemMargin };
 		}
 
 		static Button NewButton(string name, string text)
 		{
-			return new Button { Name = name, Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = AppHelper.ScaledPadding(8, 8, 0, 0), UseVisualStyleBackColor = true };
+			return new Button { Name = name, Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = AppHelper.ItemMargin, UseVisualStyleBackColor = true };
 		}
 
 		DataGridViewTextBoxColumn AddColumn(string name, string header, string property)

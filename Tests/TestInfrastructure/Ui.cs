@@ -581,11 +581,18 @@ namespace x360ce.Tests
 			NativeMethods.SendMessage(control.Handle, NativeMethods.WM_MOUSEMOVE, IntPtr.Zero, lParam);
 		}
 
+		/// <summary>Takes the pointer off a control, as a window message, so the control's pointer-leaving handling runs.</summary>
+		public static void Leave(Control control)
+		{
+			NativeMethods.SendMessage(control.Handle, NativeMethods.WM_MOUSELEAVE, IntPtr.Zero, IntPtr.Zero);
+		}
+
 		private static class NativeMethods
 		{
 			public const int SW_MINIMIZE = 6;
 			public const int SW_RESTORE = 9;
 			public const int WM_MOUSEMOVE = 0x0200;
+			public const int WM_MOUSELEAVE = 0x02A3;
 			public const int WM_LBUTTONDOWN = 0x0201;
 			public const int WM_LBUTTONUP = 0x0202;
 			public const int MK_LBUTTON = 0x0001;

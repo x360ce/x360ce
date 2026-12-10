@@ -54,9 +54,6 @@ namespace x360ce.App.Controls
 
 		/// <summary>For an axis or a slider: when it last moved, in milliseconds of <see cref="InputChips.Now"/>.</summary>
 		public long MovedAt = long.MinValue / 2;
-
-		/// <summary>Whether the reading is drawn under the chip. A button's is not: lit says it all.</summary>
-		public bool ShowsValue { get { return Kind != InputChipKind.Button; } }
 	}
 
 	/// <summary>
@@ -84,18 +81,21 @@ namespace x360ce.App.Controls
 	/// </remarks>
 	public static class InputChips
 	{
-		/// <summary>What an axis chip shows with no device: the middle of the 0 to 65535 travel.</summary>
+		/// <summary>The middle of an axis's 0 to 65535 travel.</summary>
 		public const int AxisCentre = 32767;
+
+		/// <summary>What an axis or a slider chip holds while its device has never been read, so it shows a dash and no number.</summary>
+		public const int NoReading = int.MinValue;
 
 		/// <summary>A POV reads -1 while it is not pressed.</summary>
 		public const int PovRest = -1;
 
 		/// <summary>How long an axis or a slider stays lit after it last moved, in milliseconds.</summary>
 		/// <remarks>
-		/// The time Windows blinks the text cursor by default. It still spans two interface ticks while the window is
-		/// behind, five a second, so a control moving slowly does not blink.
+		/// Long enough to look from the device to the screen and still see which one moved. It spans five interface ticks
+		/// while the window is behind, five a second, so a control moving slowly does not blink.
 		/// </remarks>
-		public const int HoldMs = 530;
+		public const int HoldMs = 1000;
 
 		/// <summary>How far an axis or a slider must go from where it last moved from to count as moving, of 65535.</summary>
 		/// <remarks>
@@ -138,39 +138,6 @@ namespace x360ce.App.Controls
 			return chips;
 		}
 
-		/// <summary>
-		/// The payload of the chip a mapping reads: "IAxis 2" and "HAxis 2" read Axis 2's chip, "IButton 1" Button 1's and
-		/// "POV 1 Up" its own; null when the text names no single control, as an empty box or a formula does.
-		/// </summary>
-		/// <param name="mapping">A mapping box's text.</param>
-		public static string PayloadOf(string mapping)
-		{
-			MapType type;
-			int index;
-			if (!SettingsConverter.TryParseTextValue(mapping, out type, out index))
-				return null;
-			switch (type)
-			{
-				case MapType.IButton:
-					type = MapType.Button;
-					break;
-				case MapType.IAxis:
-				case MapType.HAxis:
-				case MapType.IHAxis:
-					type = MapType.Axis;
-					break;
-				case MapType.ISlider:
-				case MapType.HSlider:
-				case MapType.IHSlider:
-					type = MapType.Slider;
-					break;
-				case MapType.IPOV:
-					type = MapType.POV;
-					break;
-			}
-			return SettingsConverter.ToTextValue(type, index);
-		}
-
 		static InputChip New(InputChipKind kind, int index, int direction, string caption, string payload)
 		{
 			return new InputChip { Kind = kind, Index = index, Direction = direction, Caption = caption, Payload = payload, Value = kind == InputChipKind.Pov || kind == InputChipKind.PovDirection ? PovRest : 0 };
@@ -178,7 +145,8 @@ namespace x360ce.App.Controls
 
 		/// <summary>
 		/// Brings every chip in line with the state. Returns true when any chip's light or reading
-		/// changed, so the caller repaints only then. A null state puts every chip at rest.
+		/// changed, so the caller repaints only then. A null state, a device never read, lights no chip and gives an
+		/// axis or a slider no reading, and a POV rests.
 		/// </summary>
 		/// <param name="nowMs">The time, in milliseconds that never go back: <see cref="Now"/>.</param>
 		/// <param name="presses">The device's count of each button's presses, which the engine keeps; null reads the state alone.</param>
@@ -212,11 +180,11 @@ namespace x360ce.App.Controls
 					value = lit ? 1 : 0;
 					return;
 				case InputChipKind.Axis:
-					value = state != null && chip.Index < state.Axis.Length ? state.Axis[chip.Index] : AxisCentre;
+					value = state == null ? NoReading : chip.Index < state.Axis.Length ? state.Axis[chip.Index] : AxisCentre;
 					lit = state != null && Moved(chip, value, nowMs);
 					return;
 				case InputChipKind.Slider:
-					value = state != null && chip.Index < state.Sliders.Length ? state.Sliders[chip.Index] : 0;
+					value = state == null ? NoReading : chip.Index < state.Sliders.Length ? state.Sliders[chip.Index] : 0;
 					lit = state != null && Moved(chip, value, nowMs);
 					return;
 				case InputChipKind.Pov:

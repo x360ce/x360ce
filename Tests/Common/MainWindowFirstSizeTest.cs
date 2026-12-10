@@ -23,7 +23,7 @@ namespace x360ce.Tests
 		public TestContext TestContext { get; set; }
 
 		[TestMethod, TestCategory("ui")]
-		[Description("The main window's smallest size, in its designer file at 100 %, is a multiple of 4 the Controller page's pages, the tallest of them included, and bottom buttons show whole in, with the device list at its fewest rows, no smaller than measured here; at that size, at the screen's scale, in both themes, nothing on them is cut")]
+		[Description("The main window's smallest size, in its designer file at 100 %, is a multiple of 4 the Controller page's pages, the tallest of them included, and bottom buttons show whole in, no smaller than measured here; at that size, at the screen's scale, in both themes, nothing on them is cut")]
 		public void The_smallest_window_shows_the_general_tab_and_the_buttons_whole()
 		{
 			var faults = new List<string>();
@@ -80,9 +80,11 @@ namespace x360ce.Tests
 				var line = string.Format("{0}: the smallest window {1}; the pages are whole down to {2}, {3} at 100 %, {4} rounded up, the tallest, {5}, needing {6} px; the buttons need {7} px across, at {8}",
 					when, window.Size, needed, at100, rounded, tallest.Key, tallest.Value, buttonsNeed, buttonsAt);
 				report.Add(line);
-				// Measured in the real program at 150 %, 1024 x 908 at 100 %, which the Buttons tab needs with three rows in the
-				// device list: the controller picture 8 pixels from the names beside it and the last row 8 above the tab's frame.
-				// This window, which stands in for the main one, needs no more, and no less than two steps of 4 under it.
+				// The real program's smallest size, 1368 x 820 at 100 %. The width is what the tab strip and the buttons need
+				// beside the device list, 1304, and the 64 that the larger controller picture takes from the Input column beside
+				// it, which keeps the width it had. The height is what the General tab needs, the controller picture 8 pixels
+				// from the names beside it and the last row 8 above the tab's frame. This window, which stands in for the main
+				// one, needs no more, and no less than two steps of 4 under it.
 				var designed = DesignerMinimumSize();
 				if (designed.Width < rounded.Width || designed.Height < rounded.Height || designed.Height - rounded.Height > 8
 					|| designed.Width % 4 != 0 || designed.Height % 4 != 0)
@@ -117,7 +119,7 @@ namespace x360ce.Tests
 
 
 		[TestMethod, TestCategory("ui")]
-		[Description("The header of the main window, Load Presets and Map Device is one line of its subject and two of its tip tall whatever they say, a longer tip ending with an ellipsis, and changing them or the status bar's text lays out nothing beside the header and moves nothing, in both themes, at the screen's scale")]
+		[Description("The header of the main window, Load Presets and Map Device keeps its height while its text is up to two lines, shows a longer text whole by growing, and changing it or the status bar's text moves nothing while it keeps its height, in both themes, at the screen's scale")]
 		public void The_header_stays_as_tall_whatever_it_says()
 		{
 			var faults = new List<string>();
@@ -130,15 +132,13 @@ namespace x360ce.Tests
 				var header = window.TopPanel;
 				var tip = window.HelpBodyLabel;
 				when += " " + window.GetType().Name;
+				window.ShowHelp("A control's name", "One line.");
+				Application.DoEvents();
 				var height = header.Height;
+				// The tip's height for two lines, as its label sizes itself: a line more than for the one line it shows now.
+				var twoLines = tip.Height + tip.Font.Height;
 				var others = window.Controls.Cast<Control>().Where(x => x != header && x.Visible).ToList();
 				var places = others.ToDictionary(x => x, x => x.Bounds);
-				var layouts = new List<string>();
-				foreach (var control in new Control[] { header, window.HeaderTableLayoutPanel }.Concat(others.Where(x => !(x is ToolStrip))))
-				{
-					var name = control.Name.Length > 0 ? control.Name : control.GetType().Name;
-					control.Layout += (s, e) => layouts.Add(name);
-				}
 				var status = others.OfType<StatusStrip>().SelectMany(x => x.Items.OfType<ToolStripStatusLabel>()).FirstOrDefault();
 				var steps = new List<KeyValuePair<string, Action>>
 				{
@@ -157,19 +157,19 @@ namespace x360ce.Tests
 					var line = string.Format("{0}, {1}: the header is {2} tall (was {3}), its tip {4} for two lines of {5} px",
 						when, step.Key, header.Height, height, tip.Size, tip.Font.Height);
 					report.Add(line);
-					if (header.Height != height)
+					// A text of two lines or fewer, within a pixel, keeps the header's height; a longer one makes it taller, whole.
+					var fits = tip.Height <= twoLines + 1;
+					if (fits && header.Height != height)
 						faults.Add(line + ": the header's height changed.");
-					if (tip.Height != BaseFormWithHeader.Lines(tip, 2) + tip.Padding.Vertical || tip.Height >= 3 * tip.Font.Height || !tip.AutoEllipsis)
-						faults.Add(line + ": the tip is not two lines tall with an ellipsis.");
-					foreach (var other in others.Where(x => x.Bounds != places[x]))
+					if (tip.Height < tip.GetPreferredSize(new Size(tip.Width, 0)).Height)
+						faults.Add(line + ": the tip is cut.");
+					foreach (var other in others.Where(x => fits && x.Bounds != places[x]))
 						faults.Add(line + ": " + other.Name + " moved from " + places[other] + " to " + other.Bounds + ".");
 				}
 				window.SetHeaderBody(MessageBoxIcon.None, longTip);
 				Application.DoEvents();
-				if (tip.GetPreferredSize(new Size(tip.Width, 0)).Height <= tip.Height)
-					faults.Add(when + ": the long tip fits two lines, so its cut is not tried.");
-				if (layouts.Count > 0)
-					faults.Add(when + ": text changes laid out " + string.Join(", ", layouts.Distinct()) + ".");
+				if (tip.Height <= twoLines + 1)
+					faults.Add(when + ": the long tip fits two lines, so growing for it is not tried.");
 			});
 			foreach (var line in report)
 				TestContext.WriteLine(line);

@@ -42,6 +42,7 @@ namespace x360ce.App.Controls
 			deadzoneLink.ValueChanged += deadzoneLink_ValueChanged;
 			antiDeadzoneLink = new DeadZoneControlsLink(AntiDeadZoneTrackBar, AntiDeadZoneNumericUpDown, AntiDeadZoneTextBox, maxValue);
 			antiDeadzoneLink.ValueChanged += deadzoneLink_ValueChanged;
+			SliderValueBox.Attach(SensitivityTrackBar, SensitivityTextBox, "{0} %");
 			PresetComboBox.FormattingEnabled = true;
 			PresetComboBox.Format += (sender, e) =>
 				e.Value = (e.ListItem as Preset)?.ToString() ?? UiLanguage.T("AxisMapUserControl.ApplyPreset", "Apply Preset");
@@ -106,7 +107,8 @@ namespace x360ce.App.Controls
 
 		/// <summary>
 		/// Greys out the dead zones and the sensitivity, which only a stick, pedal or slider row uses: a button row sends
-		/// full travel and a formula row works out its own value. The chart stays, so a formula's curve is still drawn.
+		/// full travel and a formula row works out its own value. The chart stays, so a formula's curve is still drawn, and
+		/// any other line is drawn straight, as the settings greyed out shape nothing the row sends.
 		/// </summary>
 		public void SetTuningEnabled(bool enabled)
 		{
@@ -123,8 +125,22 @@ namespace x360ce.App.Controls
 			foreach (var control in controls)
 				control.Enabled = enabled;
 			UpdateHeader();
+			RefreshBackgroundImageAsync();
 		}
 		bool _TuningEnabled = true;
+
+		/// <summary>
+		/// Fades the chart as a disabled control is faded while its row maps nothing: with no input there is no reading to show,
+		/// only the line, which stays.
+		/// </summary>
+		public void SetNothingToShow(bool nothing)
+		{
+			if (_NothingToShow == nothing)
+				return;
+			_NothingToShow = nothing;
+			MainPictureBox.Invalidate();
+		}
+		bool _NothingToShow;
 
 		/// <summary>The header, which says why the settings are greyed out while they are.</summary>
 		void UpdateHeader()
@@ -313,13 +329,13 @@ namespace x360ce.App.Controls
 		}
 
 		/// <summary>
-		/// Colours the values and their marker lines: each line takes the colour of the value it belongs to. DInput is the
-		/// reading, in the theme's active colour, and XInput what the curve gives for it, in its output colour.
+		/// Colours the values and their marker lines: each line takes the colour of the value it belongs to. The device input
+		/// is the reading, in blue, and the virtual XInput what the curve gives for it, in green.
 		/// </summary>
 		void ApplyValueColors()
 		{
-			var xColor = FormsTheme.GetColor("ForegroundOutput");
-			var dColor = AppHelper.ChartReadingColor;
+			var xColor = AppHelper.VirtualOutputColor;
+			var dColor = AppHelper.DeviceInputColor;
 			XInputValueLabel.ForeColor = xColor;
 			DInputValueLabel.ForeColor = dColor;
 			if (xInputLine != null)
@@ -330,7 +346,7 @@ namespace x360ce.App.Controls
 			dInputLine = new Pen(dColor, 1f);
 		}
 
-		/// <summary>The value colours and the curve's are the theme's, so they are taken again in a new one.</summary>
+		/// <summary>The theme's colours are taken again in a new one.</summary>
 		void FormsTheme_ThemeChanged(object sender, EventArgs e)
 		{
 			ApplyValueColors();
@@ -351,9 +367,12 @@ namespace x360ce.App.Controls
 			var curveColor = Color.Empty;
 			Invoke(new Action(() =>
 			{
-				deadZone = (int)DeadZoneNumericUpDown.Value;
-				antiDeadZone = (int)AntiDeadZoneNumericUpDown.Value;
-				sensitivity = (int)SensitivityNumericUpDown.Value;
+				if (_TuningEnabled)
+				{
+					deadZone = (int)DeadZoneNumericUpDown.Value;
+					antiDeadZone = (int)AntiDeadZoneNumericUpDown.Value;
+					sensitivity = (int)SensitivityNumericUpDown.Value;
+				}
 				curveColor = AppHelper.ChartCurveColor;
 			}));
 			var chart = AppHelper.ChartBounds(MainPictureBox);
@@ -489,7 +508,7 @@ namespace x360ce.App.Controls
 			g.FillEllipse(brush, x - radius - 0.5f, h - y - radius - 0.5f, radius * 2f, radius * 2f);
 		}
 
-		/// <summary>Draws the chart's line, and the reading over it. Disabled, the line stays, faded, and no reading is shown.</summary>
+		/// <summary>Draws the chart's line, and the reading over it. Disabled or with nothing mapped, the line stays, faded, and no reading is shown.</summary>
 		private void LinearPictureBox_Paint(object sender, PaintEventArgs e)
 		{
 			var g = e.Graphics;
@@ -497,7 +516,7 @@ namespace x360ce.App.Controls
 			var image = LastBackgroundImage;
 			if (image == null) return;
 			var chart = AppHelper.ChartBounds(MainPictureBox);
-			if (!Enabled)
+			if (!Enabled || _NothingToShow)
 			{
 				// Pixel for pixel: the picture is the chart's own size.
 				g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
@@ -543,9 +562,6 @@ namespace x360ce.App.Controls
 				var percent = (int)control.Value;
 				var invert = SensitivityCheckBox.Checked;
 				var value = invert ? -percent : percent;
-				var percentString = string.Format("{0} %", percent);
-				// Update percent TextBox.
-				if (SensitivityTextBox.Text != percentString) SensitivityTextBox.Text = percentString;
 				// Update NumericUpDown.
 				if (SensitivityNumericUpDown.Value != percent) SensitivityNumericUpDown.Value = value;
 				// Update BheckBox.
@@ -566,9 +582,6 @@ namespace x360ce.App.Controls
 				var value = (int)control.Value;
 				var invert = value < 0;
 				var percent = invert ? -value : value;
-				var percentString = string.Format("{0} %", percent);
-				// Update percent TextBox.
-				if (SensitivityTextBox.Text != percentString) SensitivityTextBox.Text = percentString;
 				// Update TrackBar.
 				if (SensitivityTrackBar.Value != value) SensitivityTrackBar.Value = percent;
 				// Update CheckBox.

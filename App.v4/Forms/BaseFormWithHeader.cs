@@ -11,16 +11,15 @@ namespace x360ce.App.Controls
 		public BaseFormWithHeader()
 		{
 			InitializeComponent();
+			// The Issues list's own information picture, so the header and the list show one icon at one size in each theme.
+			HelpPictureBox.Image = (System.Drawing.Image)JocysCom.ClassLibrary.Controls.Themes.ThemeResourceManager.Library
+				.GetObject("MessageBoxIcon_Information_64x64");
 			if (IsDesignMode)
 				return;
 			SetHeaderBody(MessageBoxIcon.None);
 			// What the header goes back to before anything has set a subject of its own.
 			restingSubject = HelpSubjectLabel.Text;
 			InitLoadingCircle();
-			// The header's lines follow its fonts, never its text.
-			HelpSubjectLabel.FontChanged += (s, e) => FitHeader();
-			HelpBodyLabel.FontChanged += (s, e) => FitHeader();
-			FitHeader();
 			// The header body's colour is the theme's, so it is taken again in a new one.
 			EventHandler themeChanged = (s, e) => ColorHeaderBody();
 			JocysCom.ClassLibrary.Controls.Themes.FormsTheme.ThemeChanged += themeChanged;
@@ -36,31 +35,6 @@ namespace x360ce.App.Controls
 
 		internal bool IsDesignMode => JocysCom.ClassLibrary.Controls.ControlsHelper.IsDesignMode(this);
 
-		/// <summary>
-		/// Makes the header one line of its subject and two of its tip tall, in their fonts, whatever they say: a tip longer
-		/// than two lines ends with an ellipsis. The header, and every page below it, then stays where it is as the text changes.
-		/// </summary>
-		/// <remarks>
-		/// A line is as tall as Windows draws it: at some scales a pixel taller than the font's height, and Windows leaves out a
-		/// last line it cannot draw whole, so the larger of the two is taken.
-		/// </remarks>
-		void FitHeader()
-		{
-			var subject = Lines(HelpSubjectLabel, 1) + HelpSubjectLabel.Padding.Vertical;
-			if (HelpSubjectLabel.Height != subject)
-				HelpSubjectLabel.Height = subject;
-			var tip = Lines(HelpBodyLabel, 2) + HelpBodyLabel.Padding.Vertical;
-			if (HelpBodyLabel.Height != tip)
-				HelpBodyLabel.Height = tip;
-		}
-
-		/// <summary>The height of a number of lines of a label's text as Windows draws them.</summary>
-		internal static int Lines(Label label, int count)
-		{
-			var text = string.Join("\n", System.Linq.Enumerable.Repeat("A", count));
-			return Math.Max(count * label.Font.Height, TextRenderer.MeasureText(text, label.Font).Height);
-		}
-
 		protected override void OnLoad(EventArgs e)
 		{
 			// Images are drawn at the size they were made, so they are enlarged to the screen's scale
@@ -68,6 +42,46 @@ namespace x360ce.App.Controls
 			if (!IsDesignMode)
 				JocysCom.ClassLibrary.Controls.ControlsHelper.ScaleImages(this);
 			base.OnLoad(e);
+		}
+
+		/// <summary>
+		/// Keeps the header as tall as its subject and two lines of its text, so that what it says, in any language, moves
+		/// nothing below it until it needs a third line, when the header grows to show it whole. Worked out from the labels'
+		/// fonts as the window lays out, so a font, theme or scale change made in any order is in it.
+		/// </summary>
+		protected override void OnLayout(LayoutEventArgs levent)
+		{
+			if (!IsDesignMode && HelpBodyLabel != null)
+			{
+				if (!Equals(HelpSubjectLabel.Font, roomSubjectFont) || !Equals(HelpBodyLabel.Font, roomBodyFont))
+				{
+					roomSubjectFont = HelpSubjectLabel.Font;
+					roomBodyFont = HelpBodyLabel.Font;
+					roomText = PreferredHeight(HelpSubjectLabel, "A") + PreferredHeight(HelpBodyLabel, "A" + Environment.NewLine + "A");
+				}
+				var room = TopPanel.Padding.Vertical + HelpTextTableLayoutPanel.Margin.Vertical + HelpTextTableLayoutPanel.Padding.Vertical
+					+ HelpSubjectLabel.Margin.Vertical + HelpBodyLabel.Margin.Vertical + roomText;
+				if (TopPanel.MinimumSize.Height != room)
+					TopPanel.MinimumSize = new Size(0, room);
+			}
+			base.OnLayout(levent);
+		}
+
+		/// <summary>The fonts <see cref="roomText"/> was measured in.</summary>
+		Font roomSubjectFont, roomBodyFont;
+
+		/// <summary>The height of a one-line subject and a two-line text, as their labels size themselves.</summary>
+		int roomText;
+
+		/// <summary>The height a label sizes itself to for a text, as Windows Forms measures it: its lines, its padding and its edge.</summary>
+		static int PreferredHeight(Label label, string text)
+		{
+			using (var probe = new Label
+			{
+				AutoSize = true, Font = label.Font, Padding = label.Padding, BorderStyle = label.BorderStyle, FlatStyle = label.FlatStyle,
+				UseCompatibleTextRendering = label.UseCompatibleTextRendering, Text = text,
+			})
+				return probe.GetPreferredSize(Size.Empty).Height;
 		}
 
 		/// <summary>
@@ -92,9 +106,6 @@ namespace x360ce.App.Controls
 		private void InitLoadingCircle()
 		{
 			BusyLoadingCircle.Visible = false;
-			// Over the program's picture, wherever the header's table puts it.
-			BusyLoadingCircle.Parent = HeaderPictureBox;
-			BusyLoadingCircle.Dock = DockStyle.Fill;
 		}
 
 		private readonly object TasksLock = new object();
@@ -140,12 +151,15 @@ namespace x360ce.App.Controls
 		/// </remarks>
 		private void UpdateIcon()
 		{
-			// Update interface from the same thread.
-			if (InvokeRequired)
+			// Update interface from the interface thread. Asked of the thread: the form's own InvokeRequired is false
+			// while it has no handle.
+			if (JocysCom.ClassLibrary.Controls.ControlsHelper.InvokeRequired)
 			{
 				JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(UpdateIcon);
 				return;
 			}
+			if (IsDisposed)
+				return;
 			bool value;
 			lock (TasksLock)
 				value = Tasks.Count > 0;
@@ -153,13 +167,12 @@ namespace x360ce.App.Controls
 			if (value && !BusyLoadingCircle.Active)
 			{
 				// In pixels, so enlarged with the screen like the box the circle is drawn in.
-				var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
 				BusyLoadingCircle.Color = Color.SteelBlue;
-				BusyLoadingCircle.InnerCircleRadius = (int)Math.Round(12 * scale);
+				BusyLoadingCircle.InnerCircleRadius = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(12);
 				BusyLoadingCircle.NumberSpoke = 100;
-				BusyLoadingCircle.OuterCircleRadius = (int)Math.Round(18 * scale);
+				BusyLoadingCircle.OuterCircleRadius = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(18);
 				BusyLoadingCircle.RotationSpeed = 10;
-				BusyLoadingCircle.SpokeThickness = (int)Math.Round(3 * scale);
+				BusyLoadingCircle.SpokeThickness = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(3);
 				BusyLoadingCircle.Active = value;
 				BusyLoadingCircle.Visible = value;
 			}
@@ -175,9 +188,13 @@ namespace x360ce.App.Controls
 		#region Help Header
 
 		/// <summary>What the header says when there is nothing else to say, in the language chosen.</summary>
+		/// <remarks>
+		/// Two lines at most in every language in the narrowest header, Load Presets', so no header grows for it and moves what
+		/// is below as the help of a control comes and goes.
+		/// </remarks>
 		static string DefaultBody
 		{
-			get { return UiLanguage.T("BaseFormWithHeader.UsefulTip", "Useful Tip: Minimize X360CE Application during gameplay to reduce its load on CPU and GPU. Minimized application automatically turns off CPU heavy tasks like Interface updates or state requests from XInput."); }
+			get { return UiLanguage.T("BaseFormWithHeader.UsefulTip", "Tip: Minimize x360ce while you play. It then stops updating its window and uses less CPU and GPU."); }
 		}
 
 		/// <summary>What the header says when the mouse is over nothing in particular.</summary>

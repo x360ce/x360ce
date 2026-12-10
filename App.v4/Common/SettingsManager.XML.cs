@@ -11,21 +11,84 @@ namespace x360ce.App
 	public partial class SettingsManager
 	{
 
-		/// <summary>The file types offered when a preset is saved or opened.</summary>
-		public static string PresetFileFilter
+		/// <summary>
+		/// The notations a preset file is written in, in the order the Save Preset dialog lists them: XML first, which every
+		/// earlier version reads.
+		/// </summary>
+		static readonly PresetFormat[] FileFormats = { PresetFormat.Xml, PresetFormat.Yaml, PresetFormat.Json, PresetFormat.Sdl };
+
+		/// <summary>The extensions a notation's file has, the one a saved file gets first.</summary>
+		static string[] PresetExtensions(PresetFormat format)
+		{
+			switch (format)
+			{
+				case PresetFormat.Yaml: return new[] { "yaml", "yml" };
+				case PresetFormat.Json: return new[] { "json" };
+				case PresetFormat.Sdl: return new[] { "txt" };
+				default: return new[] { "xml" };
+			}
+		}
+
+		/// <summary>What the file dialog says a notation's files are.</summary>
+		static string PresetFileType(PresetFormat format)
+		{
+			switch (format)
+			{
+				case PresetFormat.Yaml: return UiLanguage.T("SettingsManager.ControllerPresetYamlFileType", "Controller preset (*.yaml;*.yml)");
+				case PresetFormat.Json: return UiLanguage.T("SettingsManager.ControllerPresetJsonFileType", "Controller preset (*.json)");
+				case PresetFormat.Sdl: return UiLanguage.T("SettingsManager.ControllerPresetSdlFileType", "SDL controller database row (*.txt)");
+				default: return UiLanguage.T("SettingsManager.ControllerPresetFileType", "Controller preset (*.xml)");
+			}
+		}
+
+		static string PresetPattern(PresetFormat format)
+		{
+			return string.Join(";", PresetExtensions(format).Select(x => "*." + x));
+		}
+
+		/// <summary>The file types offered when a preset is opened: every notation Paste Preset reads, at once and one by one.</summary>
+		public static string PresetOpenFilter
 		{
 			get
 			{
-				return UiLanguage.T("SettingsManager.ControllerPresetFileType", "Controller preset (*.xml)") + "|*.xml|"
+				return UiLanguage.T("SettingsManager.AllControllerPresetsFileType", "All controller presets") + "|"
+					+ string.Join(";", FileFormats.Select(PresetPattern)) + "|"
+					+ string.Join("|", FileFormats.Select(x => PresetFileType(x) + "|" + PresetPattern(x))) + "|"
 					+ UiLanguage.T("SettingsManager.AllFilesType", "All files (*.*)") + "|*.*";
 			}
 		}
 
-		/// <summary>Writes one controller's settings to a file, in the form the clipboard carries them.</summary>
-		public static void SavePadSetting(string path, PadSetting padSetting)
+		/// <summary>The file types offered when a preset is saved: one for each notation Copy Preset writes, the first one XML.</summary>
+		/// <param name="sdl">Offer SDL too, which is written for a device.</param>
+		public static string PresetSaveFilter(bool sdl)
 		{
-			var xml = JocysCom.ClassLibrary.Runtime.Serializer.SerializeToXmlString(padSetting, null, true);
-			System.IO.File.WriteAllText(path, xml);
+			return string.Join("|", FileFormats.Where(x => sdl || x != PresetFormat.Sdl).Select(x => PresetFileType(x) + "|" + PresetPattern(x)));
+		}
+
+		/// <summary>The notation a file is saved in: the one named by the file's extension, else the file type chosen.</summary>
+		/// <param name="path">The file chosen.</param>
+		/// <param name="filterIndex">The file type chosen, counted from one, in the list <see cref="PresetSaveFilter"/> made.</param>
+		/// <param name="sdl">The list offered SDL too.</param>
+		public static PresetFormat PresetFormatForFile(string path, int filterIndex, bool sdl)
+		{
+			var offered = FileFormats.Where(x => sdl || x != PresetFormat.Sdl).ToArray();
+			var chosen = offered[System.Math.Max(0, System.Math.Min(filterIndex - 1, offered.Length - 1))];
+			var extension = System.IO.Path.GetExtension(path).TrimStart('.');
+			if (PresetExtensions(chosen).Contains(extension, System.StringComparer.OrdinalIgnoreCase))
+				return chosen;
+			// A plain text file may hold anything, so it never overrules the type chosen.
+			var named = offered.Where(x => x != PresetFormat.Sdl && PresetExtensions(x).Contains(extension, System.StringComparer.OrdinalIgnoreCase));
+			return named.Any() ? named.First() : chosen;
+		}
+
+		/// <summary>Writes one controller's settings to a file, in the notation Copy Preset writes it in.</summary>
+		/// <param name="path">The file.</param>
+		/// <param name="padSetting">The settings.</param>
+		/// <param name="format">The notation; XML is what every earlier version reads.</param>
+		/// <param name="device">The device the settings map, whose controls an SDL row is written for.</param>
+		public static void SavePadSetting(string path, PadSetting padSetting, PresetFormat format = PresetFormat.Xml, UserDevice device = null)
+		{
+			System.IO.File.WriteAllText(path, PadSettingToText(padSetting, format, device));
 		}
 
 		/// <summary>Writes a preset where asked, or says why the place would not take it.</summary>
@@ -35,11 +98,11 @@ namespace x360ce.App
 		/// with the refusal unhandled.
 		/// </remarks>
 		/// <returns>True when written; false with <paramref name="refusal"/> set when not.</returns>
-		public static bool TrySavePadSetting(string path, PadSetting padSetting, out string refusal)
+		public static bool TrySavePadSetting(string path, PadSetting padSetting, out string refusal, PresetFormat format = PresetFormat.Xml, UserDevice device = null)
 		{
 			try
 			{
-				SavePadSetting(path, padSetting);
+				SavePadSetting(path, padSetting, format, device);
 				refusal = null;
 				return true;
 			}
@@ -50,11 +113,24 @@ namespace x360ce.App
 			}
 		}
 
-		/// <summary>Reads one controller's settings from a file written by <see cref="SavePadSetting"/>.</summary>
-		public static PadSetting LoadPadSetting(string path)
+		/// <summary>Reads one controller's settings from a file in any notation Paste Preset reads.</summary>
+		/// <param name="path">The file.</param>
+		/// <param name="device">The device the settings are for, or null; SDL rows are read for it.</param>
+		/// <exception cref="System.IO.InvalidDataException">The file holds no preset.</exception>
+		public static PadSetting LoadPadSetting(string path, UserDevice device = null)
 		{
-			var xml = System.IO.File.ReadAllText(path);
-			return JocysCom.ClassLibrary.Runtime.Serializer.DeserializeFromXmlString<PadSetting>(xml);
+			string note;
+			return LoadPadSetting(path, device, out note);
+		}
+
+		/// <summary>Reads one controller's settings from a file in any notation Paste Preset reads.</summary>
+		/// <param name="path">The file.</param>
+		/// <param name="device">The device the settings are for, or null; SDL rows are read for it.</param>
+		/// <param name="note">For SDL rows, which row was read and what was left out; otherwise empty.</param>
+		/// <exception cref="System.IO.InvalidDataException">The file holds no preset.</exception>
+		public static PadSetting LoadPadSetting(string path, UserDevice device, out string note)
+		{
+			return PadSettingFromText(System.IO.File.ReadAllText(path), device, out note);
 		}
 
 		#region Preset as text
@@ -75,7 +151,7 @@ namespace x360ce.App
 		/// <summary>What Copy Preset copies in when no notation is chosen: YAML, the easiest of them to read.</summary>
 		public const PresetFormat DefaultPresetFormat = PresetFormat.Yaml;
 
-		/// <summary>What a paste that holds no preset says.</summary>
+		/// <summary>What a paste, or a file, that holds no preset says.</summary>
 		public const string NotAPresetMessage = "The text is not a preset in YAML, XML or JSON, nor a row of SDL’s controller database.";
 
 		/// <summary>A controller's settings as text, in the notation asked for.</summary>
@@ -130,7 +206,7 @@ namespace x360ce.App
 			if (sdl != null)
 			{
 				var skipped = sdl.SkippedText();
-				note = "Pasted SDL’s row for " + sdl.Mapping.Name + "." + (skipped.Length == 0 ? "" : " " + skipped);
+				note = "Read SDL’s row for " + sdl.Mapping.Name + "." + (skipped.Length == 0 ? "" : " " + skipped);
 				sdl.Setting.PadSettingChecksum = sdl.Setting.CleanAndGetCheckSum();
 				return sdl.Setting;
 			}

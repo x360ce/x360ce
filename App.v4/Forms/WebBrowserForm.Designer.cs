@@ -68,7 +68,7 @@
 			this.CloseButton.Anchor = System.Windows.Forms.AnchorStyles.Right;
 			this.CloseButton.AutoSize = true;
 			this.CloseButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.CloseButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.CloseButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.CloseButton.Name = "CloseButton";
 			this.CloseButton.Size = new System.Drawing.Size(76, 24);
 			this.CloseButton.TabIndex = 0;

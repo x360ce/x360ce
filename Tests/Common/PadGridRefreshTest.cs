@@ -429,8 +429,7 @@ namespace x360ce.Tests
 						pad.UpdateSettingsMap();
 						pad.InitPadData();
 						Application.DoEvents();
-						var bar = (ToolStrip)pad.Controls.Find(nameof(PadControl.GamesToolStrip), true).Single();
-						var enable = (ToolStripButton)bar.Items[nameof(PadControl.EnableButton)];
+						var enable = (CheckBox)pad.Controls.Find(nameof(PadControl.EnableButton), true).Single();
 						Assert.IsTrue(enable.Checked, "Controller 2 is on for the game, but its Enable box shows it off: clicking it would turn it off.");
 					}
 				}

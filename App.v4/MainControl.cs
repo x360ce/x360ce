@@ -32,11 +32,11 @@ namespace x360ce.App
 			// The room round the controls on the pages that scale themselves, given once the pages are scaled: Windows Forms
 			// scales such a control's own margin again each time a table round it resumes, so the designer's would be scaled
 			// several times over.
-			RecorderPanel.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
-			OptionsPanel.RemotePortNumericUpDown.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
+			RecorderPanel.Margin = AppHelper.ItemMargin;
+			OptionsPanel.RemotePortNumericUpDown.Margin = AppHelper.ItemMargin;
 			foreach (var details in new[] { GameSettingsPanel.GameDetailsControl, ProgramsPanel.GameDefaultDetailsControl })
 				foreach (var box in new[] { details.HookModeFakeVidNumericUpDown, details.HookModeFakePidNumericUpDown, details.TimeoutNumericUpDown })
-					box.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
+					box.Margin = AppHelper.ItemMargin;
 			FillBuletImageList();
 			// Before the tab is shown, so it never shows the controller of the tab before, and drawn once the switch is over.
 			MainTabControl.Selecting += (s, e) =>
@@ -76,7 +76,7 @@ namespace x360ce.App
 			TestButton.Visible = SettingsManager.Options.ShowTestButton;
 			ControlPages = new[] { Pad1TabPage, Pad2TabPage, Pad3TabPage, Pad4TabPage };
 			foreach (var item in ControlPages)
-				item.ImageKey = "bullet_square_glass_grey.png";
+				item.ImageKey = StatusImageKey(AppHelper.StatusOff, AppHelper.StatusOff);
 			BuiltPadControls = new PadControl[1];
 		}
 
@@ -222,57 +222,51 @@ namespace x360ce.App
 			Program.StartupTrace.Mark("BuildPages: about built");
 		}
 
-		/// <summary>Fills the tab image list with the status lights and the icons of the theme in use.</summary>
+		/// <summary>Fills the tab image list with the icons of the theme in use and the controller status lights.</summary>
 		/// <remarks>
 		/// Filled again when the theme changes: a list keeps copies of its images, so it does not follow the
-		/// resources. Each image is put in place of the one under its name, so a tab showing it never goes blank,
-		/// the lights of two colours (<see cref="StatusImageKey"/>) among them.
+		/// resources. Every image goes back under its own name and in its own place, so a tab showing one never
+		/// loses it, the lights (<see cref="StatusImageKey"/>) among them.
 		/// </remarks>
 		internal void FillBuletImageList()
 		{
+			var themed = new Dictionary<string, Image>
+			{
+				["ok_32x32.png"] = Resources.ok_32x32,
+				["ok_off_32x32.png"] = Resources.ok_off_32x32,
+				["fix_32x32.png"] = Resources.fix_32x32,
+				["fix_off_32x32.png"] = Resources.fix_off_32x32,
+				["refresh_32x32.png"] = Resources.refresh_32x32,
+			};
+			// Taken before the size is set, which empties the list.
+			var keys = BuletImageList.Images.Keys.Cast<string>().Union(themed.Keys).ToArray();
 			// A list draws every image at its own size, so it is set to the screen's before anything goes in.
-			// Setting the size empties the list, so it is set only while it differs.
 			if (BuletImageList.ImageSize != SystemInformation.SmallIconSize)
 				BuletImageList.ImageSize = SystemInformation.SmallIconSize;
-			SetBuletImage("bullet_square_glass_red.png", AppHelper.GetStatusIcon(AppHelper.StatusRed));
-			SetBuletImage("bullet_square_glass_amber.png", AppHelper.GetStatusIcon(AppHelper.StatusAmber));
-			SetBuletImage("bullet_square_glass_orange.png", AppHelper.GetStatusIcon(AppHelper.StatusOrange));
-			SetBuletImage("bullet_square_glass_green.png", AppHelper.GetStatusIcon(AppHelper.StatusGreen));
-			SetBuletImage("bullet_square_glass_blue.png", AppHelper.GetStatusIcon(AppHelper.StatusBlue));
-			SetBuletImage("bullet_square_glass_grey.png", AppHelper.GetStatusIcon(AppHelper.StatusOff));
-			SetBuletImage("ok_32x32.png", Resources.ok_32x32);
-			SetBuletImage("ok_off_32x32.png", Resources.ok_off_32x32);
-			SetBuletImage("fix_32x32.png", Resources.fix_32x32);
-			SetBuletImage("fix_off_32x32.png", Resources.fix_off_32x32);
-			SetBuletImage("refresh_32x32.png", Resources.refresh_32x32);
-			foreach (var key in BuletImageList.Images.Keys.Cast<string>().Where(x => x.Contains("|")).ToArray())
+			BuletImageList.Images.Clear();
+			foreach (var key in keys)
 			{
+				// A light is named by its two colours.
 				var colours = key.Split('|');
-				SetBuletImage(key, AppHelper.GetStatusIcon(colours[0], colours[1]));
+				AppHelper.AddListImage(BuletImageList, key, themed.ContainsKey(key)
+					? themed[key]
+					: AppHelper.GetStatusIcon(colours[0], colours[1]));
 			}
+			// The strip is drawn by the theme, which is not told when a picture in its list changes.
+			MainTabControl.Invalidate();
 		}
 
-		/// <summary>Puts an image in the tab image list under its name, in place of the one there.</summary>
-		void SetBuletImage(string key, Image image)
-		{
-			var index = BuletImageList.Images.IndexOfKey(key);
-			if (index < 0)
-				BuletImageList.Images.Add(key, image);
-			else
-				BuletImageList.Images[index] = image;
-		}
-
-		/// <summary>The name of a light in that colour, adding it to the list if it is new.</summary>
+		/// <summary>The name of a virtual controller status light in these colours, adding it to the list if it is new.</summary>
 		/// <remarks>
 		/// Tabs draw from an image list by name, so a colour mixed at run time has to be put in it before
-		/// it can be shown. The colour itself is the name, which means each one is made once however many
-		/// tabs ask for it.
+		/// it can be shown. The colours themselves are the name, which means each light is made once however
+		/// many tabs ask for it.
 		/// </remarks>
 		internal string StatusImageKey(string left, string right)
 		{
 			var key = left + "|" + right;
 			if (!BuletImageList.Images.ContainsKey(key))
-				BuletImageList.Images.Add(key, AppHelper.GetStatusIcon(left, right));
+				AppHelper.AddListImage(BuletImageList, key, AppHelper.GetStatusIcon(left, right));
 			return key;
 		}
 
@@ -392,10 +386,14 @@ namespace x360ce.App
 		{
 			if (IsDisposed)
 				return;
-			if (InvokeRequired)
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (ControlsHelper.InvokeRequired)
 			{
-				if (IsHandleCreated)
-					BeginInvoke((Action)(() => UpdateGameLaunchButton()));
+				ControlsHelper.BeginInvoke(() =>
+				{
+					if (!IsDisposed)
+						UpdateGameLaunchButton();
+				});
 				return;
 			}
 			UpdateGameLaunchButton();

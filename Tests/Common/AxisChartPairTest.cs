@@ -78,6 +78,7 @@ namespace x360ce.Tests
 
 		static readonly FieldInfo DotAcross = typeof(AxisMapUserControl).GetField("_dInput", BindingFlags.NonPublic | BindingFlags.Instance);
 		static readonly FieldInfo DotHeight = typeof(AxisMapUserControl).GetField("_xInput", BindingFlags.NonPublic | BindingFlags.Instance);
+		static readonly FieldInfo Faded = typeof(AxisMapUserControl).GetField("_NothingToShow", BindingFlags.NonPublic | BindingFlags.Instance);
 
 		/// <summary>Checks that a stick chart shows the pair given, its numbers and its dot alike, and that the pair lies on the curve.</summary>
 		/// <returns>The chart's DInput.</returns>
@@ -89,6 +90,8 @@ namespace x360ce.Tests
 			var dotX = (int)DotHeight.GetValue(chart);
 			if (dotD != shownD || dotX != shownX)
 				faults.Add(string.Format("{0}: shows DInput {1} and XInput {2}, while its dot stands at {3} and {4}.", what, shownD, shownX, dotD, dotX));
+			if ((bool)Faded.GetValue(chart))
+				faults.Add(what + ": is faded, while its row moves it.");
 			if (expectedDInput.HasValue && shownD != expectedDInput.Value)
 				faults.Add(string.Format("{0}: shows DInput {1}, not the {2} the engine converted.", what, shownD, expectedDInput.Value));
 			var curve = OnTheCurve(shownD, inverted);
@@ -241,6 +244,42 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui"), TestCategory("critical")]
+		[Description("A stick or trigger row with no travel of its own, a button, a POV's direction or a formula of buttons alone, and an axis a pressed direction overrides, show what the row made on the straight line, released and pressed; a row mapping only a whole POV, which sends nothing, is faded")]
+		public void A_row_without_travel_shows_what_it_made()
+		{
+			var faults = new List<string>();
+			var ud = Stick("Pad", 6144, 32768);
+			// Button 1 inverted pulls the left trigger, and a whole POV the right one. Button 5 pushes the left stick's axis
+			// right, the POV's up pushes it up, button 3 pushes the right stick right, and a formula of button 4 half way up.
+			var ps = new PadSetting { LeftTrigger = "b-1", RightTrigger = "p1", LeftThumbAxisX = "a1", LeftThumbRight = "b5", LeftThumbUp = "d1", RightThumbAxisX = "b3", RightThumbAxisY = "=b4*0.5" };
+			OnPage(new[] { ud }, ps, (pad, helper, rows) =>
+			{
+				foreach (var pressed in new[] { false, true })
+				{
+					foreach (var b in new[] { 0, 2, 3, 4 })
+						ud.SourceState.Buttons[b] = pressed;
+					ud.SourceState.Povs[0] = pressed ? 0 : -1;
+					Convert(helper);
+					Update(pad);
+					var at = pressed ? "Pressed, " : "Released, ";
+					var end = pressed ? ushort.MaxValue : 32768;
+					CheckStick(at + "Left Stick X", pad.LeftThumbXUserControl, false, pressed ? end : 6144, faults);
+					CheckStick(at + "Left Stick Y", pad.LeftThumbYUserControl, false, end, faults);
+					CheckStick(at + "Right Stick X", pad.RightThumbXUserControl, false, end, faults);
+					CheckStick(at + "Right Stick Y", pad.RightThumbYUserControl, false, pressed ? 49152 : 32768, faults);
+					foreach (var chart in new[] { pad.LeftTriggerUserControl, pad.RightTriggerUserControl })
+					{
+						var shown = Find(chart, "DInputValueLabel").Text + " and " + Find(chart, "XInputValueLabel").Text + ((bool)Faded.GetValue(chart) ? ", faded" : "");
+						var expected = chart == pad.RightTriggerUserControl ? "0 and 0, faded" : pressed ? "0 and 0" : "65535 and 255";
+						if (shown != expected)
+							faults.Add(at + chart.Name + ": shows DInput and XInput " + shown + ", not " + expected + ".");
+					}
+				}
+			});
+			Assert.AreEqual(0, faults.Count, faults.Count + " fault(s):" + Environment.NewLine + string.Join(Environment.NewLine, faults));
+		}
+
+		[TestMethod, TestCategory("ui"), TestCategory("critical")]
 		[Description("The Axis to D-Pad chart lights the sides the engine pressed for the row, a side held on the way back included, at the reading the engine converted")]
 		public void The_axis_to_dpad_chart_lights_what_the_engine_pressed()
 		{
@@ -316,7 +355,7 @@ namespace x360ce.Tests
 				SettingsManager.UpdateCurrentGame(game);
 				DeviceRouting.Refresh();
 				var pass = EngineSteps.RefreshAll(helper);
-				pass(null, null);
+				pass(null, IntPtr.Zero);
 				Assert.IsNotNull(ud.SourceState, "The Test Controller was not read, so the test shows nothing.");
 				var plugin = helper.GetPluginDevice(ud.InstanceGuid);
 				var steer = (Action<int, int>)Delegate.CreateDelegate(typeof(Action<int, int>), plugin, "Steer");
@@ -334,7 +373,7 @@ namespace x360ce.Tests
 						Assert.AreSame(row, pad.GetSelectedSetting(), "The Test Controller's row is not selected, so the test shows nothing.");
 						// The first update, while no pass runs.
 						steer(6144, 57213);
-						pass(null, null);
+						pass(null, IntPtr.Zero);
 						Update(pad);
 						var lastX = CheckStick("Before the engine runs, Left Stick X", pad.LeftThumbXUserControl, false, 6144, faults);
 						CheckStick("Before the engine runs, Left Stick Y", pad.LeftThumbYUserControl, true, 57213, faults);
@@ -351,7 +390,7 @@ namespace x360ce.Tests
 									while (Volatile.Read(ref stop) == 0)
 									{
 										steer(random.Next(ushort.MaxValue + 1), random.Next(ushort.MaxValue + 1));
-										pass(null, null);
+										pass(null, IntPtr.Zero);
 										Interlocked.Increment(ref passes);
 										if (Volatile.Read(ref paced) != 0)
 											pacer.Wait(1);

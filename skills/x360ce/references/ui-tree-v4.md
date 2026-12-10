@@ -1,6 +1,6 @@
 # X360 Controller Emulator navigation tree
 
-Version 4.32.25.0, built 2026-11-29.
+Version 4.33.78.0, built 2026-12-10.
 Written by the program itself, so it describes the build it came from.
 Regenerate with `x360ce.exe /ExportUi=<folder>`.
 
@@ -58,6 +58,7 @@ not shown in this state of the program.
 [Grid]      │   │   ├── Axis values reported by the device                              # What each axis reads right now. Move a control to see which line changes.
 [Grid]      │   │   ├── Slider values reported by the device                            # What each slider reads right now.
 [Grid]      │   │   ├── Point of view hat values                                        # What each hat switch reads right now.
+[Grid]      │   │   ├── Buttons pressed                                                 # Which buttons are pressed right now, by the numbers the mapping boxes use.
 [Value]     │   │   ├── Vendor name                                                     # Name of the company that made the device.
 [Value]     │   │   ├── Vendor code                                                     # Number identifying the maker, as reported over USB.
 [Value]     │   │   ├── Number of axes                                                  # How many axes the device has, such as sticks and pedals.
@@ -69,7 +70,6 @@ not shown in this state of the program.
 [Value]     │   │   ├── Product identifier                                              # Device product GUID.
 [Value]     │   │   ├── Hardware revision                                               # Hardware revision the device reports.
 [Value]     │   │   ├── Number of point of view hats                                    # How many hat switches the device has.
-[Value]     │   │   ├── Buttons pressed                                                 # Which buttons are pressed right now, by the numbers the mapping boxes use.
 [Value]     │   │   ├── Instance identifier                                             # Device instance GUID.
 [Value]     │   │   ├── Device type                                                     # What kind of device Windows considers this to be.
 [Value]     │   │   └── Number of buttons                                               # How many buttons the device has.
@@ -78,9 +78,9 @@ not shown in this state of the program.
 [Label]     │   │   ├── Input source                                                    # The device the chips below belong to, or that none is selected.
 [Section]   │   │   ├── Buttons (hidden)                                                # One chip per button, lit while it is held. Click or drag a chip into a mapping box.
 [Group]     │   │   │   └── Button chips -> InputChipGroup (hidden)                     # The device’s buttons, numbered as the mapping list numbers them.
-[Section]   │   │   ├── Axes (hidden)                                                   # One chip per axis with its reading, lit while it moves and for half a second after. Click or drag a chip into a mapping box.
+[Section]   │   │   ├── Axes (hidden)                                                   # One chip per axis with its reading, lit while it moves and for one second after. Click or drag a chip into a mapping box.
 [Group]     │   │   │   └── Axis chips -> InputChipGroup (hidden)                       # The device’s axes, numbered by the slot each answers to, as the mapping list numbers them.
-[Section]   │   │   ├── Sliders (hidden)                                                # One chip per slider with its reading, lit while it moves and for half a second after. Click or drag a chip into a mapping box.
+[Section]   │   │   ├── Sliders (hidden)                                                # One chip per slider with its reading, lit while it moves and for one second after. Click or drag a chip into a mapping box.
 [Group]     │   │   │   └── Slider chips -> InputChipGroup (hidden)                     # The device’s sliders, numbered as the mapping list numbers them.
 [Section]   │   │   └── POVs (hidden)                                                   # One chip per POV with its reading in degrees, then its four directions, lit while pressed. Click or drag a chip into a mapping box.
 [Group]     │   │       └── POV chips -> InputChipGroup (hidden)                        # Each POV followed by U, R, D and L: its up, right, down and left as mappable buttons.
@@ -102,10 +102,18 @@ not shown in this state of the program.
 [Slider]    │   │       ├── Smoothing 0..500                                            # How long the left stick takes to follow a change in Speed and Screen, in milliseconds, which evens out a mouse’s uneven reports. Range is 0 to 500. Default is 30.
 [List]      │   │       ├── Active                                                      # When the mouse moves the left stick. 0 = Always. 1 = While the button is held; let go, the stick returns to the centre. 2 = While the button is held; let go, the stick stays where it was. 3 = The button turns it on and off; off, the stick is at the centre. Default is 0.
 [Value]     │   │       ├── Smoothing value                                             # The smoothing the slider is set to, in milliseconds.
-[List]      │   │       ├── Button                                                      # The button that turns the mouse on the left stick on and off, counted from 1: the button of the same device. 0 = none. Default is 0.
+[List]      │   │       ├── Button (mouse, keyboard)                                    # The button that turns the mouse on the left stick on and off, counted from 1: the button of the same device, or K and a keyboard key's virtual-key code, as K32 for Space. 0 = none. Default is 0.
+[Button]    │   │       ├── Record button or key                                        # Click it, then press a mouse button or a keyboard key to choose it as the button. Click it again to stop. Greyed out while Active is Always.
 [Value]     │   │       ├── Back to centre value                                        # The time back to the centre the slider is set to, in milliseconds.
 [Slider]    │   │       └── Back to centre 0..2000                                      # How long the left stick takes to go back to the centre, in milliseconds. In Position, 0 leaves it where the mouse left it; in Speed, 0 returns it as fast as it smooths; in Wheel, the time it takes once the button lets the stick go, 0 at once. Range is 0 to 2000. Default is 0.
 [Control]   │   ├── PadControl                                                          # Everything about one emulated Xbox controller: what works it, and how.
+[Button]    │   │   ├── Add...                                                          # Chooses another device to work this controller.
+[Button]    │   │   ├── Remove                                                          # Stops the selected device working this controller.
+[CheckBox]  │   │   ├── Auto Map                                                        # Not available yet, so greyed out: the program does not map devices by itself. Add maps a device.
+[List]      │   │   ├── State shown on the General page                                 # Chooses what the picture and the numbers on the General page show: the values worked out from all checked devices combined, or the values read back from XInput, from the real or the virtual controller - what the game actually receives. A trigger’s or stick’s chart always shows the selected device’s reading and what its mapping makes of it. The emulated controller works either way.
+[CheckBox]  │   │   ├── Enable                                                          # Turns this controller on or off for the selected game.
+[Grid]      │   │   ├── Selected device                                                 # What the list leaves out about the selected device: its vendor and product name, instance and setting IDs, source, how far it is mapped, whether it is online, its connection and XInput place.
+[Grid]      │   │   ├── Mapped devices                                                  # Configuration name of the section which is mapped to PAD1.
 [Tabs]      │   │   ├── Controller pages                                                # Settings for this controller, grouped by the part being mapped.
 [Tab]       │   │   │   ├── General                                                     # Says which control on your device works each part of the Xbox controller.
 [Group]     │   │   │   │   ├── Input -> InputUserControl                               # Every control of the selected device, lit while it is used, before anything is mapped.
@@ -254,7 +262,7 @@ not shown in this state of the program.
 [Button]    │   │   │   │   │   ├── About the motors                                    # Shows what each motor is used for, their measured speeds, and what the multipliers mean.
 [List]      │   │   │   │   │   ├── Motor periods                                       # Sets both motor periods to the measured motors played this many times slower; 4x suits most wheels. Greyed out under Constant, which has no period.
 [Slider]    │   │   │   │   │   ├── Overall strength 0..100                             # Strength of force feedback. Range is 0 to 100. Default is 100.
-[Label]     │   │   │   │   │   └── Effect description                                  # What the chosen effect type does, or, for a device read through Raw Input whose DirectInput side takes no force feedback, that none reaches it.
+[Label]     │   │   │   │   │   └── Effect description                                  # What the chosen effect type does, or, for a device whose driver takes no force feedback, or one read through Raw Input whose DirectInput side takes none, that none reaches it.
 [Button]    │   │   │   │   ├── Defaults                                                # Puts every setting on this page back to its default.
 [Section]   │   │   │   │   ├── Force source (hidden)                                   # Where the selected controller’s force comes from. Shown only while the controller, or its twin read through another source, is on another controller tab too.
 [Label]     │   │   │   │   │   └── Force source                                        # Which controller tab’s settings shape the controller’s force, the lowest enabled tab it is on, and which controllers’ force it plays: on several, the strongest of each motor. Or why no force reaches it. On every other tab the settings that shape the force are greyed out.
@@ -311,12 +319,6 @@ not shown in this state of the program.
 [Group]     │   │   │   │   └── (DirectInputPanel) -> DirectInputUserControl            # What the mapped device reports about itself, and its values as they change.
 [Tab]       │   │   │   └── SDL                                                         # The mapping Auto gives the selected device, place by place, from x360ce’s controller database and SDL’s, beside what this controller’s boxes hold, and which copies of the databases are in use.
 [Group]     │   │   │       └── (SdlPanel) -> SdlUserControl                            # The mapping Auto gives the selected device: x360ce’s controller database row, and SDL’s where it maps nothing.
-[Toolbar]   │   │   ├── Mapped device actions                                           # Adds, removes and enables the devices that work this controller.
-[Button]    │   │   │   ├── Remove                                                      # Stops the selected device working this controller.
-[Button]    │   │   │   ├── Add...                                                      # Chooses another device to work this controller.
-[CheckBox]  │   │   │   ├── Auto Map                                                    # Not available yet, so greyed out: the program does not map devices by itself. Add maps a device.
-[CheckBox]  │   │   │   ├── Enable                                                      # Turns this controller on or off for the selected game.
-[CheckBox]  │   │   │   └── Show XInput State                                           # Shows on the General page the values read back from XInput - what the game actually receives - instead of the values worked out from your devices. A trigger’s or stick’s chart always shows the selected device’s reading and what its mapping makes of it. The emulated controller works either way.
 [Button]    │   │   ├── Game Controllers...                                             # Opens the Windows game controller panel for the selected device.
 [Button]    │   │   ├── DX Tweak...                                                     # Opens DX Tweak, a separate tool for adjusting the device itself.
 [Button]    │   │   ├── Load Preset...                                                  # Replaces this controller’s settings with a saved set.
@@ -326,8 +328,7 @@ not shown in this state of the program.
 [Button]    │   │   ├── Save Preset...                                                  # Writes this controller’s settings to a file, to load again or pass on.
 [Button]    │   │   ├── Copy Preset                                                     # Copies this controller’s settings to the clipboard as YAML, the easiest to read.
 [Button]    │   │   ├── Copy Preset as                                                  # Copies this controller’s settings in the format you choose: YAML, XML or JSON, or the mapping as a row of SDL’s controller database.
-[Button]    │   │   ├── Paste Preset                                                    # Applies settings from the clipboard to this controller; YAML, XML, JSON and rows of SDL’s controller database are recognised.
-[Grid]      │   │   └── Mapped devices                                                  # Configuration name of the section which is mapped to PAD1.
+[Button]    │   │   └── Paste Preset                                                    # Applies settings from the clipboard to this controller; YAML, XML, JSON and rows of SDL’s controller database are recognised.
 [Control]   │   ├── SdlUserControl                                                      # The mapping Auto gives the selected device: x360ce’s controller database row, and SDL’s where it maps nothing.
 [Label]     │   │   ├── Databases and the device’s rows                                 # Which copies of x360ce’s and SDL’s controller databases are in use: built in, or downloaded and from where, SDL’s date and commit, how many Windows rows each holds, and any SDL rows from a file in the settings folder or from SDL_GAMECONTROLLERCONFIG. Whether they know the selected device, its name there and, when a database holds several copies, which copy the row is from; which Auto takes first, how the pad labels its buttons, and what of SDL’s row x360ce has no place for.
 [Grid]      │   │   ├── Places                                                          # Each place on the Xbox controller: SDL’s name for it, the place in words, its label on this pad, the row’s binding and the database it is from, x360ce or SDL, the device’s control that binding names in x360ce’s words, and what the box holds now, with Same or Differs beside it.
@@ -406,12 +407,14 @@ not shown in this state of the program.
 [Group]     │   └── (MainControl)                                                       # The game being set up, and the tabs for the four controllers and everything else.
 [Toolbar]   │       ├── Game bar                                                        # Chooses the game being set up, and saves the settings.
 [List]      │       │   ├── Game                                                        # Which game the settings on every page below belong to.
+[Button]    │       │   ├── Launch game (hidden)                                        # Starts the selected game with the options its plugin sets.
 [Button]    │       │   ├── Add Game...                                                 # Sets this program up for another game.
 [Button]    │       │   ├── Test... (hidden)                                            # Opens a window for trying the emulated controller without a game.
 [Button]    │       │   ├── Save All                                                    # Writes every setting to disk now.
 [Button]    │       │   └── Language                                                    # The language of the window: each is listed in its own words with its flag, and the one picked shows at once and is kept.
 [CheckBox]  │       │       ├── English                                                 # Shows the window in English.
 [CheckBox]  │       │       ├── 中文                                                      # Shows the window in 中文.
+[CheckBox]  │       │       ├── 繁體中文                                                    # Shows the window in 繁體中文.
 [CheckBox]  │       │       ├── Українська                                              # Shows the window in Українська.
 [CheckBox]  │       │       ├── Español                                                 # Shows the window in Español.
 [CheckBox]  │       │       ├── Português                                               # Shows the window in Português.
@@ -441,14 +444,15 @@ not shown in this state of the program.
 [CheckBox]  │           │           │   │   ├── Start with Windows                      # Starts this copy of the program when you sign in. The tick is Windows’ own setting, the one Task Manager shows on its Startup apps page, so it is unticked while Windows starts another copy or Task Manager has it switched off, and ticking it puts this copy in.
 [List]      │           │           │   │   └── Start with Windows                      # How the window appears when the program starts with Windows. Greyed out while it does not start with Windows.
 [Section]   │           │           │   ├── Testing                                     # Switching the emulated controllers off to try the real ones, and the pages that show more detail.
-[CheckBox]  │           │           │   │   ├── Enable XInput                           # Turns the emulated controllers on. Off leaves games with the real ones.
+[CheckBox]  │           │           │   │   ├── Enable Emulation                        # Turns the emulated controllers on. Off leaves games with the real ones.
 [CheckBox]  │           │           │   │   ├── Show [Programs] Tab                     # Shows the Programs page, which lists what has been set up for each program.
 [CheckBox]  │           │           │   │   ├── Show [Devices] Tab                      # Shows the Devices page, which lists every controller found.
 [CheckBox]  │           │           │   │   └── Show [Settings] Tab                     # Shows the Settings page, which lists every stored setting.
 [Section]   │           │           │   ├── Input Devices                               # Which devices the program lists and reads.
 [CheckBox]  │           │           │   │   ├── Exclude Supplemental Devices            # For Auto Map, which is not available yet: leaves out the extra parts a device reports beside its main controls. Nothing uses it until then.
 [CheckBox]  │           │           │   │   ├── Exclude Virtual Devices                 # For Auto Map, which is not available yet: leaves out vJoy virtual devices, so they are not mapped to themselves. Nothing uses it until then.
-[CheckBox]  │           │           │   │   └── Read Every Change                       # Read every change a device reports, not only its state at each pass.
+[CheckBox]  │           │           │   │   ├── Read Every Change                       # Read every change a device reports, not only its state at each pass.
+[CheckBox]  │           │           │   │   └── Read each keyboard and mouse on its own (Raw Input)  # Read each keyboard and mouse on its own (Raw Input).
 [Section]   │           │           │   ├── Guide Button                                # What happens when the Guide button is pressed.
 [Text]      │           │           │   │   └── Guide button action                     # Program or command run when the Guide button is pressed.
 [Section]   │           │           │   ├── Hotkeys                                     # Keys and controller buttons that reach this program from inside a game.
@@ -751,6 +755,6 @@ not shown in this state of the program.
 [Label]     │                       └── Recording status                                # How long the recording has run and how big it is, or the file it was saved to.
 [Section]   └── Tray                                                                    # The menu behind the icon in the notification area.
 [Button]        ├── Open Application                                                    # Brings the window back from the notification area.
-[CheckBox]      ├── Enable XInput                                                       # Turns the emulated controllers on or off without opening the window.
+[CheckBox]      ├── Enable Emulation                                                    # Turns the emulated controllers on or off without opening the window.
 [Button]        └── Exit                                                                # Closes the program and stops the emulated controllers.
 ```

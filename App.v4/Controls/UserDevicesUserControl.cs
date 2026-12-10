@@ -22,6 +22,7 @@ namespace x360ce.App.Controls
 		public UserDevicesUserControl()
 		{
 			InitializeComponent();
+			AppHelper.AlignCheckBoxColumnsLeft(DevicesDataGridView);
 			JocysCom.ClassLibrary.Controls.ControlsHelper.ApplyBorderStyle(DevicesDataGridView);
 			// The device list is the program's and outlives this control. The Map Device window makes
 			// one of these each time it opens, and left subscribed, every later device change was
@@ -166,11 +167,14 @@ namespace x360ce.App.Controls
 		/// </remarks>
 		public void RefreshPlaces()
 		{
-			if (InvokeRequired)
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (ControlsHelper.InvokeRequired)
 			{
-				BeginInvoke((Action)RefreshPlaces);
+				ControlsHelper.BeginInvoke(RefreshPlaces);
 				return;
 			}
+			if (IsDisposed)
+				return;
 			DevicesDataGridView.AutoResizeColumn(XInputPlaceColumn.Index);
 			DevicesDataGridView.Invalidate();
 		}

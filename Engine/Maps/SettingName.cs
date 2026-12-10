@@ -453,7 +453,7 @@ namespace x360ce.Engine
 		const string MouseSmoothingText = " takes to follow a change in Speed and Screen, in milliseconds, which evens out a mouse’s uneven reports. Range is 0 to 500. Default is 30.";
 		const string MouseReturnText = " takes to go back to the centre, in milliseconds. In Position, 0 leaves it where the mouse left it; in Speed, 0 returns it as fast as it smooths; in Wheel, the time it takes once the button lets the stick go, 0 at once. Range is 0 to 2000. Default is 0.";
 		const string MouseActiveText = " 0 = Always. 1 = While the button is held; let go, the stick returns to the centre. 2 = While the button is held; let go, the stick stays where it was. 3 = The button turns it on and off; off, the stick is at the centre. Default is 0.";
-		const string MouseButtonText = ", counted from 1: the button of the same device. 0 = none. Default is 0.";
+		const string MouseButtonText = ", counted from 1: the button of the same device, or K and a keyboard key's virtual-key code, as K32 for Space. 0 = none. Default is 0.";
 
 		[DefaultValue(DefaultMouseStyle), Description("How a mouse moves the left stick." + MouseStyleText)]
 		static public string MouseLeftThumbStyle { get { return "MouseLeftThumbStyle"; } }

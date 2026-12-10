@@ -83,7 +83,7 @@ namespace x360ce.Tests
 			var helper = new DInputHelper();
 			var di = EngineSteps.UpdateDiStates(helper);
 			var xi = EngineSteps.UpdateXiStates(helper);
-			Assert.IsTrue(HeldLock.Finishes(() => { di(null, game, null, routing); xi(routing); }, Limit,
+			Assert.IsTrue(HeldLock.Finishes(() => { di(null, game, IntPtr.Zero, routing); xi(routing); }, Limit,
 				ListLock(SettingsManager.UserSettings.Items), ListLock(SettingsManager.UserDevices.Items),
 				ListLock(SettingsManager.PadSettings.Items), MapsLock(ps)),
 				"Reading the devices or converting the rows waits for a settings list or a mapping the interface holds while it draws a change.");
@@ -337,7 +337,7 @@ namespace x360ce.Tests
 				// A list is wanted and a worker is reading it, so the passes go the way every pass of a read goes.
 				EngineSteps.DeviceListReadUnderWay(helper);
 				var pass = EngineSteps.RefreshAll(helper);
-				Assert.IsTrue(HeldLock.Finishes(() => { for (var i = 0; i < 1000; i++) pass(null, null); }, Limit,
+				Assert.IsTrue(HeldLock.Finishes(() => { for (var i = 0; i < 1000; i++) pass(null, IntPtr.Zero); }, Limit,
 					// The options, the game and its tab switches, the lists the interface holds while it delivers a change,
 					// the devices list's own root, the mappings, and the place table.
 					StaticField(typeof(SettingsManager), nameof(SettingsManager.OptionsLock)), ListLock(SettingsManager.OptionsData.Items),

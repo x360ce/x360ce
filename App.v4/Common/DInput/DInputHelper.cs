@@ -322,22 +322,32 @@ namespace x360ce.App.DInput
 		/// <summary>The kind of exception the last failed pass threw, so a pass failing the same way is written once. Input thread only.</summary>
 		Type _passFault;
 
+		/// <summary>The class of the hidden window the engine holds DirectInput devices for.</summary>
+		const string EngineWindowClass = "x360ce.Engine";
+
+		/// <summary>The engine window's procedure, which leaves every message to Windows.</summary>
+		/// <remarks>Static, so it lives as long as the window class that calls it.</remarks>
+		static readonly Engine.RawInputNative.WndProc EngineWindowProcedure = Engine.RawInputNative.DefWindowProc;
+
 		void ThreadAction()
 		{
 			// Set name of the thread.
 			Thread.CurrentThread.Name = "RefreshAllThread";
-			// DirectInput holds a device for a window of this program: a hidden one, made on this thread, which reads
-			// no messages. A plain window, not a Windows Forms one: a form made here puts a Windows Forms context on this
-			// thread, and .NET then tells it of every change of the Windows settings by waiting for this thread to read
-			// its messages. The interface thread waited for ever, at the first change of colours, while this loop ran on.
+			// DirectInput holds a device for a window of this program: a hidden top-level one, made on this thread, which
+			// reads no messages. A plain Windows window made through Windows itself, of no Windows Forms class. A form made
+			// here puts a Windows Forms context on this thread, and .NET then tells it of every change of the Windows settings
+			// by waiting for this thread to read its messages: the interface thread waited for ever, at the first change of
+			// colours, while this loop ran on. And Windows Forms shares one object per window class between the threads that
+			// make its windows, so even its plain NativeWindow made here could break the interface's windows.
 			DirectInput manager = null;
-			System.Windows.Forms.NativeWindow window = null;
+			var window = IntPtr.Zero;
 			JocysCom.ClassLibrary.HiResPacer pacer = null;
 			try
 			{
 				manager = new DirectInput();
-				window = new System.Windows.Forms.NativeWindow();
-				window.CreateHandle(new System.Windows.Forms.CreateParams());
+				// Top-level, as DirectInput's SetCooperativeLevel requires; a tool window, never shown, so it has no taskbar button.
+				window = Engine.RawInputNative.CreateHiddenWindow(EngineWindowClass, EngineWindowProcedure, "x360ce DirectInput",
+					Engine.RawInputNative.WS_EX_TOOLWINDOW, Engine.RawInputNative.WS_POPUP, IntPtr.Zero);
 				// This thread times its own passes rather than being woken through an event by a timer on
 				// another thread. Such a timer falls a clock tick behind now and then and fires twice to
 				// catch up, and the second lands on an event already set: about one pass in twenty is lost.
@@ -400,8 +410,8 @@ namespace x360ce.App.DInput
 				// Native objects must be released even when the loop ended with an error.
 				if (pacer != null)
 					pacer.Dispose();
-				if (window != null)
-					window.DestroyHandle();
+				if (window != IntPtr.Zero)
+					Engine.RawInputNative.DestroyWindow(window);
 				if (manager != null)
 					manager.Dispose();
 			}
@@ -433,7 +443,8 @@ namespace x360ce.App.DInput
 			return true;
 		}
 
-		internal void RefreshAll(DirectInput manager, System.Windows.Forms.NativeWindow window)
+		/// <param name="window">The engine's hidden window, which DirectInput holds devices for.</param>
+		internal void RefreshAll(DirectInput manager, IntPtr window)
 		{
 			// Marked before anything is written, so the window can tell a pass is under way.
 			Interlocked.Exchange(ref _passStarted, _passCount + 1);
@@ -443,6 +454,9 @@ namespace x360ce.App.DInput
 			XInputPlaces.ReadWhenStale();
 			var game = SettingsManager.ActiveGame;
 			var testing = _testing;
+			// Keyboards and mice are read only for the mapped rows of a game, and not while a device is under test.
+			if (testing != null || game == null)
+				StopKeyMouse();
 			// A device test pauses the normal work and reads only its device.
 			if (testing != null)
 				TestPass(manager, window, testing);
@@ -735,6 +749,8 @@ namespace x360ce.App.DInput
 				// each wheel its own centering back, and each device let go of gets its driver's own centering back, as it was
 				// before the spring turned it off, so none is left without it once the program has closed.
 				if (stopped)
+				{
+					var giving = new System.Collections.Generic.List<x360ce.Engine.Data.UserDevice>();
 					lock (SettingsManager.UserDevices.SyncRoot)
 						foreach (var ud in SettingsManager.UserDevices.Items)
 						{
@@ -743,16 +759,15 @@ namespace x360ce.App.DInput
 							var device = ud.Device == null ? null : ud.Device.Joystick;
 							if (device == null || !ud.AutoCenterSet)
 								continue;
-							try
-							{
-								device.Unacquire();
-								RestoreAutoCenter(ud, device);
-							}
-							catch (SharpDX.SharpDXException)
-							{
-								// A device unplugged since keeps nothing to give back.
-							}
+							Hold.RequestRelease(ud, IntPtr.Zero, null);
+							giving.Add(ud);
 						}
+					// Given up on the hold worker, waited for a little: a driver that does not answer is left, and closing goes on.
+					var giveUp = System.Diagnostics.Stopwatch.StartNew();
+					while (giveUp.ElapsedMilliseconds < HoldWorker.CloseWaitMs && giving.Exists(x => x.HoldState != HoldWorker.Idle))
+						System.Threading.Thread.Sleep(5);
+					Hold.Stop();
+				}
 				// The hub outlives every stop of the update thread, and goes with the helper.
 				StopRawInputHub();
 				Program.StartupTrace.Mark("closing: Raw Input stopped");

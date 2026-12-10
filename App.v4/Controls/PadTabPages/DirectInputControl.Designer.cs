@@ -116,8 +116,9 @@
 			this.dataGridViewTextBoxColumn3 = new System.Windows.Forms.DataGridViewTextBoxColumn();
 			this.dataGridViewTextBoxColumn5 = new System.Windows.Forms.DataGridViewTextBoxColumn();
 			this.dataGridViewTextBoxColumn7 = new System.Windows.Forms.DataGridViewTextBoxColumn();
-			this.DiButtonsLabel = new System.Windows.Forms.Label();
-			this.DiButtonsTextBox = new System.Windows.Forms.TextBox();
+			this.dataGridViewTextBoxColumn9 = new System.Windows.Forms.DataGridViewTextBoxColumn();
+			this.DiButtonsDataGridView = new System.Windows.Forms.DataGridView();
+			this.DiButtonsColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
 			this.ObjectsOffsetColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
 			this.OffsetNameColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
 			this.ObjectsGuidColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -140,6 +141,7 @@
 			this.DiEffectsDataTabPage.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)(this.DiSlidersDataGridView)).BeginInit();
 			((System.ComponentModel.ISupportInitialize)(this.DiPovsDataGridView)).BeginInit();
+			((System.ComponentModel.ISupportInitialize)(this.DiButtonsDataGridView)).BeginInit();
 			this.RootTableLayoutPanel.SuspendLayout();
 			this.HeaderTableLayoutPanel.SuspendLayout();
 			this.AxisRowTableLayoutPanel.SuspendLayout();
@@ -257,8 +259,6 @@
 			this.HeaderTableLayoutPanel.Controls.Add(this.DeviceRevTextBox, 3, 2);
 			this.HeaderTableLayoutPanel.Controls.Add(this.DiPovsLabel, 6, 2);
 			this.HeaderTableLayoutPanel.Controls.Add(this.DiCapPovsTextBox, 7, 2);
-			this.HeaderTableLayoutPanel.Controls.Add(this.DiButtonsLabel, 8, 2);
-			this.HeaderTableLayoutPanel.Controls.Add(this.DiButtonsTextBox, 9, 2);
 			this.HeaderTableLayoutPanel.Controls.Add(this.DiInstanceGuidLabel, 0, 3);
 			this.HeaderTableLayoutPanel.Controls.Add(this.DeviceInstanceGuidTextBox, 1, 3);
 			this.HeaderTableLayoutPanel.Controls.Add(this.DiDeviceTypeLabel, 2, 3);
@@ -286,27 +286,30 @@
 			this.RootTableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.RootTableLayoutPanel.Name = "RootTableLayoutPanel";
 			this.RootTableLayoutPanel.RowCount = 3;
-			// The band of names and counts is as tall as it needs to be, the row of value lists
-			// keeps a readable height, and what is left over goes to the list of objects.
+			// The band of names and counts and the row of value lists are as tall as they need to
+			// be, and what is left over goes to the list of objects.
 			this.RootTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
-			this.RootTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 98F));
+			this.RootTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
 			this.RootTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
 			this.RootTableLayoutPanel.TabIndex = 62;
 			// 
 			// AxisRowTableLayoutPanel
 			// 
-			this.AxisRowTableLayoutPanel.ColumnCount = 3;
+			this.AxisRowTableLayoutPanel.ColumnCount = 4;
 			this.AxisRowTableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
-			this.AxisRowTableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 62F));
-			this.AxisRowTableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 38F));
+			this.AxisRowTableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
+			this.AxisRowTableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.AutoSize));
+			this.AxisRowTableLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
 			this.AxisRowTableLayoutPanel.Controls.Add(this.DiAxisDataGridView, 0, 0);
 			this.AxisRowTableLayoutPanel.Controls.Add(this.DiSlidersDataGridView, 1, 0);
 			this.AxisRowTableLayoutPanel.Controls.Add(this.DiPovsDataGridView, 2, 0);
+			this.AxisRowTableLayoutPanel.Controls.Add(this.DiButtonsDataGridView, 3, 0);
+			this.AxisRowTableLayoutPanel.AutoSize = true;
 			this.AxisRowTableLayoutPanel.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.AxisRowTableLayoutPanel.Margin = new System.Windows.Forms.Padding(0);
 			this.AxisRowTableLayoutPanel.Name = "AxisRowTableLayoutPanel";
 			this.AxisRowTableLayoutPanel.RowCount = 1;
-			this.AxisRowTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
+			this.AxisRowTableLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
 			this.AxisRowTableLayoutPanel.TabIndex = 60;
 			// 
 			// DiAxisDataGridView
@@ -315,7 +318,6 @@
 			this.DiAxisDataGridView.AllowUserToDeleteRows = false;
 			this.DiAxisDataGridView.AllowUserToResizeColumns = false;
 			this.DiAxisDataGridView.AllowUserToResizeRows = false;
-			this.DiAxisDataGridView.AutoSizeRowsMode = System.Windows.Forms.DataGridViewAutoSizeRowsMode.AllCells;
 			this.DiAxisDataGridView.ColumnHeadersHeight = 29;
 			this.DiAxisDataGridView.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
             this.DiColumnAxis,
@@ -328,13 +330,13 @@
             this.DiColumnV,
             this.DiColumnVr});
 			this.DiAxisDataGridView.AccessibleName = "Axis values reported by the device";
-			this.DiAxisDataGridView.AutoSize = true;
 			this.DiAxisDataGridView.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.DiAxisDataGridView.Name = "DiAxisDataGridView";
 			this.DiAxisDataGridView.ReadOnly = true;
 			this.DiAxisDataGridView.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
 			this.DiAxisDataGridView.RowHeadersVisible = false;
 			this.DiAxisDataGridView.RowHeadersWidth = 51;
+			this.DiAxisDataGridView.RowTemplate.Height = 25;
 			this.DiAxisDataGridView.RowTemplate.Resizable = System.Windows.Forms.DataGridViewTriState.False;
 			this.DiAxisDataGridView.ScrollBars = System.Windows.Forms.ScrollBars.None;
 			this.DiAxisDataGridView.TabIndex = 0;
@@ -836,7 +838,6 @@
 			this.DiSlidersDataGridView.AllowUserToDeleteRows = false;
 			this.DiSlidersDataGridView.AllowUserToResizeColumns = false;
 			this.DiSlidersDataGridView.AllowUserToResizeRows = false;
-			this.DiSlidersDataGridView.AutoSizeRowsMode = System.Windows.Forms.DataGridViewAutoSizeRowsMode.AllCells;
 			this.DiSlidersDataGridView.ColumnHeadersHeight = 29;
 			this.DiSlidersDataGridView.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
             this.dataGridViewTextBoxColumn1,
@@ -845,13 +846,13 @@
             this.dataGridViewTextBoxColumn6,
             this.dataGridViewTextBoxColumn8});
 			this.DiSlidersDataGridView.AccessibleName = "Slider values reported by the device";
-			this.DiSlidersDataGridView.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.DiSlidersDataGridView.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.DiSlidersDataGridView.Name = "DiSlidersDataGridView";
 			this.DiSlidersDataGridView.ReadOnly = true;
 			this.DiSlidersDataGridView.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
 			this.DiSlidersDataGridView.RowHeadersVisible = false;
 			this.DiSlidersDataGridView.RowHeadersWidth = 51;
+			this.DiSlidersDataGridView.RowTemplate.Height = 25;
 			this.DiSlidersDataGridView.RowTemplate.Resizable = System.Windows.Forms.DataGridViewTriState.False;
 			this.DiSlidersDataGridView.ScrollBars = System.Windows.Forms.ScrollBars.None;
 			this.DiSlidersDataGridView.TabIndex = 3;
@@ -926,20 +927,20 @@
 			this.DiPovsDataGridView.AllowUserToDeleteRows = false;
 			this.DiPovsDataGridView.AllowUserToResizeColumns = false;
 			this.DiPovsDataGridView.AllowUserToResizeRows = false;
-			this.DiPovsDataGridView.AutoSizeRowsMode = System.Windows.Forms.DataGridViewAutoSizeRowsMode.AllCells;
 			this.DiPovsDataGridView.ColumnHeadersHeight = 29;
 			this.DiPovsDataGridView.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
             this.dataGridViewTextBoxColumn3,
             this.dataGridViewTextBoxColumn5,
-            this.dataGridViewTextBoxColumn7});
+            this.dataGridViewTextBoxColumn7,
+            this.dataGridViewTextBoxColumn9});
 			this.DiPovsDataGridView.AccessibleName = "Point of view hat values";
-			this.DiPovsDataGridView.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.DiPovsDataGridView.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.DiPovsDataGridView.Name = "DiPovsDataGridView";
 			this.DiPovsDataGridView.ReadOnly = true;
 			this.DiPovsDataGridView.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
 			this.DiPovsDataGridView.RowHeadersVisible = false;
 			this.DiPovsDataGridView.RowHeadersWidth = 51;
+			this.DiPovsDataGridView.RowTemplate.Height = 25;
 			this.DiPovsDataGridView.ScrollBars = System.Windows.Forms.ScrollBars.None;
 			this.DiPovsDataGridView.TabIndex = 3;
 			// 
@@ -962,7 +963,7 @@
 			this.dataGridViewTextBoxColumn5.DataPropertyName = "M";
 			dataGridViewCellStyle27.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
 			this.dataGridViewTextBoxColumn5.DefaultCellStyle = dataGridViewCellStyle27;
-			this.dataGridViewTextBoxColumn5.HeaderText = "";
+			this.dataGridViewTextBoxColumn5.HeaderText = "M";
 			this.dataGridViewTextBoxColumn5.MinimumWidth = 6;
 			this.dataGridViewTextBoxColumn5.Name = "dataGridViewTextBoxColumn5";
 			this.dataGridViewTextBoxColumn5.ReadOnly = true;
@@ -971,33 +972,53 @@
 			// dataGridViewTextBoxColumn7
 			// 
 			this.dataGridViewTextBoxColumn7.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.AllCells;
-			this.dataGridViewTextBoxColumn7.DataPropertyName = "A";
-			dataGridViewCellStyle28.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
+			this.dataGridViewTextBoxColumn7.DataPropertyName = "POV2";
+			dataGridViewCellStyle28.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
 			this.dataGridViewTextBoxColumn7.DefaultCellStyle = dataGridViewCellStyle28;
-			this.dataGridViewTextBoxColumn7.HeaderText = "";
+			this.dataGridViewTextBoxColumn7.HeaderText = "POV";
 			this.dataGridViewTextBoxColumn7.MinimumWidth = 6;
 			this.dataGridViewTextBoxColumn7.Name = "dataGridViewTextBoxColumn7";
 			this.dataGridViewTextBoxColumn7.ReadOnly = true;
 			this.dataGridViewTextBoxColumn7.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
 			// 
-			// DiButtonsLabel
+			// dataGridViewTextBoxColumn9
 			// 
-			this.DiButtonsLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
-			this.DiButtonsLabel.AutoSize = true;
-			this.DiButtonsLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.DiButtonsLabel.Name = "DiButtonsLabel";
-			this.DiButtonsLabel.TabIndex = 0;
-			this.DiButtonsLabel.Text = "Pressed";
-			// 
-			// DiButtonsTextBox
-			// 
-			this.DiButtonsTextBox.AccessibleName = "Buttons pressed";
-			this.DiButtonsTextBox.Anchor = System.Windows.Forms.AnchorStyles.Left;
-			this.DiButtonsTextBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.DiButtonsTextBox.Name = "DiButtonsTextBox";
-			this.DiButtonsTextBox.ReadOnly = true;
-			this.DiButtonsTextBox.Size = new System.Drawing.Size(138, 20);
-			this.DiButtonsTextBox.TabIndex = 0;
+			this.dataGridViewTextBoxColumn9.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.AllCells;
+			this.dataGridViewTextBoxColumn9.DataPropertyName = "M2";
+			this.dataGridViewTextBoxColumn9.HeaderText = "M";
+			this.dataGridViewTextBoxColumn9.MinimumWidth = 6;
+			this.dataGridViewTextBoxColumn9.Name = "dataGridViewTextBoxColumn9";
+			this.dataGridViewTextBoxColumn9.ReadOnly = true;
+			this.dataGridViewTextBoxColumn9.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+			//
+			// DiButtonsDataGridView
+			//
+			this.DiButtonsDataGridView.AccessibleName = "Buttons pressed";
+			this.DiButtonsDataGridView.AllowUserToAddRows = false;
+			this.DiButtonsDataGridView.AllowUserToDeleteRows = false;
+			this.DiButtonsDataGridView.AllowUserToResizeColumns = false;
+			this.DiButtonsDataGridView.AllowUserToResizeRows = false;
+			this.DiButtonsDataGridView.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.DiButtonsDataGridView.ColumnHeadersHeight = 29;
+			this.DiButtonsDataGridView.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.DiButtonsColumn});
+			this.DiButtonsDataGridView.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.DiButtonsDataGridView.Name = "DiButtonsDataGridView";
+			this.DiButtonsDataGridView.ReadOnly = true;
+			this.DiButtonsDataGridView.RowHeadersVisible = false;
+			this.DiButtonsDataGridView.RowTemplate.Height = 25;
+			this.DiButtonsDataGridView.RowTemplate.Resizable = System.Windows.Forms.DataGridViewTriState.False;
+			this.DiButtonsDataGridView.ScrollBars = System.Windows.Forms.ScrollBars.None;
+			this.DiButtonsDataGridView.TabIndex = 4;
+			//
+			// DiButtonsColumn
+			//
+			this.DiButtonsColumn.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+			this.DiButtonsColumn.HeaderText = "Pressed Buttons";
+			this.DiButtonsColumn.Name = "DiButtonsColumn";
+			this.DiButtonsColumn.ReadOnly = true;
+			this.DiButtonsColumn.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
 			// 
 			// ObjectsOffsetColumn
 			// 
@@ -1164,6 +1185,7 @@
 			this.DiEffectsDataTabPage.ResumeLayout(false);
 			((System.ComponentModel.ISupportInitialize)(this.DiSlidersDataGridView)).EndInit();
 			((System.ComponentModel.ISupportInitialize)(this.DiPovsDataGridView)).EndInit();
+			((System.ComponentModel.ISupportInitialize)(this.DiButtonsDataGridView)).EndInit();
 			this.AxisRowTableLayoutPanel.ResumeLayout(false);
 			this.HeaderTableLayoutPanel.ResumeLayout(false);
 			this.HeaderTableLayoutPanel.PerformLayout();
@@ -1221,8 +1243,9 @@
 		public System.Windows.Forms.TextBox DeviceRevTextBox;
 		internal System.Windows.Forms.DataGridView DiSlidersDataGridView;
 		internal System.Windows.Forms.DataGridView DiPovsDataGridView;
-		private System.Windows.Forms.Label DiButtonsLabel;
-		internal System.Windows.Forms.TextBox DiButtonsTextBox;
+		private System.Windows.Forms.DataGridViewTextBoxColumn dataGridViewTextBoxColumn9;
+		internal System.Windows.Forms.DataGridView DiButtonsDataGridView;
+		private System.Windows.Forms.DataGridViewTextBoxColumn DiButtonsColumn;
 		private System.Windows.Forms.DataGridViewTextBoxColumn DiEffectNameColumn;
 		private System.Windows.Forms.DataGridViewTextBoxColumn DiEffectParamsColumn;
 		private System.Windows.Forms.DataGridViewTextBoxColumn DiEffectDynamicParameters;

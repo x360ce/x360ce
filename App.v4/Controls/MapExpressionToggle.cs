@@ -1,4 +1,5 @@
-﻿using JocysCom.ClassLibrary.Controls.UiTree;
+﻿using JocysCom.ClassLibrary.Controls.Themes;
+using JocysCom.ClassLibrary.Controls.UiTree;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -14,18 +15,15 @@ namespace x360ce.App.Controls
 	/// spreadsheet formula bar.
 	/// </summary>
 	/// <remarks>
-	/// It is nearly invisible until it is wanted: faint while off, plain while hovered, and fully drawn
-	/// with a border while on. Somebody who never writes an expression should barely notice a row of
-	/// them, and somebody looking for one should find it immediately.
+	/// It is quiet until it is wanted: a plate like the boxes beside it with faint letters while off, a button
+	/// of the theme's own while on, and the theme's hover colour under the mouse. Whether the formula works is
+	/// not said here but in the colour of its text.
 	/// </remarks>
 	public class MapExpressionToggle : CheckBox
 	{
 
 		/// <summary>The switch's width, beside its box.</summary>
 		public const int ToggleWidth = 20;
-
-		/// <summary>The rounding of its corners, in device-independent pixels.</summary>
-		const int ToggleRadius = 4;
 
 		/// <summary>The two letters on the face, which are the same on every one of these.</summary>
 		/// <remarks>
@@ -169,10 +167,20 @@ namespace x360ce.App.Controls
 			base.OnMouseLeave(e);
 		}
 
+		protected override void OnMouseDown(MouseEventArgs e)
+		{
+			Invalidate();
+			base.OnMouseDown(e);
+		}
+
+		protected override void OnMouseUp(MouseEventArgs e)
+		{
+			Invalidate();
+			base.OnMouseUp(e);
+		}
+
 		protected override void OnCheckedChanged(EventArgs e)
 		{
-			// A switch that is on has to be unmistakable, because everything the box accepts changes.
-			FlatAppearance.BorderSize = Checked ? 1 : 0;
 			Invalidate();
 			base.OnCheckedChanged(e);
 		}
@@ -185,39 +193,52 @@ namespace x360ce.App.Controls
 			var background = Parent == null ? SystemColors.Control : Parent.BackColor;
 			using (var brush = new SolidBrush(background))
 				e.Graphics.FillRectangle(brush, ClientRectangle);
-			// Faint until it is wanted. Blending towards the background rather than using a fixed grey
-			// keeps it faint under any theme, including a dark one.
-			// While it is on, the colour answers the one question somebody writing a formula has and
-			// cannot see anywhere else: is this working? Green while the row is being driven by it, red
-			// while it is written down but not understood.
-			var colour = Checked
-				? StateColour(_state)
-				: Blend(background, SystemColors.WindowText, _hovered ? 0.55 : 0.22);
-			if (Checked)
+			// Off, a plate in the field colour with the edge of the theme's check box, rounded as the boxes beside it are, so it sits in
+			// a row of boxes as one of them. On, a button as every other button of the program is, and under the mouse the colour
+			// every other button has there, pressed or not.
+			var down = _hovered && MouseButtons == MouseButtons.Left;
+			var plate = FormsTheme.GetColor(down ? "BackgroundDarkPressed" : _hovered ? "BackgroundDarkSelected" : Checked ? "BackgroundDark" : "BackgroundWhite");
+			var edge = _hovered || Checked ? plate : FormsTheme.GetColor("BorderCheck");
+			// Faint while off, so a row of them is barely noticed; plain on a button of the theme's.
+			var colour = Checked || _hovered ? SystemColors.ControlText : Blend(plate, SystemColors.WindowText, 0.22);
+			var alpha = Enabled ? 255 : 64;
+			var smoothing = e.Graphics.SmoothingMode;
+			e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+			var radius = FormsTheme.Pixels(FormsTheme.CornerRadius);
+			using (var path = FormsTheme.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), radius))
+			using (var brush = new SolidBrush(Color.FromArgb(alpha, plate)))
+			using (var pen = new Pen(Color.FromArgb(alpha, edge)))
 			{
-				// A switch that is on has to be unmistakable, because everything the box accepts changes. Its corners are
-				// rounded a little, as the boxes beside it are.
-				var smoothing = e.Graphics.SmoothingMode;
-				e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-				var radius = (int)Math.Round(ToggleRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
-				using (var pen = new Pen(colour))
-				using (var path = AppHelper.RoundedRectangle(new Rectangle(0, 0, Width - 1, Height - 1), radius))
-					e.Graphics.DrawPath(pen, path);
-				e.Graphics.SmoothingMode = smoothing;
+				e.Graphics.FillPath(brush, path);
+				e.Graphics.DrawPath(pen, path);
 			}
-			TextRenderer.DrawText(e.Graphics, Label, Font, ClientRectangle, colour,
+			e.Graphics.SmoothingMode = smoothing;
+			// The text is drawn without transparency, so a switch that cannot be used has its colour faded towards the plate instead.
+			TextRenderer.DrawText(e.Graphics, Label, Font, ClientRectangle, Enabled ? colour : Blend(plate, colour, 0.25),
 				TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
 		}
 
-		/// <summary>Colour saying whether the formula works: the theme's success or warning colour.</summary>
-		private static Color StateColour(FormulaState state)
+		/// <summary>The colour of a formula's text while the program does not understand it: the red of a mapping being recorded.</summary>
+		public static Color BrokenTextColour { get { return PadControlImager.LightColor(NavImageType.Record); } }
+
+		/// <summary>True when the box holds a formula the program does not understand, which drives nothing.</summary>
+		public static bool IsBroken(ComboBox box)
 		{
-			switch (state)
+			var toggle = For(box);
+			return toggle != null && toggle._state == FormulaState.Broken;
+		}
+
+		/// <summary>Shows a formula the program does not understand in red text, and any other text in the box's own colour.</summary>
+		private static void ShowFormulaText(ComboBox box, FormulaState state)
+		{
+			var broken = BrokenTextColour;
+			if (state == FormulaState.Broken)
 			{
-				case FormulaState.Working: return JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("ForegroundSuccess");
-				case FormulaState.Broken: return JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("ForegroundWarning");
-				default: return SystemColors.WindowText;
+				if (box.ForeColor != broken)
+					box.ForeColor = broken;
 			}
+			else if (box.ForeColor == broken)
+				box.ResetForeColor();
 		}
 
 		private static Color Blend(Color from, Color to, double amount)
@@ -305,6 +326,10 @@ namespace x360ce.App.Controls
 			// being written. Applying it is not done here: the box reports its own typing once it has
 			// been switched over, the same way every other box that is typed into does.
 			box.TextChanged += (sender, e) => ShowValidity(box);
+			// A theme taken on puts the box's own text colour back, so the red of a formula that is not understood is put on again.
+			EventHandler themed = (sender, e) => ShowValidity(box);
+			FormsTheme.ThemeChanged += themed;
+			box.Disposed += (sender, e) => FormsTheme.ThemeChanged -= themed;
 			// Hovering shows the formula this row's settings already amount to, before anything is
 			// switched. That is where somebody first learns the feature exists, and what their own dead
 			// zone and sensitivity actually do, without having to commit to anything.
@@ -462,6 +487,7 @@ namespace x360ce.App.Controls
 					problem = error;
 				}
 			}
+			ShowFormulaText(box, state);
 			if (toggle._state == state && toggle._problem == problem)
 				return;
 			toggle._state = state;
@@ -483,11 +509,18 @@ namespace x360ce.App.Controls
 				: UiLanguage.T("MapExpressionToggle.WorkingFormula", "This formula is understood and is driving the row."));
 		}
 
+		/// <summary>What a box held before its formula was written, so switching the formula off gives it back.</summary>
+		static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ComboBox, string> PlainText =
+			new System.Runtime.CompilerServices.ConditionalWeakTable<ComboBox, string>();
+
 		/// <summary>Turns writing an expression on or off for one mapping box.</summary>
 		private static void Switch(ComboBox box, bool on)
 		{
 			if (on)
 			{
+				PlainText.Remove(box);
+				if (!MapExpression.IsExpression(box.Text) && !string.IsNullOrEmpty(box.Text))
+					PlainText.Add(box, box.Text);
 				// Editable, because an expression is typed. The list still works, and now inserts a
 				// control name where the cursor is rather than replacing everything.
 				box.DropDownStyle = ComboBoxStyle.DropDown;
@@ -510,10 +543,21 @@ namespace x360ce.App.Controls
 				// Leaving expression mode discards the expression: a half-written one is not a mapping,
 				// and keeping it while the box says otherwise would be worse than losing it. Cleared
 				// before the shape changes, so the clearing is reported and the row stops at once.
+				string plain;
 				if (MapExpression.IsExpression(box.Text))
 					box.Text = "";
 				box.DropDownStyle = ComboBoxStyle.DropDownList;
 				SettingsManager.Current.RewireControl(box);
+				// The mapping the box had before the formula comes back, so the row works again and its box lights again.
+				// It is put in as the list puts a chosen mapping in. A list that changed shape, or whose text was set, selects its
+				// matching item without reporting it, which leaves the box showing a mapping that was never saved; so nothing is
+				// left selected, and the selecting is what reports.
+				if (PlainText.TryGetValue(box, out plain) && (string.IsNullOrEmpty(box.Text) || box.Text == plain))
+				{
+					PlainText.Remove(box);
+					box.SelectedIndex = -1;
+					SettingsManager.ShowComboBoxValue(box, plain);
+				}
 			}
 			ShowValidity(box);
 		}

@@ -26,27 +26,6 @@ namespace x360ce.Tests
 			return state;
 		}
 
-		[TestMethod, TestCategory("mapping")]
-		[Description("A mapping box lights with the chip of the control it reads, whichever way round or half it reads it; a formula or an empty box with none")]
-		public void A_mapping_reads_the_chip_of_its_control()
-		{
-			var chips = InputChips.Create(4, 0x3, 0x1, 1);
-			foreach (var pair in new[]
-			{
-				new[] { "Button 3", "Button 3" }, new[] { "IButton 3", "Button 3" },
-				new[] { "Axis 2", "Axis 2" }, new[] { "IAxis 2", "Axis 2" }, new[] { "HAxis 2", "Axis 2" }, new[] { "IHAxis 2", "Axis 2" },
-				new[] { "Slider 1", "Slider 1" }, new[] { "ISlider 1", "Slider 1" }, new[] { "HSlider 1", "Slider 1" }, new[] { "IHSlider 1", "Slider 1" },
-				new[] { "POV 1", "POV 1" }, new[] { "IPOV 1", "POV 1" }, new[] { "POV 1 Up", "POV 1 Up" }, new[] { "POV 1 Left", "POV 1 Left" },
-			})
-			{
-				var payload = InputChips.PayloadOf(pair[0]);
-				Assert.AreEqual(pair[1], payload, pair[0] + " reads the wrong chip.");
-				Assert.IsTrue(chips.Any(c => c.Payload == payload), pair[0] + " reads " + payload + ", which no chip carries.");
-			}
-			foreach (var text in new[] { null, "", "Axis 1 * 2", "Button" })
-				Assert.IsNull(InputChips.PayloadOf(text), "\"" + text + "\" names no single control, yet reads a chip.");
-		}
-
 		[TestMethod, TestCategory("mapping"), TestCategory("ui")]
 		[Description("A chip being dragged is drawn red and a chip whose control moves green, the General tab's colours, alike in both themes")]
 		public void A_dragged_chip_is_red_and_a_moving_one_green()
@@ -69,7 +48,7 @@ namespace x360ce.Tests
 							using (var bitmap = new System.Drawing.Bitmap(group.Width, group.Height))
 							{
 								group.DrawToBitmap(bitmap, new System.Drawing.Rectangle(0, 0, group.Width, group.Height));
-								foreach (var pair in new[] { new { Chip = dragged, Colour = PadControlImager.RecordColor, Name = "dragged" }, new { Chip = moving, Colour = PadControlImager.ActiveColor, Name = "moving" } })
+								foreach (var pair in new[] { new { Chip = dragged, Colour = PadControlImager.LightColor(x360ce.App.NavImageType.Record), Name = "dragged" }, new { Chip = moving, Colour = PadControlImager.LightColor(x360ce.App.NavImageType.Active), Name = "moving" } })
 								{
 									var face = group.BoundsOf(pair.Chip);
 									var drawn = bitmap.GetPixel(face.X + 3, face.Y + 6);
@@ -197,16 +176,30 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("mapping"), TestCategory("critical")]
-		[Description("No state puts every chip at rest rather than throwing")]
-		public void No_state_is_everything_at_rest()
+		[Description("No state, a device never read, lights no chip and gives an axis or a slider no reading rather than a number it never read; a POV rests")]
+		public void No_state_lights_nothing_and_reads_no_axis()
 		{
 			var chips = InputChips.Create(2, 0x1, 0x1, 1);
 			InputChips.Update(chips, Rest(), 0);
 			chips[0].Lit = true;
 			Assert.IsTrue(InputChips.Update(chips, null, 10));
 			Assert.IsFalse(chips.Any(c => c.Lit));
-			Assert.AreEqual(InputChips.AxisCentre, chips.Single(c => c.Kind == InputChipKind.Axis).Value);
+			Assert.AreEqual(InputChips.NoReading, chips.Single(c => c.Kind == InputChipKind.Axis).Value, "An axis of a device never read shows a number.");
+			Assert.AreEqual(InputChips.NoReading, chips.Single(c => c.Kind == InputChipKind.Slider).Value, "A slider of a device never read shows a number.");
 			Assert.AreEqual(InputChips.PovRest, chips.Single(c => c.Kind == InputChipKind.Pov).Value);
+			Assert.IsFalse(InputChips.Update(chips, null, 20), "A state that is still none changed a chip.");
+		}
+
+		[TestMethod, TestCategory("mapping"), TestCategory("critical")]
+		[Description("A device that was read and then gone keeps showing what it was read at, so its chips do not go blank")]
+		public void A_device_read_and_then_gone_keeps_its_last_reading()
+		{
+			var chips = InputChips.Create(2, 0x1, 0x1, 1);
+			var state = Rest();
+			state.Axis[0] = 12345;
+			InputChips.Update(chips, state, 0);
+			InputChips.Update(chips, state, 10);
+			Assert.AreEqual(12345, chips.Single(c => c.Kind == InputChipKind.Axis).Value);
 		}
 
 		[TestMethod, TestCategory("mapping"), TestCategory("critical")]
@@ -222,8 +215,8 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("mapping"), TestCategory("critical")]
-		[Description("A moved axis stays lit while it moves and for half a second after, wherever it stops")]
-		public void A_moved_axis_goes_dark_half_a_second_after_it_stops()
+		[Description("A moved axis stays lit while it moves and for one second after, wherever it stops")]
+		public void A_moved_axis_goes_dark_one_second_after_it_stops()
 		{
 			var chips = InputChips.Create(0, 0x1, 0, 0);
 			var axis = chips.Single();
@@ -232,9 +225,9 @@ namespace x360ce.Tests
 			state.Axis[0] = 65535;
 			InputChips.Update(chips, state, 100);
 			Assert.IsTrue(axis.Lit, "A moved axis is dark.");
-			InputChips.Update(chips, state, 100 + InputChips.HoldMs - 1);
-			Assert.IsTrue(axis.Lit, "A moved axis goes dark before the hold is up.");
-			InputChips.Update(chips, state, 100 + InputChips.HoldMs);
+			InputChips.Update(chips, state, 1099);
+			Assert.IsTrue(axis.Lit, "A moved axis goes dark within a second.");
+			InputChips.Update(chips, state, 1100);
 			Assert.IsFalse(axis.Lit, "An axis left away from the middle stays lit.");
 		}
 

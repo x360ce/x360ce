@@ -489,7 +489,7 @@ namespace x360ce.Engine.Data
 		public bool? IsExclusiveMode;
 
 		/// <summary>Whether the engine left the wheel's own centering on when it last held the device exclusively. Set by the engine only.</summary>
-		/// <remarks>DirectInput takes a new setting only while the device is let go of, so a change is made by holding it again.</remarks>
+		/// <remarks>Set when the device is held, and changed while it stays held when its driver takes that; a driver that does not has it held again.</remarks>
 		[XmlIgnore]
 		public bool AutoCenter;
 
@@ -509,6 +509,55 @@ namespace x360ce.Engine.Data
 		/// <summary>The error that made the engine let go of the device, or nought when none did. Set by the engine only.</summary>
 		[XmlIgnore]
 		public int LetGoError;
+
+		/// <summary>Where the device's hold change stands: idle, queued, running or done, as the hold worker numbers them. The engine queues a change and takes in a done one; the worker runs it.</summary>
+		/// <remarks>
+		/// Taking or giving up the hold is a call into the device's driver, and a driver can fail to return from it. So the
+		/// engine never makes one: it hands the device to the hold worker, reads nothing from it until the worker is done, and
+		/// every other thread may read this to see whether the device is waiting on its driver.
+		/// </remarks>
+		[XmlIgnore]
+		public volatile int HoldState;
+
+		/// <summary>What the queued or running hold change does, as the hold worker numbers them. Written before <see cref="HoldState"/> says queued.</summary>
+		[XmlIgnore]
+		public int HoldKind;
+
+		/// <summary>The device's own centering the queued hold change sets, or null to leave it as the driver has it.</summary>
+		[XmlIgnore]
+		public bool? HoldAutoCenter;
+
+		/// <summary>The device the hold change was queued for, so a result for a device since opened again is not taken for the new one.</summary>
+		[XmlIgnore]
+		public DirectInputDevice HoldDevice;
+
+		/// <summary>The call the hold worker made last, as an error report names it.</summary>
+		[XmlIgnore]
+		public string HoldStep;
+
+		/// <summary>The failure of the hold change, thrown again on the engine thread when it takes the change in.</summary>
+		[XmlIgnore]
+		public System.Runtime.ExceptionServices.ExceptionDispatchInfo HoldFault;
+
+		/// <summary>When the hold change began to run, as an <see cref="Environment.TickCount"/>.</summary>
+		[XmlIgnore]
+		public int HoldStartedAt;
+
+		/// <summary>The device's driver has not answered a hold change for too long. Set by the engine, cleared when the driver answers.</summary>
+		[XmlIgnore]
+		public volatile bool HoldStuck;
+
+		/// <summary>The device is to be let go of as soon as its hold change under way ends, because the game stopped using it.</summary>
+		[XmlIgnore]
+		public bool HoldReleaseDue;
+
+		/// <summary>Whether the driver took a live change of its own centering, which the hold worker made on the device while it stayed held. Written by the hold worker before it says done.</summary>
+		[XmlIgnore]
+		public bool HoldTaken;
+
+		/// <summary>The own centering the driver refused to change while the device was held, or null. Not asked again until the device is let go of, which gives the driver's own centering back.</summary>
+		[XmlIgnore]
+		public bool? AutoCenterPending;
 
 		/// <summary>The device was held again since its force effects were last told so. Set by the engine only.</summary>
 		/// <remarks>

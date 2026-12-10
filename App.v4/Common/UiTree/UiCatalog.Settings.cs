@@ -44,6 +44,9 @@ namespace x360ce.App.UiTree
 				"Reads every change a device reported, rather than only its position at each pass, on DirectInput and Raw Input devices alike, " +
 				"so a tap that comes and goes between two passes still reaches the controller. " +
 				"Turn it off only for a worn button whose chatter then comes through as extra presses.");
+			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.RawInputKeyboardMouseCheckBox)] = new Text(null,
+				"Lists each keyboard and mouse as a device of its own, so a second keyboard or mouse can play player 2, and reads the Keyboard and Mouse that DirectInput offers the same way. "
+				+ "While one is mapped, Windows tells this program which keys and buttons are down, in any program. Only that is kept: nothing is logged, recorded or sent, and the game still gets every key and click. Off by default.");
 
 			// Internet page.
 			d[nameof(OptionsInternetUserControl) + "." + nameof(OptionsInternetUserControl.InternetFeaturesCheckBox)] = new Text(null,

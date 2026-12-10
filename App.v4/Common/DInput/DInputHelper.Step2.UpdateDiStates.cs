@@ -72,6 +72,20 @@ namespace x360ce.App.DInput
 			ud.LetGoError = error;
 		}
 
+		/// <summary>Takes and gives up the hold on devices, off the engine thread. Replaced by a new one when a driver stops answering.</summary>
+		internal HoldWorker Hold = new HoldWorker();
+
+		/// <summary>Whether a device is with the hold worker, and so is not asked anything this pass. Names a driver that stops answering, and lets the others go on.</summary>
+		/// <remarks>One field read for a device that is not out.</remarks>
+		bool IsWithHoldWorker(UserDevice ud)
+		{
+			bool stuck;
+			var isOut = HoldWorker.IsOut(ud, Environment.TickCount, out stuck);
+			if (stuck)
+				Hold = Hold.Replace();
+			return isOut;
+		}
+
 		/// <summary>How long a device that failed to read twice in a row rests before it is tried again, in milliseconds.</summary>
 		/// <remarks>
 		/// A device mid-reset is back on the next poll, so one failure is tried again at once. One that keeps
@@ -141,7 +155,7 @@ namespace x360ce.App.DInput
 
 
 		/// <param name="routing">Which rows each controller reads and where each device's force comes from, for this pass.</param>
-		internal void UpdateDiStates(DirectInput manager, UserGame game, System.Windows.Forms.NativeWindow window, DeviceRouting routing)
+		internal void UpdateDiStates(DirectInput manager, UserGame game, IntPtr window, DeviceRouting routing)
 		{
 			// The devices on the game's ticked rows, found when the routing was built. Found here, the settings and
 			// devices lists would be copied on every pass, under the lock the interface holds while it draws a change.
@@ -174,6 +188,8 @@ namespace x360ce.App.DInput
 			var telemetryPolled = false;
 			var passTelemetry = WheelTelemetrySample.Inactive;
 			var passRawTelemetry = x360ce.Plugins.WheelTelemetry.Neutral;
+			// While the hub reads keyboards and mice, DirectInput's Keyboard and Mouse are the hub's totals and are not held.
+			var hubKeyMouse = UpdateKeyMouse(routing, o, window);
 			for (int i = 0; i < userDevices.Length; i++)
 			{
 				// Update direct input form and return actions (pressed Buttons/DPads, turned Axis/Sliders).
@@ -188,6 +204,11 @@ namespace x360ce.App.DInput
 				var raw = standsIn[i];
 				if (raw != null && raw.IsOnline && !raw.RawInputMissing)
 					continue;
+				if (hubKeyMouse && IsSystemKeyMouse(ud))
+				{
+					ReadSystemKeyMouseState(ud, o.ReadEveryChange);
+					continue;
+				}
 				// A Raw Input device is copied from the hub, which has its newest state ready. It has no DirectInput device
 				// to hold or poll, so none of what follows applies to it, and the test option that stops DirectInput reads
 				// does not stop it. Raw Input sends nothing back: its force goes to its DirectInput twin, which the routing
@@ -212,7 +233,7 @@ namespace x360ce.App.DInput
 					var device = directInput == null ? null : directInput.Joystick;
 					// A device resting after failing twice in a row is not asked this poll. It reads as a
 					// failed read does: no state.
-					if (device != null && !IsDeviceReadResting(ud, Environment.TickCount))
+					if (device != null && !IsWithHoldWorker(ud) && !IsDeviceReadResting(ud, Environment.TickCount))
 					{
 						// The call being made when a device call fails, sent with the report. Set from
 						// literals, so a poll that fails nothing builds no text for a report it never sends.
@@ -255,57 +276,59 @@ namespace x360ce.App.DInput
 								&& ((isVirtual && mapped) || forcingFromHere || ud.FFState != null || ud.DeviceEffects == null);
 							// Holding a wheel this way turns its own centering off. It is kept on unless this program's spring
 							// holds the centre, so the wheel's own centering, or the wheel maker's software, stays in charge
-							// whenever ours is off. A device held with the other setting is held again, because the setting can
-							// only be changed while the device is let go of.
+							// whenever ours is off. A device held with the other setting is asked to change it while it stays held, and
+							// held again only when its driver refuses a change that turns it off.
 							var autoCenter = AutoCenterFor(ud.CapType, ud.DiActuatorCount, mapped && route.Spring);
-							if (ud.IsExclusiveMode == true && autoCenter.HasValue && ud.AutoCenter != autoCenter.Value)
+							// A hold change the worker finished is taken in here, on this thread: its failure is thrown again for the catch below, as the
+							// call's own would have been, and a result for a device opened again since is dropped. A device is read the pass its hold ends.
+							if (ud.HoldState == HoldWorker.Done)
 							{
-								NoteLetGo(ud, LetGoReason.Centering, 0);
-								ud.IsExclusiveMode = null;
+								var holdKind = ud.HoldKind;
+								var holdOn = ReferenceEquals(ud.HoldDevice, directInput);
+								step = ud.HoldStep;
+								HoldWorker.Take(ud);
+								if (holdOn && holdKind == HoldWorker.LiveAutoCenter)
+								{
+									// The device stays held. A driver that refused a change that turns the centring off is asked no more: the device is held again.
+									if (TakeLiveAutoCenter(ud, ud.HoldAutoCenter.Value))
+									{
+										NoteLetGo(ud, LetGoReason.Centering, 0);
+										ud.IsExclusiveMode = null;
+									}
+								}
+								else if (holdOn && holdKind == HoldWorker.Exclusive)
+								{
+									ud.IsExclusiveMode = true;
+									// Acquired: the running totals of axes that report movement may start anywhere.
+									ud.DiRelativeRestart = true;
+									held = true;
+									// The device forgot what was playing; its effects start again on the next force update.
+									ud.ForceResumeDue = true;
+								}
+								else if (holdOn)
+								{
+									ud.IsExclusiveMode = false;
+									ud.DiRelativeRestart = true;
+								}
 							}
-							// If exclusive mode is required and mode is unknown or not exclusive then...
+							// Its own centering is to change on a device that is held: asked of the driver on the worker, with the device still held.
+							// One the driver refused is not asked again until the device is let go of.
+							if (exclusiveRequired && ud.IsExclusiveMode == true && autoCenter.HasValue && ud.AutoCenter != autoCenter.Value && ud.AutoCenterPending != autoCenter)
+							{
+								Hold.Post(ud, HoldWorker.LiveAutoCenter, autoCenter, window, recording);
+								goto handedToWorker;
+							}
+							// Exclusive mode required and the mode unknown or not exclusive: the hold is queued, and the device is read from the pass its hold ends.
 							if (exclusiveRequired && (!ud.IsExclusiveMode.HasValue || !ud.IsExclusiveMode.Value))
 							{
-								var flags = CooperativeLevel.Background | CooperativeLevel.Exclusive;
-								// Reacquire device in exclusive mode.
-								step = Calling(recording, ud, "Unacquire (Exclusive)");
-								device.Unacquire();
-								directInput.KeepChanges();
-								step = Calling(recording, ud, "SetCooperativeLevel (Exclusive)");
-								device.SetCooperativeLevel(window.Handle, flags);
-								// Set here because it can only be set while the device is let go of.
-								if (autoCenter.HasValue)
-								{
-									step = Calling(recording, ud, "AutoCenter");
-									SetAutoCenter(ud, device, autoCenter.Value);
-									ud.AutoCenter = autoCenter.Value;
-								}
-								ud.AutoCenterSet = autoCenter.HasValue;
-								step = Calling(recording, ud, "Acquire (Exclusive)");
-								device.Acquire();
-								ud.IsExclusiveMode = true;
-								// Acquired: the running totals of axes that report movement may start anywhere.
-								ud.DiRelativeRestart = true;
-								held = true;
-								// The device forgot what was playing; its effects start again on the next force update.
-								ud.ForceResumeDue = true;
+								Hold.Post(ud, HoldWorker.Exclusive, autoCenter, window, recording);
+								goto handedToWorker;
 							}
-							// If current mode must be non exclusive and mode is unknown or exclusive then...
-							else if (!exclusiveRequired && (!ud.IsExclusiveMode.HasValue || ud.IsExclusiveMode.Value))
+							// Must be non exclusive and the mode unknown or exclusive: held again so that xinput.dll can control force feedback.
+							if (!exclusiveRequired && (!ud.IsExclusiveMode.HasValue || ud.IsExclusiveMode.Value))
 							{
-								var flags = CooperativeLevel.Background | CooperativeLevel.NonExclusive;
-								// Reacquire device in non exclusive mode so that xinput.dll can control force feedback.
-								step = Calling(recording, ud, "Unacquire (NonExclusive)");
-								device.Unacquire();
-								// Not held for force any more: the driver's own centering is back in charge.
-								RestoreAutoCenter(ud, device);
-								directInput.KeepChanges();
-								step = Calling(recording, ud, "SetCooperativeLevel (NonExclusive)");
-								device.SetCooperativeLevel(window.Handle, flags);
-								step = Calling(recording, ud, "Acquire (NonExclusive)");
-								device.Acquire();
-								ud.IsExclusiveMode = false;
-								ud.DiRelativeRestart = true;
+								Hold.Post(ud, HoldWorker.NonExclusive, null, window, recording);
+								goto handedToWorker;
 							}
 							step = Calling(recording, ud, "device.GetCurrentState()");
 							// Polling - Retrieves data from polled objects on a DirectInput device.
@@ -328,33 +351,7 @@ namespace x360ce.App.DInput
 							if (ud.DeviceObjects == null)
 							{
 								step = Calling(recording, ud, "AppHelper.GetDeviceObjects(device)");
-								var dos = AppHelper.GetDeviceObjects(device);
-								ud.DeviceObjects = dos;
-								// Update masks.
-								int axisMask = 0;
-								int actuatorMask = 0;
-								int actuatorCount = 0;
-								int relativeMask = 0;
-								if (ud.CapType == (int)SharpDX.DirectInput.DeviceType.Mouse)
-								{
-									SourceState.GetMouseAxisMask(dos, device, out axisMask, out relativeMask);
-								}
-								else
-								{
-									SourceState.GetJoystickAxisMask(dos, device, out axisMask, out actuatorMask, out actuatorCount, out relativeMask);
-								}
-								ud.DiAxeMask = axisMask;
-								// Axes that report how far they moved rather than where they are. The state shown works them out below.
-								// A gamepad's sticks are read as they report, whatever its objects declare.
-								ud.DiRelativeAxisMask = SourceState.TrustedRelativeMask(ud.CapType, relativeMask);
-								// Contains information about which axis have force feedback actuator attached.
-								ud.DiActuatorMask = actuatorMask;
-								ud.DiActuatorCount = actuatorCount;
-								// Which of the eight slider slots the device answers to. The mapping list and
-								// the input panel offer a slider only when its bit is set here.
-								int relativeSliderMask;
-								ud.DiSliderMask = SourceState.GetJoystickSlidersMask(dos, device, out relativeSliderMask);
-								ud.DiRelativeSliderMask = SourceState.TrustedRelativeMask(ud.CapType, relativeSliderMask);
+								FillDeviceObjects(ud, device);
 							}
 							// Reading the effects lets go of the XInput library for a moment, which happens only while no
 							// display read holds it. Otherwise they are read on a later poll.
@@ -601,6 +598,7 @@ namespace x360ce.App.DInput
 							NoteLetGo(ud, LetGoReason.ReadFailed, ex.HResult);
 							ud.IsExclusiveMode = null;
 						}
+						handedToWorker:
 						// The last call ends here, so the recording has its time.
 						if (recording != null)
 							recording.Calling(ud, null);
@@ -618,6 +616,8 @@ namespace x360ce.App.DInput
 					// Such a device is read into its own reserved state, and the one shown is worked out from it below.
 					var read = moving ? ud.SourceStateRead ?? (ud.SourceStateRead = new SourceState()) : newState;
 					read.Load(ud.JoState);
+					if (ud.IsDirectInput && ud.InstanceGuid == RawInputHub.SystemMouseGuid)
+						ReadSideButtons(read);
 					var newTime = watch.ElapsedTicks;
 					if (moving)
 						ToMouseState(ud, read, newState, newTime);
@@ -644,6 +644,183 @@ namespace x360ce.App.DInput
 			if (((!anyWheelSpringActive && !anyTelemetryConsumerActive && !telemetryMonitored) || !o.WheelTelemetryEnabled) && HasActiveWheelTelemetry)
 				ReleaseWheelTelemetry();
 		}
+
+		/// <summary>Reads a DirectInput device's objects and the masks of its axes and sliders into its row. Asks the device about its objects only, so it need not be held.</summary>
+		/// <param name="ud">The device.</param>
+		/// <param name="device">Its DirectInput device.</param>
+		void FillDeviceObjects(UserDevice ud, Joystick device)
+		{
+			var dos = AppHelper.GetDeviceObjects(device);
+			ud.DeviceObjects = dos;
+			// Update masks.
+			int axisMask = 0;
+			int actuatorMask = 0;
+			int actuatorCount = 0;
+			int relativeMask = 0;
+			if (ud.CapType == (int)SharpDX.DirectInput.DeviceType.Mouse)
+			{
+				SourceState.GetMouseAxisMask(dos, device, out axisMask, out relativeMask);
+			}
+			else
+			{
+				SourceState.GetJoystickAxisMask(dos, device, out axisMask, out actuatorMask, out actuatorCount, out relativeMask);
+			}
+			ud.DiAxeMask = axisMask;
+			// Axes that report how far they moved rather than where they are. The state shown works them out below.
+			// A gamepad's sticks are read as they report, whatever its objects declare.
+			ud.DiRelativeAxisMask = SourceState.TrustedRelativeMask(ud.CapType, relativeMask);
+			// Contains information about which axis have force feedback actuator attached.
+			ud.DiActuatorMask = actuatorMask;
+			ud.DiActuatorCount = actuatorCount;
+			// Which of the eight slider slots the device answers to. The mapping list and
+			// the input panel offer a slider only when its bit is set here.
+			int relativeSliderMask;
+			ud.DiSliderMask = SourceState.GetJoystickSlidersMask(dos, device, out relativeSliderMask);
+			ud.DiRelativeSliderMask = SourceState.TrustedRelativeMask(ud.CapType, relativeSliderMask);
+		}
+
+		#region Keyboards and mice
+
+		[System.Runtime.InteropServices.DllImport("user32.dll")]
+		internal static extern short GetAsyncKeyState(int virtualKey);
+
+		const int VkXButton1 = 0x05;
+		const int VkXButton2 = 0x06;
+
+		/// <summary>Puts the mouse's two side buttons, its fourth and fifth, as Windows holds them into a state DirectInput filled.</summary>
+		/// <remarks>
+		/// DirectInput's Mouse shows a side button only once it is let go, where the first three show at once, so the
+		/// two are read from Windows' own state of the buttons, which is right as long as the button is held.
+		/// </remarks>
+		internal static void ReadSideButtons(SourceState state)
+		{
+			var now = SideClock.ElapsedMilliseconds;
+			state.Buttons[3] = SideButtonHeld(0, GetAsyncKeyState(VkXButton1), now);
+			state.Buttons[4] = SideButtonHeld(1, GetAsyncKeyState(VkXButton2), now);
+		}
+
+		/// <summary>How long a side button that Windows reports only as a click, never as held, stays shown as pressed, in milliseconds.</summary>
+		internal const long SideButtonPulseMs = 100;
+
+		static readonly System.Diagnostics.Stopwatch SideClock = System.Diagnostics.Stopwatch.StartNew();
+		static readonly long[] SidePulseUntil = new long[2];
+
+		/// <summary>
+		/// Whether a side button is pressed: held while Windows says so, and also for <see cref="SideButtonPulseMs"/> after a press
+		/// Windows reports only as having happened since the last look, which is all a mouse driver that sends the button as a
+		/// click on release leaves. Such a press lasts less than a reading, so it was shown for one frame, or missed.
+		/// </summary>
+		/// <param name="index">0 for the fourth button, 1 for the fifth.</param>
+		/// <param name="keyState">What <c>GetAsyncKeyState</c> returned: the high bit while held, the low bit for a press since its last call.</param>
+		/// <param name="now">The time, in milliseconds.</param>
+		internal static bool SideButtonHeld(int index, short keyState, long now)
+		{
+			if ((keyState & 0x0001) != 0)
+				SidePulseUntil[index] = now + SideButtonPulseMs;
+			return (keyState & 0x8000) != 0 || now < SidePulseUntil[index];
+		}
+
+		/// <summary>Whether the engine has asked the hub to read keyboards and mice. Engine thread only.</summary>
+		bool _keyMouseAsked;
+
+		/// <summary>Whether a row is the Keyboard or the Mouse DirectInput offers, which stand for every keyboard and every mouse together.</summary>
+		internal static bool IsSystemKeyMouse(UserDevice ud)
+		{
+			return ud.IsDirectInput && (ud.InstanceGuid == RawInputHub.SystemKeyboardGuid || ud.InstanceGuid == RawInputHub.SystemMouseGuid);
+		}
+
+		/// <summary>Asks the hub to read keyboards and mice while a keyboard or mouse is mapped and the option is on, and to stop when neither holds. Once a pass.</summary>
+		/// <remarks>
+		/// Windows gives a program one registration for keyboards and one for mice, and DirectInput takes it when it holds its
+		/// Keyboard or Mouse, so the program never holds them while the hub reads keyboards and mice: they are let go of
+		/// before the hub registers, and held again only after it has unregistered. The hub's total of every keyboard and every
+		/// mouse takes their place meanwhile (<see cref="RawInputHub.SystemKeyboardGuid"/>). The engine never waits for the
+		/// hub or the hold worker: a row not ready yet reads at rest.
+		/// </remarks>
+		/// <returns>True while DirectInput's Keyboard and Mouse are read from the hub.</returns>
+		bool UpdateKeyMouse(DeviceRouting routing, Options o, IntPtr window)
+		{
+			var hub = RawInput;
+			// The device list shows each keyboard and mouse only while the option is on.
+			if (o.RawInputKeyboardMouse != _keyMouseListed)
+				UpdateDevicesEnabled = true;
+			var wanted = o.RawInputKeyboardMouse && routing.ReadsKeyboardOrMouse && hub.KeyMouseError == null;
+			if (wanted)
+			{
+				if (!_keyMouseAsked && ReleaseSystemKeyMouse(routing, window))
+				{
+					hub.SetKeyboardMouse(true);
+					_keyMouseAsked = true;
+				}
+			}
+			else if (_keyMouseAsked)
+			{
+				hub.SetKeyboardMouse(false);
+				_keyMouseAsked = false;
+			}
+			return wanted || _keyMouseAsked || hub.KeyMouseActive;
+		}
+
+		/// <summary>Asks the hub to stop reading keyboards and mice, when it was asked to read them.</summary>
+		void StopKeyMouse()
+		{
+			if (!_keyMouseAsked)
+				return;
+			RawInput.SetKeyboardMouse(false);
+			_keyMouseAsked = false;
+		}
+
+		/// <summary>Lets go of the Keyboard and the Mouse DirectInput offers, which the routing reads, on the hold worker.</summary>
+		/// <returns>True when none of them is held or with the worker.</returns>
+		bool ReleaseSystemKeyMouse(DeviceRouting routing, IntPtr window)
+		{
+			var ready = true;
+			var devices = routing.MappedDevices;
+			for (var i = 0; i < devices.Length; i++)
+			{
+				var ud = devices[i];
+				if (ud.Device == null || !IsSystemKeyMouse(ud))
+					continue;
+				if (ud.HoldState == HoldWorker.Done)
+				{
+					try
+					{
+						HoldWorker.Take(ud);
+					}
+					catch (SharpDXException)
+					{
+						// The device is let go of, or gone, either way.
+					}
+				}
+				if (IsWithHoldWorker(ud))
+				{
+					ready = false;
+				}
+				else if (ud.IsExclusiveMode != null)
+				{
+					Hold.RequestRelease(ud, window, Recording);
+					ud.IsExclusiveMode = null;
+					ready = false;
+				}
+			}
+			return ready;
+		}
+
+		/// <summary>Reads the Keyboard or the Mouse DirectInput offers from the hub, which has the total of every keyboard or every mouse.</summary>
+		/// <remarks>The device is asked about its objects, once, and never held. The keyboard's tell the hub where each key goes (<see cref="RawInputHub.SetKeySlots"/>).</remarks>
+		void ReadSystemKeyMouseState(UserDevice ud, bool readEveryChange)
+		{
+			if (ud.DeviceObjects == null && ud.Device != null && ud.Device.Joystick != null)
+			{
+				FillDeviceObjects(ud, ud.Device.Joystick);
+				ud.DeviceChanged = true;
+				if (ud.IsKeyboard)
+					RawInput.SetKeySlots(RawInputHubKeyMouse.SlotsOfObjects(ud.DeviceObjects));
+			}
+			ReadRawInputState(ud, readEveryChange);
+		}
+
+		#endregion
 
 		/// <summary>Raw Input devices read since the last engine log sample. Input thread only.</summary>
 		int _rawInputReads;
@@ -676,19 +853,24 @@ namespace x360ce.App.DInput
 		{
 			_rawInputReads++;
 			// Found missing before, and at rest since: nothing is made or changed until the hub has the device again.
-			if (ud.RawInputMissing && !RawInput.Devices.ContainsKey(ud.InstanceGuid))
+			if (ud.RawInputMissing && !RawInput.Contains(ud.InstanceGuid))
 			{
 				_rawInputMissing++;
 				return;
 			}
 			var newState = ud.OldSourceState ?? new SourceState();
+			// A mouse reports how far it moved: the totals are read apart, and the state shown works the movement out from them.
+			var moving = (ud.DiRelativeAxisMask | ud.DiRelativeSliderMask) != 0;
+			var read = moving ? ud.SourceStateRead ?? (ud.SourceStateRead = new SourceState()) : newState;
 			bool fresh;
-			if (RawInput.TryCopyState(ud.InstanceGuid, newState, out fresh))
+			if (RawInput.TryCopyState(ud.InstanceGuid, read, out fresh))
 			{
 				if (fresh)
 					_rawInputFresh++;
 				if (ud.RawInputMissing)
 					ud.RawInputMissing = false;
+				if (moving)
+					ToMouseState(ud, read, newState, watch.ElapsedTicks);
 				// Only a state the hub published since the last pass can hold a change that came and went: an older one
 				// is the state shown last pass, counts and all.
 				var previous = ud.SourceState;
@@ -863,8 +1045,7 @@ namespace x360ce.App.DInput
 		/// it ends.
 		///
 		/// Taking the effects off asks the device nothing (<see cref="Engine.ForceFeedbackState.StopDeviceForces"/>),
-		/// so only giving up the hold can fail, and its fault, unless it is a device condition, is reported once for
-		/// the device. Called once a routing change, on the engine thread that owns the devices. Nothing on a pass.
+		/// so only giving up the hold can fail. The hold worker gives it up, and reports a fault that is not a device condition. Called once a routing change, on the engine thread that owns the devices. Nothing on a pass.
 		/// </remarks>
 		/// <param name="was">The routing the previous pass read, or null before the first pass.</param>
 		/// <param name="routing">The routing of this pass.</param>
@@ -886,25 +1067,10 @@ namespace x360ce.App.DInput
 				// A device that is not connected plays nothing and nothing holds it; only what is noted about it goes.
 				if (device != null && ud.IsOnline)
 				{
-					Exception fault = null;
-					var faultStep = "";
 					if (ud.FFState != null)
 						ud.FFState.StopDeviceForces();
-					try
-					{
-						device.Unacquire();
-						RestoreAutoCenter(ud, device);
-					}
-					catch (Exception ex)
-					{
-						KeepReleaseFault(ex, "Unacquire (Release)", ref fault, ref faultStep);
-					}
-					if (fault != null)
-					{
-						var cx = new DInputException("ReleaseDroppedDevices Exception", fault);
-						cx.Data.Add("FFInfo", faultStep + " // ud.IsExclusiveMode = " + ud.IsExclusiveMode);
-						JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteException(cx);
-					}
+					// Given up on the hold worker, which a driver that does not answer cannot hold up the engine through.
+					Hold.RequestRelease(ud, IntPtr.Zero, Recording);
 				}
 				ud.FFState = null;
 				ud.IsExclusiveMode = null;
@@ -913,17 +1079,6 @@ namespace x360ce.App.DInput
 				EndSpringRun(ud, SpringStopReleased);
 				ReleasePluginReader(ud);
 			}
-		}
-
-		/// <summary>Keeps the first fault of a device's release that is not a device condition, and the step it came from.</summary>
-		/// <remarks>A device condition (<see cref="IsBenignDeviceResult"/>) is not a fault, as for a failed read.</remarks>
-		static void KeepReleaseFault(Exception ex, string step, ref Exception fault, ref string faultStep)
-		{
-			var dex = ex as SharpDXException;
-			if (fault != null || (dex != null && IsBenignDeviceResult(dex.ResultCode)))
-				return;
-			fault = ex;
-			faultStep = step;
 		}
 
 		/// <summary>Why a centering spring Auto run stopped: the wheel was unplugged.</summary>
@@ -969,20 +1124,49 @@ namespace x360ce.App.DInput
 			return null;
 		}
 
-		/// <summary>Sets DirectInput's autocenter, which can only be set while the device is not held. A device with no centre of its own is left as it is.</summary>
+		/// <summary>Sets DirectInput's autocenter. A device with no centre of its own is left as it is.</summary>
 		/// <remarks>The driver's own setting is read before the first change, so <see cref="RestoreAutoCenter"/> can give it back.</remarks>
-		static void SetAutoCenter(UserDevice ud, Joystick device, bool on)
+		/// <returns>True when the driver took the setting. False when it refused, as a driver does while the device is held, or has no centre to switch.</returns>
+		internal static bool SetAutoCenter(UserDevice ud, Joystick device, bool on)
 		{
 			try
 			{
 				if (!ud.AutoCenterBefore.HasValue)
 					ud.AutoCenterBefore = device.Properties.AutoCenter;
 				device.Properties.AutoCenter = on;
+				return true;
 			}
 			catch (SharpDXException)
 			{
 				// Not every device has a centre of its own to switch.
+				return false;
 			}
+		}
+
+		/// <summary>Takes in the driver's answer to a change of the device's own centering made while the device stayed held.</summary>
+		/// <remarks>
+		/// A refused change that turns it on (the spring was unticked) waits: <see cref="UserDevice.AutoCenterPending"/> keeps it from
+		/// being asked again, and <see cref="RestoreAutoCenter"/> gives the driver's own centering back the next time the device is
+		/// let go of. A refused change that turns it off has to be made, or the wheel's own centering fights the spring, so the
+		/// device is held again.
+		/// </remarks>
+		/// <param name="ud">The device, whose <see cref="UserDevice.HoldTaken"/> holds the answer.</param>
+		/// <param name="wanted">The own centering that was asked for.</param>
+		/// <returns>True when the device has to be let go of and held again to take the change.</returns>
+		internal static bool TakeLiveAutoCenter(UserDevice ud, bool wanted)
+		{
+			if (ud.HoldTaken)
+			{
+				ud.AutoCenter = wanted;
+				ud.AutoCenterPending = null;
+				return false;
+			}
+			if (wanted)
+			{
+				ud.AutoCenterPending = true;
+				return false;
+			}
+			return true;
 		}
 
 		/// <summary>Gives the device's own centering back as its driver had it, once the device is let go of.</summary>
@@ -993,6 +1177,7 @@ namespace x360ce.App.DInput
 		/// </remarks>
 		internal static void RestoreAutoCenter(UserDevice ud, Joystick device)
 		{
+			ud.AutoCenterPending = null;
 			if (!ud.AutoCenterSet || !ud.AutoCenterBefore.HasValue)
 				return;
 			if (ud.AutoCenter != ud.AutoCenterBefore.Value)

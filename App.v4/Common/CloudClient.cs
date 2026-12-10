@@ -414,11 +414,15 @@ namespace x360ce.App
 			// If item added or deleted then...
 			if (e.ListChangedType == ListChangedType.ItemAdded || e.ListChangedType == ListChangedType.ItemDeleted)
 			{
-				var label = MainForm.Current?.CloudMessagesLabel;
-				if (label == null)
-					return;
-				// update main form status bar.
-				ControlsHelper.SetText(label, "M: {0}", TasksTimer.Queue.Count);
+				var count = TasksTimer.Queue.Count;
+				// The queue changes on worker threads too: the status bar is changed on the interface thread only.
+				ControlsHelper.BeginInvoke(() =>
+				{
+					var form = MainForm.Current;
+					if (form == null || form.IsDisposed || !form.IsHandleCreated)
+						return;
+					ControlsHelper.SetText(form.CloudMessagesLabel, "M: {0}", count);
+				});
 			}
 		}
 
@@ -428,11 +432,15 @@ namespace x360ce.App
 			if (MainForm.Current == null)
 				return;
 			// Execute on interface thread.
-			if (MainForm.Current.InvokeRequired)
+			// Asked of the thread: the form's own InvokeRequired is false while it has no handle. Not waited for, so a
+			// window that is closing never holds up the queue.
+			if (ControlsHelper.InvokeRequired)
 			{
-				MainForm.Current.Invoke(new Action(() => ProcessResult(command, result)));
+				ControlsHelper.BeginInvoke(() => ProcessResult(command, result));
 				return;
 			}
+			if (MainForm.Current.IsDisposed)
+				return;
 			switch (command.Action)
 			{
 				case CloudAction.Select:

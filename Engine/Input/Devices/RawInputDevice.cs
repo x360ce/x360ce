@@ -325,7 +325,7 @@ namespace x360ce.Engine
 			}
 		}
 
-		static RawInputNative.RAWINPUTDEVICELIST[] GetDeviceList()
+		internal static RawInputNative.RAWINPUTDEVICELIST[] GetDeviceList()
 		{
 			var entrySize = (uint)Marshal.SizeOf(typeof(RawInputNative.RAWINPUTDEVICELIST));
 			// A device that arrives between counting and listing makes the list too small, so it is counted again.
@@ -360,7 +360,7 @@ namespace x360ce.Engine
 			return info;
 		}
 
-		static string GetDeviceName(IntPtr handle)
+		internal static string GetDeviceName(IntPtr handle)
 		{
 			uint chars = 0;
 			if (RawInputNative.GetRawInputDeviceInfo(handle, RawInputNative.RIDI_DEVICENAME, null, ref chars) == uint.MaxValue || chars == 0)

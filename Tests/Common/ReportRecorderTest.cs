@@ -242,6 +242,28 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("recording")]
+		[Description("A device with the hold worker is said to be out, and to have a driver that does not answer, until it is back")]
+		public void A_device_with_the_hold_worker_says_so()
+		{
+			var wheel = Device("Recording Test Hold Wheel", SharpDX.DirectInput.DeviceType.Driving);
+			var recorder = Start(RecordParts.Input | RecordParts.Forces);
+			var now = System.Diagnostics.Stopwatch.GetTimestamp();
+			recorder.Device(wheel, now);
+			wheel.HoldState = HoldWorker.Running;
+			recorder.Device(wheel, now);
+			wheel.HoldStuck = true;
+			recorder.Device(wheel, now);
+			wheel.HoldStuck = false;
+			wheel.HoldState = HoldWorker.Idle;
+			recorder.Device(wheel, now);
+			var lines = Finish(recorder);
+			var d = LabelOf(lines, "Recording Test Hold Wheel");
+			Assert.IsTrue(lines.Any(x => x.EndsWith(" " + d + " is with the hold worker, which asks its driver to hold or let go of it, and is not read meanwhile")), "A device out with the hold worker is not said to be.");
+			Assert.IsTrue(lines.Any(x => x.EndsWith(" " + d + " is with the hold worker, and its driver is not answering")), "A driver that does not answer is not said to.");
+			Assert.IsTrue(lines.Any(x => x.EndsWith(" " + d + " is back from the hold worker, which asked its driver to hold or let go of it")), "A device back from the hold worker is not said to be.");
+		}
+
+		[TestMethod, TestCategory("recording")]
 		[Description("A device with force feedback is described with its driver's file and the axes its motors are on, and the other controller programs running are named")]
 		public void The_force_driver_and_motors_are_described()
 		{

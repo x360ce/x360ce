@@ -177,8 +177,8 @@ namespace x360ce.App.Controls
 			gridPen = new Pen(AppHelper.ChartLineColor, 1f);
 			// The angle is the reading and the force what the curve gives for it, coloured as the thumb charts colour their
 			// two values; the crosshair takes the force's colour.
-			var forceColor = FormsTheme.GetColor("ForegroundOutput");
-			var angleColor = AppHelper.ChartReadingColor;
+			var forceColor = AppHelper.VirtualOutputColor;
+			var angleColor = AppHelper.DeviceInputColor;
 			crossPen = new Pen(forceColor, 1f);
 			ForceValueLabel.ForeColor = forceColor;
 			AngleValueLabel.ForeColor = angleColor;
@@ -465,9 +465,8 @@ namespace x360ce.App.Controls
 		{
 			SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 			TabStop = false;
-			var scale = ControlsHelper.DpiScale;
-			var h = Math.Max(16, (int)Math.Round(20 * scale));
-			MinimumSize = new Size((int)Math.Round(80 * scale), h);
+			var h = Math.Max(16, FormsTheme.Pixels(20));
+			MinimumSize = new Size(FormsTheme.Pixels(80), h);
 			Height = h;
 			FormsTheme.ThemeChanged += FormsTheme_ThemeChanged;
 		}
@@ -502,11 +501,10 @@ namespace x360ce.App.Controls
 		protected override void OnFontChanged(EventArgs e)
 		{
 			base.OnFontChanged(e);
-			var scale = ControlsHelper.DpiScale;
-			var h = Math.Max((int)Math.Round(20 * scale), ((Font.Height + 7) / 4) * 4);
+			var h = Math.Max(FormsTheme.Pixels(20), ((Font.Height + 7) / 4) * 4);
 			if (MinimumSize.Height != h)
 			{
-				MinimumSize = new Size((int)Math.Round(80 * scale), h);
+				MinimumSize = new Size(FormsTheme.Pixels(80), h);
 				Height = h;
 			}
 		}
@@ -525,7 +523,7 @@ namespace x360ce.App.Controls
 				g.FillRectangle(bg, rect);
 
 			const int count = 10;
-			var unit = Math.Max(4, (int)Math.Round(4 * ControlsHelper.DpiScale));
+			var unit = Math.Max(4, FormsTheme.Pixels(4));
 			var pad = unit;
 			var gap = unit;
 			var availW = Math.Max(count * 4, rect.Width - pad * 2 - gap * (count - 1));

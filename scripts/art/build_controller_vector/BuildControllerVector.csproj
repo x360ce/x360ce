@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Converts the CorelDRAW SVG masters of the controller in scripts/art/controller into v4's controller bodies (EMF+ Dual)
-    and the generated mark data. Run by hand, as scripts/art/README.md says; never built or shipped with the programs.
+    and the generated mark data, and the Buttons page's pictures in scripts/art/buttons into their generated shapes. Run by hand, as scripts/art/README.md says; never built or shipped with the programs.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

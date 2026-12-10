@@ -175,30 +175,34 @@ namespace x360ce.App.Controls
 
 		#region Bodies
 
-		/// <summary>The bodies loaded, by theme: true for the dark one.</summary>
-		static readonly Dictionary<bool, Metafile> Bodies = new Dictionary<bool, Metafile>();
-
 		/// <summary>The streams the bodies were loaded from, kept for as long as the bodies, which read them.</summary>
 		static readonly List<Stream> BodyStreams = new List<Stream>();
 
+		/// <summary>The body of the light theme.</summary>
+		static readonly Metafile LightBody = LoadBody("Images.ControllerLight.emf");
+
+		/// <summary>The body of the dark theme.</summary>
+		static readonly Metafile DarkBody = LoadBody("Images.ControllerDark.emf");
+
 		/// <summary>The body of the light or the dark theme, shared by every controller page and never to be disposed.</summary>
-		/// <remarks>Loaded once, as <see cref="EngineHelper.GetResourcePicture"/> loads a picture: the four controller pages draw the same body.</remarks>
+		/// <remarks>
+		/// Both are loaded once, with the class, rather than on the first paint that asks, so no paint can find a body
+		/// still loading and load it a second time.
+		/// </remarks>
 		public static Metafile GetBody(bool dark)
 		{
-			lock (Bodies)
-			{
-				Metafile body;
-				if (Bodies.TryGetValue(dark, out body))
-					return body;
-				var stream = new MemoryStream();
-				using (var resource = EngineHelper.GetResourceStream(dark ? "Images.ControllerDark.emf" : "Images.ControllerLight.emf"))
-					resource.CopyTo(stream);
-				stream.Position = 0;
-				body = new Metafile(stream);
-				BodyStreams.Add(stream);
-				Bodies.Add(dark, body);
-				return body;
-			}
+			return dark ? DarkBody : LightBody;
+		}
+
+		/// <summary>A body loaded from the embedded picture named, with the stream it reads kept beside it.</summary>
+		static Metafile LoadBody(string name)
+		{
+			var stream = new MemoryStream();
+			using (var resource = EngineHelper.GetResourceStream(name))
+				resource.CopyTo(stream);
+			stream.Position = 0;
+			BodyStreams.Add(stream);
+			return new Metafile(stream);
 		}
 
 		/// <summary>The body drawn once into a premultiplied bitmap of the size given, for a control to paint pixel for pixel.</summary>
@@ -217,8 +221,9 @@ namespace x360ce.App.Controls
 				g.Clear(Color.Transparent);
 				g.CompositingMode = CompositingMode.SourceOver;
 				// One picture is shared, and GDI+ refuses to draw an image that is being drawn elsewhere.
-				lock (Bodies)
-					g.DrawImage(GetBody(dark), new Rectangle(Point.Empty, bitmap.Size));
+				var body = GetBody(dark);
+				lock (body)
+					g.DrawImage(body, new Rectangle(Point.Empty, bitmap.Size));
 			}
 			return bitmap;
 		}

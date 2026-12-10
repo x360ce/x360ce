@@ -51,6 +51,7 @@ namespace x360ce.App
 		{
 			new Language("en", "English", "gb"),
 			new Language("zh-Hans", "中文", "cn"),
+			new Language("zh-TW", "繁體中文", "tw"),
 			new Language("uk", "Українська", "ua"),
 			new Language("es", "Español", "es"),
 			new Language("pt-BR", "Português", "br"),
@@ -75,14 +76,16 @@ namespace x360ce.App
 			return language ?? For(CultureInfo.CurrentUICulture) ?? All[0];
 		}
 
-		/// <summary>The language offered for a culture, or null. Chinese is offered in Simplified characters only.</summary>
+		/// <summary>The language offered for a culture, or null. Chinese in Traditional characters (zh-Hant, zh-HK, zh-MO) is shown as Taiwan's, the rest as Simplified.</summary>
 		public static Language For(CultureInfo culture)
 		{
 			for (var c = culture; c != null && !string.IsNullOrEmpty(c.Name); c = c.Parent)
 			{
 				var name = c.Name;
-				if (name.StartsWith("zh-Hant", StringComparison.OrdinalIgnoreCase) || name == "zh-TW" || name == "zh-HK" || name == "zh-MO")
-					return null;
+				if (name.StartsWith("zh-Hant", StringComparison.OrdinalIgnoreCase) || name.Equals("zh-CHT", StringComparison.OrdinalIgnoreCase)
+					|| name.Equals("zh-TW", StringComparison.OrdinalIgnoreCase) || name.Equals("zh-HK", StringComparison.OrdinalIgnoreCase)
+					|| name.Equals("zh-MO", StringComparison.OrdinalIgnoreCase))
+					return All.First(x => x.Culture == "zh-TW");
 				if (name.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
 					return All.First(x => x.Culture == "zh-Hans");
 				if (name.StartsWith("pt", StringComparison.OrdinalIgnoreCase))

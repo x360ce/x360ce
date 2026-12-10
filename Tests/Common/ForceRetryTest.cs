@@ -259,12 +259,12 @@ namespace x360ce.Tests
 			row.IsEnabled = false;
 			var unticked = DeviceRouting.Build(game, new[] { row }, new[] { ps }, new[] { wheel });
 			var di = EngineSteps.UpdateDiStates(new DInputHelper());
-			di(null, game, null, ticked);
+			di(null, game, IntPtr.Zero, ticked);
 			// As a pass leaves a device whose force keeps failing.
 			wheel.ForceFailures = 2;
 			wheel.ForceRetryAt = Now + DInputHelper.ForceRetryMs;
 			wheel.ForceFault = DeviceFull;
-			di(null, game, null, unticked);
+			di(null, game, IntPtr.Zero, unticked);
 			Assert.AreEqual(0, wheel.ForceFailures, "A device let go of keeps resting force it is no longer sent.");
 			Assert.AreEqual(0, wheel.ForceFault, "A device let go of stays named on the Issues tab for force it is no longer sent.");
 		}
@@ -317,6 +317,17 @@ namespace x360ce.Tests
 			if (issue.Severity == IssueSeverity.None)
 				return new string[0];
 			return issue.Description.Split(new[] { Environment.NewLine }, StringSplitOptions.None).Where(x => x.Contains(name)).ToArray();
+		}
+
+		[TestMethod, TestCategory("force-feedback"), TestCategory("critical")]
+		[Description("An effect taken off the device is disposed, never stopped, so a device that was reset cannot keep it")]
+		public void A_dropped_effect_is_disposed_without_a_stop()
+		{
+			// After a device was reset, DirectInput answers a stop of an effect made before with E_HANDLE (4.32.25.0
+			// reports). The stop threw before the dispose, so the effect stayed and every later update failed on it again.
+			var source = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "Engine", "Common", "ForceFeedbackState.cs"));
+			Assert.IsFalse(Regex.IsMatch(source, @"\beffect\w*\.Stop\(\)"),
+				"An effect is stopped before it is disposed, so a stop the device refuses leaves the effect held.");
 		}
 	}
 }

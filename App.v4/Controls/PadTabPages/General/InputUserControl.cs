@@ -96,22 +96,6 @@ namespace x360ce.App.Controls
 			get { return _Groups; }
 		}
 
-		/// <summary>True when at least one chip in any group is currently lit.</summary>
-		public bool HasLit
-		{
-			get
-			{
-				for (var g = 0; g < _Groups.Length; g++)
-				{
-					var chips = _Groups[g].Chips;
-					for (var i = 0; i < chips.Count; i++)
-						if (chips[i].Lit)
-							return true;
-				}
-				return false;
-			}
-		}
-
 		/// <summary>Raised when a chip is clicked or dropped; its payload is the text that maps it.</summary>
 		public event EventHandler<EventArgs<InputChip>> ChipClicked;
 
@@ -180,22 +164,6 @@ namespace x360ce.App.Controls
 			table.Controls.Add(group, 0, table.RowStyles.Count);
 			table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 			return group;
-		}
-
-		/// <summary>Whether the chip with this payload is lit: its control moving or pressed. False for null or a chip the device lacks.</summary>
-		/// <param name="payload">What maps the control, as <see cref="InputChips.PayloadOf"/> gives it.</param>
-		public bool IsLit(string payload)
-		{
-			if (payload == null)
-				return false;
-			for (var g = 0; g < _Groups.Length; g++)
-			{
-				var chips = _Groups[g].Chips;
-				for (var i = 0; i < chips.Count; i++)
-					if (chips[i].Payload == payload)
-						return chips[i].Lit;
-			}
-			return false;
 		}
 
 		void Group_ChipClicked(object sender, EventArgs<InputChip> e)

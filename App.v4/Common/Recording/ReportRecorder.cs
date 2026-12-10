@@ -128,6 +128,7 @@ namespace x360ce.App.Recording
 			RangeSent,
 			CenteringSent,
 			LedSent,
+			HoldWorker,
 		}
 
 		/// <summary>One change the engine handed over. Plain fields, so a write makes nothing.</summary>
@@ -184,6 +185,7 @@ namespace x360ce.App.Recording
 			public int ReadFailures;
 			public bool RawInputMissing;
 			public int Held = int.MinValue;
+			public int WithHoldWorker;
 			public bool HasForce;
 			public int ForceFault;
 			public int SpringRefused;
@@ -249,6 +251,13 @@ namespace x360ce.App.Recording
 					t.Held = heldKey;
 					if (!first || held >= 0)
 						Add(now, Kind.Held, ud, 0, held, centring, held < 0 ? ud.LetGoReason : 0, held < 0 ? ud.LetGoError : 0);
+				}
+				// With the hold worker, which is asking its driver to hold or let go of it, and whether that driver has stopped answering.
+				var withWorker = ud.HoldState == HoldWorker.Idle ? 0 : ud.HoldStuck ? 2 : 1;
+				if (withWorker != t.WithHoldWorker)
+				{
+					t.WithHoldWorker = withWorker;
+					Add(now, Kind.HoldWorker, ud, 0, withWorker);
 				}
 				var hasForce = ud.FFState != null;
 				if (hasForce != t.HasForce)
@@ -977,6 +986,10 @@ namespace x360ce.App.Recording
 					if (e.A == 0)
 						return d + " held shared";
 					return d + " held exclusively, its own centring " + (e.B == 2 ? "left as its driver has it" : e.B != 0 ? "on" : "off");
+				case Kind.HoldWorker:
+					return e.A == 0 ? d + " is back from the hold worker, which asked its driver to hold or let go of it"
+						: e.A == 1 ? d + " is with the hold worker, which asks its driver to hold or let go of it, and is not read meanwhile"
+						: d + " is with the hold worker, and its driver is not answering";
 				case Kind.ForceState:
 					return d + (e.A != 0 ? " force effects made" : " force effects stopped");
 				case Kind.ForceFailed:

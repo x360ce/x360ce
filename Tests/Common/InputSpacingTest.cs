@@ -133,7 +133,7 @@ namespace x360ce.Tests
 		static readonly string[][] GeneralCentre = { new[] { "DPadUp", "DPadLeft", "DPadRight", "DPadDown" } };
 
 		[TestMethod, TestCategory("ui")]
-		[Description("On the General tab the rows of a group's boxes stand as far apart as a layout table stands items with the window's one gap above each, 8 at 100 %, the groups twice as far, each row as tall as its box or the name over its number beside it, and each row's boxes stand level across the left, centre and right columns, at 100 % and 150 %, in both themes")]
+		[Description("On the General tab the rows of a group's boxes stand as far apart as a layout table stands items with the window's one gap above each, 8 at 100 %, the groups four times as far, 32 at 100 % as the owner's example stands them, each row as tall as its box or the name over its number beside it, and each row's boxes stand level across the left, centre and right columns, at 100 % and 150 %, in both themes")]
 		public void General_tab_boxes_stand_a_table_gap_apart_and_level_across_the_columns()
 		{
 			var faults = new List<string>();
@@ -157,21 +157,28 @@ namespace x360ce.Tests
 					var bounds = new Rectangle(box.Left, top, box.Width, heights[index] - box.Margin.Vertical);
 					return page.RectangleToClient(table.RectangleToScreen(bounds));
 				};
-				TestContext.WriteLine("{0}: a layout table stands boxes {1} px apart, twice that is {2}", when, gap, gap * 2);
+				TestContext.WriteLine("{0}: a layout table stands boxes {1} px apart, four times that is {2}", when, gap, gap * 4);
 				foreach (var column in new[] { GeneralLeft, GeneralCentre, GeneralRight })
 				{
 					var parts = column.SelectMany(x => x).ToList();
+					var groupGaps = new List<int>();
 					for (var i = 1; i < parts.Count; i++)
 					{
 						var between = column.Any(x => x[0] == parts[i]);
-						var wanted = between ? gap * 2 : gap;
+						var wanted = between ? gap * 4 : gap;
 						var apart = slot(parts[i]).Top - slot(parts[i - 1]).Bottom;
 						var line = string.Format("{0}: {1} over {2}, {3} px apart{4}, wanted {5}",
 							when, parts[i - 1], parts[i], apart, between ? " between groups" : "", wanted);
 						TestContext.WriteLine(line);
-						if (apart != wanted)
+						// A group's spacer is a row of its own, scaled with the window's font and rounded to a pixel: it may stand
+						// one pixel off four gaps, and every spacer in a column stands as far as the others.
+						if (between ? Math.Abs(apart - wanted) > 1 : apart != wanted)
 							faults.Add(line);
+						if (between)
+							groupGaps.Add(apart);
 					}
+					if (groupGaps.Distinct().Count() > 1)
+						faults.Add(string.Format("{0}: the gaps between groups are not alike: {1}.", when, string.Join(", ", groupGaps)));
 				}
 				for (var g = 0; g < GeneralLeft.Length; g++)
 					for (var i = 0; i < GeneralLeft[g].Length; i++)
@@ -227,7 +234,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("Remap All is as wide as Remap All needs, and keeps that width and the list's height while it reads STOP, so the list beside it does not move, in the program's font, pictures and text drawing, in both themes")]
+		[Description("Remap All is as wide as Remap All needs, and keeps that width and the list's height while it reads STOP, so the list beside it does not move, and shows the stop square in place of the record dot, in the program's font, pictures and text drawing, in both themes")]
 		public void General_tab_remap_button_keeps_its_size_while_it_reads_STOP()
 		{
 			var report = new List<string>();
@@ -263,14 +270,87 @@ namespace x360ce.Tests
 					Assert.AreEqual(idle, button.Bounds, when + ": Remap All moved or changed its size when it read STOP.");
 					Assert.AreEqual(listIdle, list.Bounds, when + ": the list beside Remap All moved when it read STOP.");
 					Assert.AreEqual(list.Height, button.Height, when + ": STOP is not as tall as the list beside it.");
+					Assert.AreSame(App.Properties.Resources.stop_32x32, button.Image, when + ": STOP does not show the stop square.");
 				}
 				finally
 				{
 					button.Text = pad.RemapName;
 				}
+				Assert.AreSame(App.Properties.Resources.bullet_ball_glass_red_32x32, button.Image, when + ": Remap All does not show the record dot again.");
 			});
 			foreach (var line in report)
 				TestContext.WriteLine(line);
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("Remap All's picture and text stand together in the middle of the button, whether it reads Remap All or the shorter STOP, in the program's font, pictures and text drawing, in both themes")]
+		public void General_tab_remap_button_centres_its_picture_and_text()
+		{
+			var report = new List<string>();
+			ButtonIconTest.OnEverySurface(new Func<Control>[] { () => new PadControl(x360ce.Engine.MapTo.Controller1) }, (form, when) =>
+			{
+				var pad = ButtonIconTest.All(form).OfType<PadControl>().Single();
+				var button = (Button)form.Controls.Find(nameof(PadControl.RemapAllButton), true).Single();
+				var enabled = button.Enabled;
+				button.Enabled = true;
+				try
+				{
+					var gaps = new List<int>();
+					foreach (var text in new[] { pad.RemapName, pad.RemapStopName })
+					{
+						button.Text = text;
+						Application.DoEvents();
+						var runs = InkRuns(button);
+						Assert.IsTrue(runs.Count > 1, when + ": " + text + " shows no picture and text apart.");
+						var left = runs[0][0];
+						var right = button.Width - 1 - runs[runs.Count - 1][1];
+						gaps.Add(runs[1][0] - runs[0][1] - 1);
+						report.Add(string.Format("{0}: {1} is {2} px wide; its picture and text stand {3} px from the left edge and {4} from the right, {5} apart",
+							when, text, button.Width, left, right, gaps[gaps.Count - 1]));
+						// Within the room the letters' own shapes leave at the text's sides.
+						Assert.IsTrue(Math.Abs(left - right) <= JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(2),
+							when + ": " + text + "'s picture and text stand " + left + " px from the left edge and " + right + " from the right.");
+					}
+					Assert.IsTrue(Math.Abs(gaps[0] - gaps[1]) <= 1, when + ": the picture stands " + gaps[0] + " px from Remap All but " + gaps[1] + " from STOP.");
+				}
+				finally
+				{
+					button.Text = pad.RemapName;
+					button.Enabled = enabled;
+				}
+			});
+			foreach (var line in report)
+				TestContext.WriteLine(line);
+		}
+
+		/// <summary>
+		/// The runs of columns a button draws anything on besides its face, left to right, as first and last column: its
+		/// picture, then its text's letters and words, looked at inside its rounded edge.
+		/// </summary>
+		static List<int[]> InkRuns(Control button)
+		{
+			var runs = new List<int[]>();
+			using (var picture = new Bitmap(button.Width, button.Height))
+			{
+				button.DrawToBitmap(picture, new Rectangle(Point.Empty, button.Size));
+				var face = picture.GetPixel(button.Width / 2, 2);
+				for (var x = 2; x < button.Width - 2; x++)
+				{
+					var ink = false;
+					for (var y = 3; y < button.Height - 3 && !ink; y++)
+					{
+						var c = picture.GetPixel(x, y);
+						ink = Math.Abs(c.R - face.R) + Math.Abs(c.G - face.G) + Math.Abs(c.B - face.B) > 60;
+					}
+					if (!ink)
+						continue;
+					if (runs.Count > 0 && runs[runs.Count - 1][1] == x - 1)
+						runs[runs.Count - 1][1] = x;
+					else
+						runs.Add(new[] { x, x });
+				}
+			}
+			return runs;
 		}
 
 		/// <summary>

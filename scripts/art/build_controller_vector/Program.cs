@@ -17,7 +17,8 @@ namespace BuildControllerVector
 	/// <summary>
 	/// Reads the CorelDRAW X8 SVG exports of the x360ce controller in scripts/art/controller and writes v4's controller
 	/// picture from them: each theme's body as an EMF+ Dual metafile, and the marks, symbols and axis dots as path data
-	/// keyed by MapCode in ControllerArt.Generated.cs.
+	/// keyed by MapCode in ControllerArt.Generated.cs. It also writes the shapes of the Buttons page's pictures from
+	/// scripts/art/buttons/X360_Buttons.svg into ButtonArt.Generated.cs.
 	/// </summary>
 	/// <remarks>
 	/// Canvas units are millimetres: the SVG viewBox (0 0 2150000 2380000) is in micrometres, so every coordinate is
@@ -33,12 +34,12 @@ namespace BuildControllerVector
 		/// <summary>The masters read, in scripts/art/controller; the generated file records each one's SHA-256.</summary>
 		static readonly string[] Masters =
 		{
-			"X360_Controller_Light_Theme_Controller.svg",
-			"X360_Controller_Dark_Theme_Controller.svg",
-			"X360_Controller_Default.svg",
-			"X360_Controller_Light_Theme_Symbols.svg",
-			"X360_Controller_Dark_Theme_Symbols.svg",
-			"X360_Controller_Axis_Positions.svg",
+			"X360_Controller_Light_Theme.svg",
+			"X360_Controller_Dark_Theme.svg",
+			"X360_Controller_Overlays_Input.svg",
+			"X360_Controller_Overlays_ABXY_Light_Theme.svg",
+			"X360_Controller_Overlays_ABXY_Dark_Theme.svg",
+			"X360_Controller_Overlays_Axis_Positions.svg",
 		};
 
 		static int Main(string[] args)
@@ -59,7 +60,7 @@ namespace BuildControllerVector
 			var xbox = Path.Combine(repo, "Resources", "Images", "v4", "xbox");
 			foreach (var theme in new[] { "Light", "Dark" })
 			{
-				var body = Shape.Read(Path.Combine(svg, "X360_Controller_" + theme + "_Theme_Controller.svg"));
+				var body = Shape.Read(Path.Combine(svg, "X360_Controller_" + theme + "_Theme.svg"));
 				var emf = Path.Combine(xbox, "Controller" + theme + ".emf");
 				WriteEmf(body, emf);
 				Console.WriteLine("wrote {0}: {1} shapes, {2:N0} bytes", emf, body.Count, new FileInfo(emf).Length);
@@ -68,6 +69,14 @@ namespace BuildControllerVector
 			var generated = Path.Combine(repo, "App.v4", "Controls", "PadTabPages", "General", "ControllerArt.Generated.cs");
 			File.WriteAllText(generated, Generate(marks, svg), new UTF8Encoding(false));
 			Console.WriteLine("wrote {0}: {1} marks, {2} symbols, {3} axis dots", generated, marks.ByCode.Count, marks.Symbols.Count, marks.Axis.Count);
+			var buttons = ReadButtons(Path.Combine(repo, "scripts", "art", "buttons", ButtonsMaster));
+			var buttonsGenerated = Path.Combine(repo, "App.v4", "Controls", "ButtonArt.Generated.cs");
+			File.WriteAllText(buttonsGenerated, GenerateButtons(buttons, Path.Combine(repo, "scripts", "art", "buttons")), new UTF8Encoding(false));
+			Console.WriteLine("wrote {0}: {1} buttons and the arrow", buttonsGenerated, buttons.Rows.Length - 1);
+			var cursors = Path.Combine(repo, "scripts", "art", "cursors");
+			var cursorsGenerated = Path.Combine(repo, "App.v4", "Controls", "PadTabPages", "General", "CursorArt.Generated.cs");
+			File.WriteAllText(cursorsGenerated, GenerateCursors(cursors), new UTF8Encoding(false));
+			Console.WriteLine("wrote {0}: {1} hands", cursorsGenerated, CursorMasters.Length);
 			return 0;
 		}
 
@@ -88,7 +97,8 @@ namespace BuildControllerVector
 			public float StrokeWidth;
 
 			/// <summary>Reads every drawable shape of a CorelDRAW SVG in document order, dropping the artboard frame.</summary>
-			public static List<Shape> Read(string file)
+			/// <param name="skipUnpainted">Leaves out the shapes that have neither a fill nor a stroke: the layout guides of an export.</param>
+			public static List<Shape> Read(string file, bool skipUnpainted = false)
 			{
 				var doc = XDocument.Load(file);
 				XNamespace ns = "http://www.w3.org/2000/svg";
@@ -110,6 +120,9 @@ namespace BuildControllerVector
 						foreach (var pair in values)
 							style[pair.Key] = pair.Value;
 					}
+					string painted;
+					if (skipUnpainted && (!style.TryGetValue("fill", out painted) || painted == "none") && !style.ContainsKey("stroke"))
+						continue;
 					if (e.Attribute("style") != null || e.Attribute("transform") != null || e.Attribute("fill") != null)
 						throw new InvalidDataException(file + ": inline style, transform or fill attribute is not handled: " + e);
 					var path = new GraphicsPath(style["fill-rule"] == "nonzero" ? FillMode.Winding : FillMode.Alternate);
@@ -172,9 +185,11 @@ namespace BuildControllerVector
 			}
 		}
 
+		/// <summary>An attribute's number in millimetres; an attribute an SVG leaves out is 0.</summary>
 		static float F(XElement e, string name)
 		{
-			return float.Parse((string)e.Attribute(name), CultureInfo.InvariantCulture) * Scale;
+			var value = (string)e.Attribute(name);
+			return value == null ? 0f : float.Parse(value, CultureInfo.InvariantCulture) * Scale;
 		}
 
 		/// <summary>CorelDRAW puts every style into classes such as .fil0 {fill:red} inside one style element.</summary>
@@ -358,7 +373,7 @@ namespace BuildControllerVector
 
 		#region Marks
 
-		/// <summary>Where each mark of X360_Controller_Default.svg roughly sits, in millimetres: names the unnamed shapes by the nearest seed.</summary>
+		/// <summary>Where each mark of X360_Controller_Overlays_Input.svg roughly sits, in millimetres: names the unnamed shapes by the nearest seed.</summary>
 		static readonly Dictionary<string, PointF> Seeds = new Dictionary<string, PointF>
 		{
 			{ "LeftTrigger", new PointF(533, 45) }, { "RightTrigger", new PointF(1631, 45) },
@@ -374,7 +389,7 @@ namespace BuildControllerVector
 			{ "RightThumbLeft", new PointF(1157, 1645) }, { "RightThumbRight", new PointF(1536, 1645) },
 		};
 
-		/// <summary>Where each axis dot of X360_Controller_Axis_Positions.svg roughly sits, by the mapping whose value moves it.</summary>
+		/// <summary>Where each axis dot of X360_Controller_Overlays_Axis_Positions.svg roughly sits, by the mapping whose value moves it.</summary>
 		static readonly Dictionary<string, PointF> AxisSeeds = new Dictionary<string, PointF>
 		{
 			{ "LeftTrigger", new PointF(526, 392) }, { "RightTrigger", new PointF(1624, 392) },
@@ -391,15 +406,15 @@ namespace BuildControllerVector
 		}
 
 		/// <summary>
-		/// Reads the mark geometry from X360_Controller_Default.svg (the state colours stay in the program's theme), the
-		/// symbols of both themes and the axis dots.
+		/// Reads the mark geometry from X360_Controller_Overlays_Input.svg (the state colours stay in the program's theme), the
+		/// letters of both themes and the axis dots.
 		/// </summary>
 		static Marks ReadMarks(string folder)
 		{
 			var m = new Marks();
-			m.ByCode = Match(Shape.Read(Path.Combine(folder, "X360_Controller_Default.svg")), Seeds, "Default");
-			var light = Shape.Read(Path.Combine(folder, "X360_Controller_Light_Theme_Symbols.svg"));
-			var dark = Shape.Read(Path.Combine(folder, "X360_Controller_Dark_Theme_Symbols.svg"));
+			m.ByCode = Match(Shape.Read(Path.Combine(folder, "X360_Controller_Overlays_Input.svg")), Seeds, "Input");
+			var light = Shape.Read(Path.Combine(folder, "X360_Controller_Overlays_ABXY_Light_Theme.svg"));
+			var dark = Shape.Read(Path.Combine(folder, "X360_Controller_Overlays_ABXY_Dark_Theme.svg"));
 			if (light.Count != dark.Count || !light.Zip(dark, (a, b) => a.Path.PathPoints.SequenceEqual(b.Path.PathPoints)).All(x => x))
 				throw new InvalidDataException("The light and dark symbols differ in shape.");
 			m.SymbolLight = light.Select(x => x.Fill).Distinct().Single();
@@ -414,7 +429,7 @@ namespace BuildControllerVector
 					throw new InvalidDataException("Two symbols lie on " + owner[0] + ".");
 				m.Symbols.Add(new KeyValuePair<string, Shape>(owner[0], s));
 			}
-			var axis = Shape.Read(Path.Combine(folder, "X360_Controller_Axis_Positions.svg"));
+			var axis = Shape.Read(Path.Combine(folder, "X360_Controller_Overlays_Axis_Positions.svg"));
 			m.Axis = Match(axis, AxisSeeds, "Axis");
 			m.AxisColor = axis.Select(x => x.Fill).Distinct().Single();
 			return m;
@@ -442,6 +457,314 @@ namespace BuildControllerVector
 		{
 			double dx = a.X - b.X, dy = a.Y - b.Y;
 			return Math.Sqrt(dx * dx + dy * dy);
+		}
+
+		#endregion
+
+		#region Buttons
+
+		/// <summary>The master of the Buttons page's pictures, in scripts/art/buttons.</summary>
+		const string ButtonsMaster = "X360_Buttons.svg";
+
+		/// <summary>
+		/// The master's four columns, left to right: the light theme at rest, the light theme pressed, the dark theme at rest and
+		/// the dark theme pressed. Each holds one cell for every entry of <see cref="ButtonRows"/>, top to bottom.
+		/// </summary>
+		const int ButtonColumns = 4;
+
+		/// <summary>The distance from one cell to the next across and down, and a cell's side, in millimetres.</summary>
+		const float CellPitchX = 426.117f, CellPitchY = 376.5677f, CellSide = 351.794f;
+
+		/// <summary>What each cell of a column draws, as the names of SharpDX's GamepadButtonFlags, the arrow first.</summary>
+		static readonly string[] ButtonRows =
+		{
+			"Arrow", "A", "B", "X", "Y", "LeftShoulder", "RightShoulder", "Back", "Start", "LeftThumb", "RightThumb",
+			"DPadUp", "DPadDown", "DPadLeft", "DPadRight",
+		};
+
+		/// <summary>One shape of a picture, in its cell's millimetres, with the colour it has at rest in each theme.</summary>
+		class ButtonPiece
+		{
+			public string Role;
+			public GraphicsPath Path;
+			public Color Light, Dark;
+		}
+
+		class ButtonData
+		{
+			public List<ButtonPiece>[] Rows;
+			public Color SymbolOn;
+		}
+
+		/// <summary>
+		/// Reads the master's shapes into cells, matches each shape of the light column at rest with its twin in the other three,
+		/// and names what it is by what changes when the button is pressed.
+		/// </summary>
+		/// <remarks>
+		/// A face is the larger of the two shapes that change colour on a press and takes the theme's green; the other is the
+		/// symbol or letter, which takes one dark colour; every other shape keeps its colour. The art must follow that rule
+		/// in both themes, or the converter stops with a message.
+		/// </remarks>
+		static ButtonData ReadButtons(string file)
+		{
+			var cells = new List<Shape>[ButtonColumns, ButtonRows.Length];
+			foreach (var shape in Shape.Read(file, true))
+			{
+				var c = shape.Centre;
+				var column = (int)Math.Floor(c.X / CellPitchX);
+				var row = (int)Math.Floor(c.Y / CellPitchY);
+				var b = shape.Path.GetBounds();
+				if (column < 0 || column >= ButtonColumns || row < 0 || row >= ButtonRows.Length
+					|| b.X < column * CellPitchX - 1 || b.Right > column * CellPitchX + CellSide + 1
+					|| b.Y < row * CellPitchY - 1 || b.Bottom > row * CellPitchY + CellSide + 1)
+					throw new InvalidDataException("The shape at " + c + " does not lie in a cell of the master.");
+				if (!shape.Stroke.IsEmpty || shape.Fill.IsEmpty)
+					throw new InvalidDataException("The shape at " + c + " is not a plain fill.");
+				if (cells[column, row] == null)
+					cells[column, row] = new List<Shape>();
+				cells[column, row].Add(shape);
+			}
+			var data = new ButtonData { Rows = new List<ButtonPiece>[ButtonRows.Length] };
+			Color? face = null, symbol = null;
+			for (var row = 0; row < ButtonRows.Length; row++)
+			{
+				var name = ButtonRows[row];
+				var rest = cells[0, row] ?? new List<Shape>();
+				var twins = new List<Shape>[ButtonColumns];
+				for (var k = 1; k < ButtonColumns; k++)
+					twins[k] = new List<Shape>(cells[k, row] ?? new List<Shape>());
+				// Each shape with its colour in the four columns.
+				var found = new List<Tuple<Shape, Color[]>>();
+				foreach (var shape in rest)
+				{
+					var colours = new Color[ButtonColumns];
+					colours[0] = shape.Fill;
+					for (var k = 1; k < ButtonColumns; k++)
+					{
+						var twin = twins[k].FirstOrDefault(t => SameShape(shape, t, k * CellPitchX));
+						if (twin == null)
+							throw new InvalidDataException(name + ": a shape at " + shape.Centre + " has no twin in column " + k + ".");
+						twins[k].Remove(twin);
+						colours[k] = twin.Fill;
+					}
+					found.Add(Tuple.Create(shape, colours));
+				}
+				for (var k = 1; k < ButtonColumns; k++)
+					if (twins[k].Count > 0)
+						throw new InvalidDataException(name + ": column " + k + " has " + twins[k].Count + " shape(s) the first column has not.");
+				var pieces = new List<ButtonPiece>();
+				var moved = found.Where(x => x.Item2[0] != x.Item2[1] || x.Item2[2] != x.Item2[3])
+					.OrderByDescending(x => { var b = x.Item1.Path.GetBounds(); return b.Width * b.Height; }).ToList();
+				if (row == 0 ? moved.Count != 0 : moved.Count != 2)
+					throw new InvalidDataException(name + ": " + moved.Count + " shapes change colour when pressed, not " + (row == 0 ? 0 : 2) + ".");
+				foreach (var x in found)
+				{
+					var role = row == 0 ? "Arrow" : x == moved.FirstOrDefault() ? "Face" : moved.Contains(x) ? "Symbol" : "Body";
+					var c = x.Item2;
+					if (role == "Face" || role == "Symbol")
+					{
+						if (c[1] != c[3])
+							throw new InvalidDataException(name + ": the pressed " + role + " differs between themes.");
+						if (role == "Face")
+							face = Same(face, c[1], name + " face");
+						else
+							symbol = Same(symbol, c[1], name + " symbol");
+					}
+					var piece = new ButtonPiece { Role = role, Path = Translated(x.Item1.Path, 0, -row * CellPitchY), Light = c[0], Dark = c[2] };
+					pieces.Add(piece);
+				}
+				// Painted back to front: body, face, symbol; the arrow stands alone.
+				data.Rows[row] = pieces.OrderBy(x => x.Role == "Body" ? 0 : x.Role == "Face" ? 1 : x.Role == "Symbol" ? 2 : 3).ToList();
+			}
+			data.SymbolOn = symbol.Value;
+			return data;
+		}
+
+		/// <summary>The colour every shape of a kind has when pressed; stops at the first that differs.</summary>
+		static Color Same(Color? known, Color value, string what)
+		{
+			if (known.HasValue && known.Value != value)
+				throw new InvalidDataException(what + " is " + ColorCode(value) + ", not " + ColorCode(known.Value) + " as the others are.");
+			return value;
+		}
+
+		/// <summary>Whether two shapes of different columns are the same outline, the second moved right by the columns' distance.</summary>
+		static bool SameShape(Shape a, Shape b, float moved)
+		{
+			var p = a.Path.GetBounds();
+			var q = b.Path.GetBounds();
+			return a.Path.PointCount == b.Path.PointCount
+				&& Math.Abs(p.X + moved - q.X) < 0.05f && Math.Abs(p.Y - q.Y) < 0.05f
+				&& Math.Abs(p.Width - q.Width) < 0.05f && Math.Abs(p.Height - q.Height) < 0.05f;
+		}
+
+		static GraphicsPath Translated(GraphicsPath path, float dx, float dy)
+		{
+			var copy = (GraphicsPath)path.Clone();
+			using (var move = new Matrix())
+			{
+				move.Translate(dx, dy);
+				copy.Transform(move);
+			}
+			return copy;
+		}
+
+		static string GenerateButtons(ButtonData data, string folder)
+		{
+			var sb = new StringBuilder();
+			sb.AppendLine("// <auto-generated>");
+			sb.AppendLine("// Written by scripts/art/build_controller_vector from the CorelDRAW art in scripts/art/buttons. Do not edit:");
+			sb.AppendLine("// change the art and run the converter again. The master's SHA-256, its line endings as LF:");
+			sb.AppendLine("// " + ButtonsMaster + " sha256 " + Sha256(Path.Combine(folder, ButtonsMaster)));
+			sb.AppendLine("// </auto-generated>");
+			sb.AppendLine("using SharpDX.XInput;");
+			sb.AppendLine("using System.Drawing;");
+			sb.AppendLine("using System.Drawing.Drawing2D;");
+			sb.AppendLine();
+			sb.AppendLine("namespace x360ce.App.Controls");
+			sb.AppendLine("{");
+			sb.AppendLine("\tinternal static partial class ButtonArt");
+			sb.AppendLine("\t{");
+			sb.AppendLine("\t\t/// <summary>The side of a picture's square cell, in millimetres: what the outlines' coordinates are measured in.</summary>");
+			sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "\t\tpublic const float CellSide = {0}f;", CellSide));
+			sb.AppendLine();
+			sb.AppendLine("\t\t/// <summary>The colour of a pressed button's letter or symbol, the same in both themes.</summary>");
+			sb.AppendLine("\t\tpublic static readonly Color SymbolOnColor = " + ColorCode(data.SymbolOn) + ";");
+			sb.AppendLine();
+			sb.AppendLine("\t\t/// <summary>The arrow beside a button.</summary>");
+			sb.AppendLine("\t\tstatic readonly Piece[] ArrowPieces =");
+			sb.AppendLine("\t\t{");
+			foreach (var piece in data.Rows[0])
+				sb.AppendLine(PieceCode(piece, 3));
+			sb.AppendLine("\t\t};");
+			sb.AppendLine();
+			sb.AppendLine("\t\t/// <summary>Each button's shapes, back to front.</summary>");
+			sb.AppendLine("\t\tstatic readonly Picture[] Pictures =");
+			sb.AppendLine("\t\t{");
+			for (var row = 1; row < ButtonRows.Length; row++)
+			{
+				sb.AppendLine("\t\t\tnew Picture(GamepadButtonFlags." + ButtonRows[row] + ", new[]");
+				sb.AppendLine("\t\t\t{");
+				foreach (var piece in data.Rows[row])
+					sb.AppendLine(PieceCode(piece, 4));
+				sb.AppendLine("\t\t\t}),");
+			}
+			sb.AppendLine("\t\t};");
+			sb.AppendLine("\t}");
+			sb.AppendLine("}");
+			return sb.ToString();
+		}
+
+		static string PieceCode(ButtonPiece piece, int depth)
+		{
+			var tabs = new string('\t', depth);
+			var points = piece.Path.PathPoints;
+			var sb = new StringBuilder();
+			sb.AppendFormat("{0}new Piece(PieceRole.{1}, FillMode.{2}, {3}, {4},", tabs, piece.Role, piece.Path.FillMode, ColorCode(piece.Light), ColorCode(piece.Dark));
+			sb.AppendLine();
+			sb.Append(tabs + "\tnew float[] { ");
+			sb.Append(string.Join(", ", points.Select(p => Number(p.X) + "f, " + Number(p.Y) + "f")));
+			sb.Append(" },");
+			sb.AppendLine();
+			sb.Append(tabs + "\tnew byte[] { ");
+			sb.Append(string.Join(", ", piece.Path.PathTypes.Select(t => t.ToString(CultureInfo.InvariantCulture))));
+			sb.Append(" }),");
+			return sb.ToString();
+		}
+
+		#endregion
+
+		#region Cursors
+
+		/// <summary>The masters of the pointer's art, in scripts/art/cursors: the open hand and the closed hand.</summary>
+		static readonly string[] CursorMasters = { "Hand_Open_Icon_128.svg", "Hand_Closed_Icon_128.svg" };
+
+		static XDocument ReadSvg(string file)
+		{
+			var settings = new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore, XmlResolver = null };
+			using (var reader = System.Xml.XmlReader.Create(file, settings))
+				return XDocument.Load(reader);
+		}
+
+		/// <summary>
+		/// One hand of the pointer's art in the SVG's own units, with its fill and line colours, styled inline (fill, stroke,
+		/// fill-rule) or by the root element's style: white with a black outline. The program draws the outline as wide as
+		/// Windows outlines its hand, whatever width the SVG gives it.
+		/// </summary>
+		static string GeneratePiece(string name, string summary, XElement root, XElement path, string file)
+		{
+			var style = ReadStyle((string)root.Attribute("style"));
+			foreach (var pair in ReadStyle((string)path.Attribute("style")))
+				style[pair.Key] = pair.Value;
+			string fillText, lineText;
+			if (!style.TryGetValue("fill", out fillText) || !style.TryGetValue("stroke", out lineText)
+				|| ParseColor(fillText).ToArgb() != Color.White.ToArgb() || ParseColor(lineText).ToArgb() != Color.Black.ToArgb())
+				throw new InvalidDataException(file + ": a hand is white with a black outline");
+			string rule;
+			using (var shape = new GraphicsPath(style.TryGetValue("fill-rule", out rule) && rule == "nonzero" ? FillMode.Winding : FillMode.Alternate))
+			{
+				AddPathData(shape, (string)path.Attribute("d"));
+				// Read as canvas millimetres, a thousandth of the SVG's units, as the controller's art is; brought back to the SVG's.
+				using (var units = new Matrix(1 / Scale, 0, 0, 1 / Scale, 0, 0))
+					shape.Transform(units);
+				var sb = new StringBuilder();
+				sb.AppendLine("\t\t/// <summary>" + summary + ".</summary>");
+				sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "\t\tstatic readonly Piece {0}Art = new Piece(FillMode.{1}, 0x{2:X8}u, 0x{3:X8}u,", name, shape.FillMode, (uint)ParseColor(fillText).ToArgb(), (uint)ParseColor(lineText).ToArgb()));
+				sb.Append("\t\t\tnew float[] { ");
+				sb.Append(string.Join(", ", shape.PathPoints.Select(p => Number(p.X) + "f, " + Number(p.Y) + "f")));
+				sb.AppendLine(" },");
+				sb.Append("\t\t\tnew byte[] { ");
+				sb.Append(string.Join(", ", shape.PathTypes.Select(t => t.ToString(CultureInfo.InvariantCulture))));
+				sb.Append(" });");
+				return sb.ToString();
+			}
+		}
+
+		/// <summary>The properties of an inline style attribute, such as "fill:#fff;stroke:#000".</summary>
+		static Dictionary<string, string> ReadStyle(string style)
+		{
+			var result = new Dictionary<string, string>();
+			foreach (var part in (style ?? "").Split(';'))
+			{
+				var kv = part.Split(new[] { ':' }, 2);
+				if (kv.Length == 2)
+					result[kv[0].Trim()] = kv[1].Trim();
+			}
+			return result;
+		}
+
+		/// <summary>
+		/// The art's hands, each the one path of its SVG. Both are drawn on one canvas, the SVGs' view box, so the closed hand
+		/// stands beside the open one in the pointer where it stands on the canvas.
+		/// </summary>
+		static string GenerateCursors(string folder)
+		{
+			var docs = CursorMasters.Select(x => ReadSvg(Path.Combine(folder, x))).ToArray();
+			XNamespace ns = "http://www.w3.org/2000/svg";
+			var paths = docs.Select(x => x.Descendants(ns + "path").ToList()).ToArray();
+			if (paths.Any(x => x.Count != 1))
+				throw new InvalidDataException("scripts/art/cursors: each hand is one path.");
+			if (docs.Select(x => (string)x.Root.Attribute("viewBox")).Distinct().Count() != 1)
+				throw new InvalidDataException("scripts/art/cursors: the hands are drawn on one canvas, the same view box.");
+			var sb = new StringBuilder();
+			sb.AppendLine("// <auto-generated>");
+			sb.AppendLine("// Written by scripts/art/build_controller_vector from the art in scripts/art/cursors. Do not edit:");
+			sb.AppendLine("// change the art and run the converter again. Each master's SHA-256, its line endings as LF:");
+			foreach (var name in CursorMasters)
+				sb.AppendLine("// " + name + " sha256 " + Sha256(Path.Combine(folder, name)));
+			sb.AppendLine("// </auto-generated>");
+			sb.AppendLine("using System.Drawing.Drawing2D;");
+			sb.AppendLine();
+			sb.AppendLine("namespace x360ce.App.Controls");
+			sb.AppendLine("{");
+			sb.AppendLine("\tinternal static partial class CursorArt");
+			sb.AppendLine("\t{");
+			sb.AppendLine(GeneratePiece("OpenHand", "The open hand", docs[0].Root, paths[0][0], CursorMasters[0]));
+			sb.AppendLine();
+			sb.AppendLine(GeneratePiece("GrabbingHand", "The closed hand", docs[1].Root, paths[1][0], CursorMasters[1]));
+			sb.AppendLine("\t}");
+			sb.AppendLine("}");
+			return sb.ToString();
 		}
 
 		#endregion

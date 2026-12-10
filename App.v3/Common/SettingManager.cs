@@ -461,6 +461,8 @@ namespace x360ce.App
 		{
 			var ini2 = new Ini(IniFileName);
 			PadSettingIni.Write(ps, (key, value) => ini2.SetValue(padSectionName, key, value));
+			// The preset's mapping is the controller's own. Mapped from the controller databases, it would be let go.
+			ini2.SetValue(padSectionName, SettingName.AutoMap, "0");
 		}
 
 		/// <summary>
@@ -586,6 +588,10 @@ namespace x360ce.App
 		/// <summary>
 		/// Save control value to INI file.
 		/// </summary>
+		/// <remarks>
+		/// A mapping changed while Map from controller databases is ticked unticks it, which saves every mapping box as it
+		/// shows: the databases' mapping with the change becomes the controller's own.
+		/// </remarks>
 		public bool SaveSetting(Control control)
 		{
 			if (DisabledControls.Contains(control)) return false;
@@ -595,6 +601,13 @@ namespace x360ce.App
 			{
 				if (SettingsMap[path] == control)
 				{
+					var padIndex = SettingName.GetPadIndex(path);
+					if (padIndex > -1 && SettingName.IsMapping(path.Split('\\')[1]) && IsAutoMap(padIndex))
+					{
+						var autoMap = AutoMapPath(padIndex);
+						((CheckBox)SettingsMap[autoMap]).Checked = false;
+						saved = SaveSetting(ini, autoMap);
+					}
 					var r = SaveSetting(ini, path, true);
 					if (r) saved = r;
 					break;
@@ -798,8 +811,13 @@ namespace x360ce.App
 		public bool IsAutoMap(int padIndex)
 		{
 			Control control;
-			return SettingsMap.TryGetValue(string.Format("PAD{0}\\{1}", padIndex + 1, SettingName.AutoMap), out control)
+			return SettingsMap.TryGetValue(AutoMapPath(padIndex), out control)
 				&& ((CheckBox)control).Checked;
+		}
+
+		static string AutoMapPath(int padIndex)
+		{
+			return string.Format("PAD{0}\\{1}", padIndex + 1, SettingName.AutoMap);
 		}
 
 		public string GetInstanceSection(Guid instanceGuid)

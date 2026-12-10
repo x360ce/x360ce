@@ -52,6 +52,25 @@ namespace Nefarius.ViGEm.Client.Targets
         }
 
         /// <summary>
+        ///     Makes Windows read this controller as at rest: sticks centred, triggers and buttons released.
+        /// </summary>
+        /// <remarks>
+        ///     Until the bus takes a report that differs from rest, Windows reads a state of the driver's own from a new
+        ///     controller (ViGEmBus 1.21: the thumbs at -3356, -1869, -3255 and -848), and a rest report sent first is taken
+        ///     for no news. A report one step off rest, then the rest, replaces it. A controller whose first state is rest
+        ///     would otherwise keep that state for as long as nothing moved, whatever is mapped to it.
+        ///
+        ///     Sent once Windows has started the controller, which is when XInput reports it in a place: the driver sets its
+        ///     own state as it starts, and a report sent as the controller is added is overwritten by it. The answers are not
+        ///     kept: the first report the controller is fed says whether the bus takes reports.
+        /// </remarks>
+        public virtual void SetToRest()
+        {
+            SendReport(new XUSB_REPORT { sThumbLX = 1 });
+            SendReport(new XUSB_REPORT());
+        }
+
+        /// <summary>
         ///     What the bus answered when this controller was registered for vibration: VIGEM_ERROR_NONE when it
         ///     takes vibration. <see cref="BusAnswers.Of"/> says what any other answer means.
         /// </summary>

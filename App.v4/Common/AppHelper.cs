@@ -13,6 +13,7 @@ using System.Security.Principal;
 using x360ce.Engine.Data;
 using SharpDX.XInput;
 using JocysCom.ClassLibrary.Win32;
+using JocysCom.ClassLibrary.Controls.Themes;
 using x360ce.App.ViGEm;
 using x360ce.App.DInput;
 
@@ -701,18 +702,18 @@ namespace x360ce.App
 		///
 		/// The warm three are a ramp rather than three unrelated warnings: amber, orange, red, in that
 		/// order, with less green in each. More red means more wrong, so severity is legible without
-		/// reading anything. Grey is kept noticeably paler than the rest so that "nothing here" reads
-		/// as absence at a glance rather than as one more colour to tell apart.
+		/// reading anything. Grey has no hue at all, so that "nothing here" reads as absence at a glance
+		/// rather than as one more colour to tell apart.
 		/// </remarks>
 		public const string StatusGreen = "#5FBF60";
 		public const string StatusRed = "#D95C52";
 		public const string StatusAmber = "#EFC94C";
 		public const string StatusOrange = "#E08A38";
 		public const string StatusBlue = "#6FA8DC";
-		public const string StatusGrey = "#CFD4D8";
+		public const string StatusGrey = "#BDBDBD";
 
 		/// <summary>Grey in the dark theme: kept close to the dark backgrounds, as the light grey is kept close to the light ones.</summary>
-		public const string StatusGreyDark = "#4B5056";
+		public const string StatusGreyDark = "#5D5D5D";
 
 		/// <summary>The grey of a light in the window, which follows its theme: nothing set up, or switched off.</summary>
 		/// <remarks>The note shown over a game is dark whatever the theme, and keeps <see cref="StatusGrey"/>.</remarks>
@@ -756,38 +757,42 @@ namespace x360ce.App
 
 		static readonly Dictionary<string, Bitmap> StatusIcons = new Dictionary<string, Bitmap>();
 
-		/// <summary>The outline of a rectangle with its corners rounded by the radius given, in pixels.</summary>
-		public static GraphicsPath RoundedRectangle(Rectangle r, int radius)
+		/// <summary>Puts the check boxes of a list, and the titles over them, at the left of their cells, as the text of the other columns is.</summary>
+		public static void AlignCheckBoxColumnsLeft(System.Windows.Forms.DataGridView grid)
 		{
-			var d = radius * 2;
-			var path = new GraphicsPath();
-			path.AddArc(r.Left, r.Top, d, d, 180, 90);
-			path.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-			path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-			path.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-			path.CloseFigure();
-			return path;
+			foreach (System.Windows.Forms.DataGridViewColumn column in grid.Columns)
+			{
+				if (!(column is System.Windows.Forms.DataGridViewCheckBoxColumn))
+					continue;
+				column.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+				column.HeaderCell.Style.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+			}
 		}
 
 		#region Chart box
 
-		/// <summary>The room round a chart inside its box, and the rounding of the box's corners, in device-independent pixels.</summary>
+		/// <summary>The room round a chart inside its box, in device-independent pixels.</summary>
 		const int ChartPadding = 12;
-		const int ChartCornerRadius = 4;
 
 		/// <summary>The faint grey of a chart's frame and grid lines.</summary>
 		public static readonly Color ChartLineColor = Color.FromArgb(32, Color.Gray);
 
-		/// <summary>The red of a chart's curve: the theme's, and in the dark theme the General tab's red, as bright as in the light.</summary>
+		/// <summary>The red of a chart's curve: the General tab's red, the same in both themes.</summary>
 		public static Color ChartCurveColor
 		{
-			get { return JocysCom.ClassLibrary.Controls.Themes.FormsTheme.IsDark ? Controls.PadControlImager.RecordColor : JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("ColorCurve"); }
+			get { return Controls.PadControlImager.LightColor(NavImageType.Record); }
 		}
 
-		/// <summary>The green of a chart's reading, its line and its value: the theme's, and in the dark theme the General tab's green.</summary>
-		public static Color ChartReadingColor
+		/// <summary>The green of a virtual XInput value, line and lit name, and of what is on: the General tab's green, the same in both themes.</summary>
+		public static Color VirtualOutputColor
 		{
-			get { return JocysCom.ClassLibrary.Controls.Themes.FormsTheme.IsDark ? Controls.PadControlImager.ActiveColor : JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("ForegroundActive"); }
+			get { return Controls.PadControlImager.LightColor(NavImageType.Active); }
+		}
+
+		/// <summary>The blue of a device input value and its line, however the device is read: the General tab's blue, the same in both themes.</summary>
+		public static Color DeviceInputColor
+		{
+			get { return Controls.PadControlImager.LightColor(NavImageType.Normal); }
 		}
 
 		/// <summary>
@@ -921,15 +926,19 @@ namespace x360ce.App
 			return cell + (percent > 0 ? (int)(room * spanned / percent) : 0) - control.Margin.Horizontal;
 		}
 
+		/// <summary>The room round a control on the window's grid, left and above, at the screen's scale: the designers' (8, 8, 0, 0) for a control made after the window was scaled.</summary>
+		public static System.Windows.Forms.Padding ItemMargin { get { return ScaledPadding(8, 8, 0, 0); } }
+
+		/// <summary>The room round the controls of a tab page, right and below, at the screen's scale: the designers' (0, 0, 8, 8) for a page made after the window was scaled.</summary>
+		public static System.Windows.Forms.Padding PagePadding { get { return ScaledPadding(0, 0, 8, 8); } }
+
 		/// <summary>
 		/// Room given in pixels at 100 %, at the screen's scale, for a control made after Windows Forms has scaled the window
 		/// it goes on, which it then does not scale.
 		/// </summary>
 		public static System.Windows.Forms.Padding ScaledPadding(int left, int top, int right, int bottom)
 		{
-			var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
-			return new System.Windows.Forms.Padding((int)Math.Round(left * scale), (int)Math.Round(top * scale),
-				(int)Math.Round(right * scale), (int)Math.Round(bottom * scale));
+			return new System.Windows.Forms.Padding(FormsTheme.Pixels(left), FormsTheme.Pixels(top), FormsTheme.Pixels(right), FormsTheme.Pixels(bottom));
 		}
 
 		/// <summary>
@@ -966,7 +975,7 @@ namespace x360ce.App
 		/// <summary>Where a chart stands inside its box: the box less the room round it.</summary>
 		public static Rectangle ChartBounds(System.Windows.Forms.Control box)
 		{
-			var room = (int)Math.Round(ChartPadding * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+			var room = FormsTheme.Pixels(ChartPadding);
 			return new Rectangle(room, room, Math.Max(1, box.Width - room * 2), Math.Max(1, box.Height - room * 2));
 		}
 
@@ -980,9 +989,9 @@ namespace x360ce.App
 		{
 			var smoothing = g.SmoothingMode;
 			g.SmoothingMode = SmoothingMode.AntiAlias;
-			var corner = (int)Math.Round(ChartCornerRadius * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
+			var corner = FormsTheme.Pixels(FormsTheme.CornerRadius);
 			using (var face = new SolidBrush(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.FrameFace(box)))
-			using (var path = RoundedRectangle(new Rectangle(0, 0, box.Width - 1, box.Height - 1), corner))
+			using (var path = FormsTheme.RoundedRectangle(new Rectangle(0, 0, box.Width - 1, box.Height - 1), corner))
 				g.FillPath(face, path);
 			g.SmoothingMode = smoothing;
 		}
@@ -1030,44 +1039,121 @@ namespace x360ce.App
 				return made;
 			}
 		}
-		/// <summary>How light a colour reads, on the measure eyes actually use.</summary>
-		static double Lightness(Color c)
-		{
-			return (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
-		}
-
-
 		static Bitmap DrawStatusIcon(string leftHex, string rightHex, int size)
 		{
 			var left = ColorTranslator.FromHtml(leftHex.StartsWith("#") ? leftHex : "#" + leftHex);
 			var right = ColorTranslator.FromHtml(rightHex.StartsWith("#") ? rightHex : "#" + rightHex);
-			// The edge takes after the darker half, so it belongs to the colour rather than outlining it
-			// in black.
-			var darker = Lightness(left) <= Lightness(right) ? left : right;
-			var edge = Color.FromArgb(darker.A, darker.R * 7 / 10, darker.G * 7 / 10, darker.B * 7 / 10);
 			var image = new Bitmap(size, size);
 			using (var g = Graphics.FromImage(image))
 			{
-				// Square, and the size the lights have always been: ten pixels across in the middle of
-				// sixteen. Filling the whole icon made it bigger than everything beside it, and rounding
-				// the corners spent its few pixels on a curve nobody can see at this size.
-				var inset = Math.Max(1, size * 3 / 16);
-				var side = Math.Max(4, size - inset * 2);
-				// Left crisp on purpose. Smoothing a ten pixel square only blurs the one edge it has.
-				g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-				var half = side / 2;
-				using (var brush = new SolidBrush(left))
-					g.FillRectangle(brush, new Rectangle(inset, inset, half, side));
+				// A circle fourteen pixels across in the middle of sixteen, flat and without a line round it.
+				var inset = Math.Max(1, size / 16);
+				var circle = new Rectangle(inset, inset, size - inset * 2, size - inset * 2);
+				g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+				g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
 				using (var brush = new SolidBrush(right))
-					g.FillRectangle(brush, new Rectangle(inset + half, inset, side - half, side));
-				// A hint of gloss across the top, not a window pane. Enough to stop it looking printed on,
-				// little enough that the colour underneath is still the colour.
-				using (var sheen = new SolidBrush(Color.FromArgb(46, Color.White)))
-					g.FillRectangle(sheen, new Rectangle(inset, inset, side, Math.Max(1, side * 2 / 5)));
-				using (var pen = new Pen(edge, 1f))
-					g.DrawRectangle(pen, new Rectangle(inset, inset, side - 1, side - 1));
+					g.FillEllipse(brush, circle);
+				if (left != right)
+				{
+					// The left half is cleared first, so the right colour does not show through its soft edge.
+					g.SetClip(new Rectangle(0, 0, size / 2, size));
+					g.Clear(Color.Transparent);
+					using (var brush = new SolidBrush(left))
+						g.FillEllipse(brush, circle);
+				}
 			}
 			return image;
+		}
+
+		/// <summary>Puts a picture in an image list under a name, at the list's size, with its soft edge as it was drawn.</summary>
+		/// <remarks>
+		/// A list given a bitmap copies it through <see cref="Bitmap.GetHbitmap()"/>, which lays every pixel that is only
+		/// partly there over light grey. On a dark tab the soft edge of a light then showed as a pale ring, as though the
+		/// circle had been cut out of a light picture.
+		///
+		/// A list given an icon keeps the icon's own see-through edge. <see cref="Bitmap.GetHicon"/> is no help: the
+		/// colours it hands over are already darkened by their transparency, Windows darkens them again, and the ring turns
+		/// dark instead. So the icon is written from the picture's own pixels (<see cref="ToIcon"/>), and the list draws it
+		/// exactly as the picture drawn straight onto the tab, at every size.
+		/// </remarks>
+		public static void AddListImage(System.Windows.Forms.ImageList list, string key, Image image)
+		{
+			// The picture itself when it is the list's size already, otherwise a copy kept for next time: neither is let go here.
+			var picture = (Bitmap)JocysCom.ClassLibrary.Controls.ControlsHelper.ScaleImage(image, list.ImageSize);
+			// A list without a handle keeps the icon to copy later; one with a handle copies it at once, so the icon can go.
+			if (!list.HandleCreated)
+				_ = list.Handle;
+			using (var icon = ToIcon(picture))
+				list.Images.Add(key, icon);
+		}
+
+		/// <summary>An icon holding the picture's pixels exactly, each with its own transparency.</summary>
+		/// <remarks>
+		/// Written as an icon file in memory: one 32-bit image with its rows bottom first, then a mask set where a pixel
+		/// is not there at all.
+		/// </remarks>
+		static Icon ToIcon(Bitmap picture)
+		{
+			var width = picture.Width;
+			var height = picture.Height;
+			var rows = new byte[height][];
+			var data = picture.LockBits(new Rectangle(0, 0, width, height),
+				System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+			try
+			{
+				for (var y = 0; y < height; y++)
+				{
+					rows[y] = new byte[width * 4];
+					System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + y * data.Stride, rows[y], 0, rows[y].Length);
+				}
+			}
+			finally
+			{
+				picture.UnlockBits(data);
+			}
+			// A mask row is a whole number of four-byte words.
+			var maskStride = (width + 31) / 32 * 4;
+			var imageBytes = 40 + width * height * 4 + maskStride * height;
+			using (var stream = new MemoryStream())
+			using (var writer = new BinaryWriter(stream))
+			{
+				// The file header and its one entry: an icon, one image of 32 bits, starting after these 22 bytes.
+				writer.Write((short)0);
+				writer.Write((short)1);
+				writer.Write((short)1);
+				writer.Write((byte)width);
+				writer.Write((byte)height);
+				writer.Write((short)0);
+				writer.Write((short)1);
+				writer.Write((short)32);
+				writer.Write(imageBytes);
+				writer.Write(6 + 16);
+				// The image header, twice the height as the mask follows the colours.
+				writer.Write(40);
+				writer.Write(width);
+				writer.Write(height * 2);
+				writer.Write((short)1);
+				writer.Write((short)32);
+				writer.Write(0);
+				writer.Write(imageBytes - 40);
+				writer.Write(0);
+				writer.Write(0);
+				writer.Write(0);
+				writer.Write(0);
+				for (var y = height - 1; y >= 0; y--)
+					writer.Write(rows[y]);
+				for (var y = height - 1; y >= 0; y--)
+				{
+					var mask = new byte[maskStride];
+					for (var x = 0; x < width; x++)
+						if (rows[y][x * 4 + 3] == 0)
+							mask[x / 8] |= (byte)(0x80 >> (x % 8));
+					writer.Write(mask);
+				}
+				writer.Flush();
+				stream.Position = 0;
+				return new Icon(stream, width, height);
+			}
 		}
 
 		#endregion

@@ -1,4 +1,14 @@
-﻿## [3.12.6.0] - 2026-11-21
+﻿## [3.13.13.0] - 2026-12-10
+
+- Fixed: Mapping boxes can be changed for controllers mapped from the databases.
+- Fixed: A loaded preset keeps its mapping.
+- Fixed: Tabs on several rows are drawn whole.
+- Fixed: Every control shows the same dotted focus outline.
+- Fixed: Group boxes show their groove in the dark theme.
+- Changed: Buttons in the Issues list look like other buttons.
+- Changed: Brighter green progress bars.
+
+## [3.12.6.0] - 2026-11-21
 
 - Fixed: Controllers set up from the built-in databases have force feedback.
 - Fixed: Overall Effects Strength is spelt right on the Force Feedback page.

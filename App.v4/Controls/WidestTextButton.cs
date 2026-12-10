@@ -14,6 +14,11 @@ namespace x360ce.App.Controls
 	/// by Windows Forms from its font, picture, padding and text, with the text it shows exchanged for the longest of
 	/// <see cref="Texts"/>, so it follows a change of font or scale as any button does. Texts are measured with GDI, as
 	/// the program draws them.
+	/// <para>
+	/// A shorter text leaves room to spare. Windows Forms sets the text straight after its picture, but centres the picture
+	/// in all the room before it, which pulls the two to the left: a picture before the text is aligned right, so the
+	/// picture and the text stay together in the middle.
+	/// </para>
 	/// </remarks>
 	public class WidestTextButton : Button
 	{

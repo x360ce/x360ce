@@ -318,10 +318,12 @@ namespace x360ce.Tests
 			using (var bitmap = new Bitmap(grid.Width, grid.Height))
 			{
 				grid.DrawToBitmap(bitmap, new Rectangle(Point.Empty, grid.Size));
-				// The lines between rows run along the bottom of a cell, and are left out.
-				var bottom = Math.Min(bitmap.Height, cell.Bottom - 1);
+				// The lines between rows run along the bottom of a cell, and are left out, and so are the rows a list's rounded
+				// corners are painted over, which are not the colour of the cell.
+				var corner = Pixels(FormsTheme.CornerRadius);
+				var bottom = Math.Min(bitmap.Height, cell.Bottom - 1 - corner);
 				for (var x = cell.Left + 1; x < Math.Min(bitmap.Width, cell.Right); x++)
-					for (var y = cell.Top + 1; y < bottom; y++)
+					for (var y = cell.Top + 1 + corner; y < bottom; y++)
 					{
 						var fill = bitmap.GetPixel(cell.Left, y);
 						var c = bitmap.GetPixel(x, y);

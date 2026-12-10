@@ -101,14 +101,14 @@ namespace x360ce.Tests
 				var read = EngineSteps.UpdateDiStates(helper);
 				var convert = EngineSteps.UpdateXiStates(helper);
 				// No report yet: as DirectInput reads a device before its first report, its axes at the centre.
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				var first = ud.SourceState;
 				Assert.IsNotNull(first, "The wheel was not read.");
 				AssertSame(BeforeFirstReport(), first, "Before the first report");
 				Assert.IsFalse(ud.RawInputMissing, "A wheel the hub has is taken for missing.");
 				// A report: the state DirectInput read for the twin, and the controller follows it.
 				Assert.AreEqual(1, helper.RawInput.ReadInput(RawInputTest.RawInput(Left.Bytes())), "Reports read.");
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				var second = ud.SourceState;
 				Assert.AreNotSame(first, second, "The read wrote into the state shown until then.");
 				Assert.AreSame(first, ud.OldSourceState, "The state shown before is not kept as the one before.");
@@ -118,12 +118,12 @@ namespace x360ce.Tests
 				Assert.AreEqual(short.MinValue, gp.LeftThumbX, "The wheel turned fully left does not push the stick fully left.");
 				Assert.AreEqual(GamepadButtonFlags.None, gp.Buttons, "A button is pressed.");
 				// No new report: the same state, in the state from two reads ago.
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				Assert.AreSame(first, ud.SourceState, "A third read made a state rather than filling the one from two reads ago.");
 				Assert.AreSame(second, ud.OldSourceState);
 				RawInputTest.AssertState(Fixture, Left, ud.SourceState);
 				helper.RawInput.ReadInput(RawInputTest.RawInput(Pressed.Bytes()));
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				Assert.AreSame(second, ud.SourceState, "A fourth read made a state rather than filling the one from two reads ago.");
 				RawInputTest.AssertState(Fixture, Pressed, ud.SourceState);
 				convert(routing);
@@ -160,7 +160,7 @@ namespace x360ce.Tests
 				var read = EngineSteps.UpdateDiStates(helper);
 				var convert = EngineSteps.UpdateXiStates(helper);
 				helper.RawInput.ReadInput(RawInputTest.RawInput(Left.Bytes()));
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				var log = helper.StartInputLog(100);
 				var twoInputs = new[] { RawInputTest.RawInput(Pressed.Bytes()), RawInputTest.RawInput(Left.Bytes()) };
 				var oneInput = new[] { RawInputTest.RawInput(Pressed.Bytes(), Left.Bytes()) };
@@ -168,10 +168,10 @@ namespace x360ce.Tests
 				{
 					foreach (var input in inputs)
 						helper.RawInput.ReadInput(input);
-					read(null, Game, null, routing);
+					read(null, Game, IntPtr.Zero, routing);
 					convert(routing);
 					Assert.AreEqual(GamepadButtonFlags.A, routing.Rows[0].XiState.Buttons, "A press that came and went between two passes did not reach the controller.");
-					read(null, Game, null, routing);
+					read(null, Game, IntPtr.Zero, routing);
 					convert(routing);
 					Assert.AreEqual(GamepadButtonFlags.None, routing.Rows[0].XiState.Buttons, "The press was held past the one pass it is shown for.");
 				}
@@ -189,7 +189,7 @@ namespace x360ce.Tests
 				{
 					foreach (var input in oneInput)
 						helper.RawInput.ReadInput(input);
-					read(null, Game, null, routing);
+					read(null, Game, IntPtr.Zero, routing);
 					convert(routing);
 					Assert.AreEqual(GamepadButtonFlags.None, routing.Rows[0].XiState.Buttons, "A tap between two passes was shown with reading every change off.");
 				}
@@ -217,14 +217,14 @@ namespace x360ce.Tests
 				var convert = EngineSteps.UpdateXiStates(helper);
 				var centre = Fixture.Samples.Single(x => x.Shows == "Wheel axis 1:30 = 8193").Bytes();
 				helper.RawInput.ReadInput(RawInputTest.RawInput(centre));
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				convert(routing);
 				Assert.IsTrue(Math.Abs((int)routing.Rows[0].XiState.LeftThumbX) < 100, "The wheel at the centre does not centre the stick.");
 				helper.RawInput.ReadInput(RawInputTest.RawInput(Left.Bytes(), centre));
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				convert(routing);
 				Assert.AreEqual(short.MinValue, routing.Rows[0].XiState.LeftThumbX, "A flick between two passes did not reach the controller.");
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				convert(routing);
 				Assert.IsTrue(Math.Abs((int)routing.Rows[0].XiState.LeftThumbX) < 100, "The flick was held past the one pass it is shown for.");
 			}
@@ -247,7 +247,7 @@ namespace x360ce.Tests
 					ud.CapButtonCount = 10;
 					var routing = Routing(ud);
 					var read = EngineSteps.UpdateDiStates(helper);
-					Action pass = () => read(null, Game, null, routing);
+					Action pass = () => read(null, Game, IntPtr.Zero, routing);
 					helper.RawInput.ReadInput(RawInputTest.RawInput(Left.Bytes()));
 					pass();
 					using (var panel = new x360ce.App.Controls.InputUserControl())
@@ -312,14 +312,14 @@ namespace x360ce.Tests
 				var read = EngineSteps.UpdateDiStates(helper);
 				var convert = EngineSteps.UpdateXiStates(helper);
 				helper.RawInput.ReadInput(RawInputTest.RawInput(Pressed.Bytes()));
-				read(null, Game, null, routing);
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
+				read(null, Game, IntPtr.Zero, routing);
 				convert(routing);
 				Assert.AreEqual(GamepadButtonFlags.A, routing.Rows[0].XiState.Buttons, "The wheel was not read before it left.");
 				foreach (var leave in new Action[] { () => helper.RawInput.Remove(IntPtr.Zero), () => helper.RawInput.Stop() })
 				{
 					leave();
-					read(null, Game, null, routing);
+					read(null, Game, IntPtr.Zero, routing);
 					Assert.IsTrue(ud.RawInputMissing, "A wheel the hub does not have is not noted.");
 					var rested = ud.SourceState;
 					AssertSame(Missing(), rested, "Missing");
@@ -332,7 +332,7 @@ namespace x360ce.Tests
 					var allocated = Allocations.FewestBytes(5, () =>
 					{
 						for (var i = 0; i < 1000; i++)
-							read(null, Game, null, routing);
+							read(null, Game, IntPtr.Zero, routing);
 					});
 					Assert.IsTrue(allocated < 1000, "1000 passes over a missing wheel handed the collector " + allocated + " bytes.");
 					Assert.AreSame(rested, ud.SourceState, "A missing wheel's state was filled again.");
@@ -341,7 +341,7 @@ namespace x360ce.Tests
 					// Back: the hub reads it by its twin's slots from the first report on.
 					helper.RawInput.Add(Fixture.Device(0, WheelPath, null, 0x04));
 					helper.RawInput.ReadInput(RawInputTest.RawInput(Left.Bytes()));
-					read(null, Game, null, routing);
+					read(null, Game, IntPtr.Zero, routing);
 					Assert.IsFalse(ud.RawInputMissing, "A wheel back in the hub is still noted as missing.");
 					RawInputTest.AssertState(Fixture, Left, ud.SourceState);
 					convert(routing);

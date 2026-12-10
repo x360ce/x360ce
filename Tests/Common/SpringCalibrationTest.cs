@@ -333,7 +333,7 @@ namespace x360ce.Tests
 			var source = File.ReadAllText(path);
 			var click = source.IndexOf("void ForceSpringAutoButton_Click(");
 			var routed = source.IndexOf("if (!SpringFromThisTab(ud))", click);
-			var reason = source.IndexOf("WheelDescriptionLabel.Text = \"Auto needs this controller tab switched on", click);
+			var reason = source.IndexOf("WheelDescriptionLabel.Text = UiLanguage.T(\"PadControl.AutoNeedsThisTab\",", click);
 			var start = source.IndexOf("driven.SpringCalibration = new SpringCalibration(GetSelectedPadSetting(), driven.ForceSpringSpeedOverride, driven);", click);
 			Assert.IsTrue(click > 0 && routed > click && reason > routed && start > reason,
 				"Auto starts a run the engine never drives, and the button waits for it forever.");
@@ -414,7 +414,7 @@ namespace x360ce.Tests
 			Assert.IsFalse(AutoStarts(Game(true), row, ps, device), "Auto starts for a device unticked on the Devices page.");
 			AssertAutoAsksTheRouting();
 			var source = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Controls", "PadControl.cs"));
-			StringAssert.Contains(Ui.Between(source, "WheelDescriptionLabel.Text = \"Auto needs this controller tab switched on", "\";"), "Devices page",
+			StringAssert.Contains(Ui.Between(source, "WheelDescriptionLabel.Text = UiLanguage.T(\"PadControl.AutoNeedsThisTab\",", "\");"), "Devices page",
 				"The reason Auto gives leaves out the tick on the Devices page.");
 		}
 	}

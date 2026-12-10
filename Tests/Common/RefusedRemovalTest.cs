@@ -43,6 +43,8 @@ namespace x360ce.Tests
 			public int ConnectsAsked;
 			/// <summary>How many times it was asked to go.</summary>
 			public int RemovalsAsked;
+			/// <summary>How many times it was put at rest.</summary>
+			public int RestsAsked;
 
 			public static FakePad Make(VIGEM_ERROR removalAnswer)
 			{
@@ -66,6 +68,11 @@ namespace x360ce.Tests
 				if (RemovalAnswer != VIGEM_ERROR.VIGEM_ERROR_NONE)
 					throw new ViGEmException(RemovalAnswer);
 				Attached = false;
+			}
+
+			public override void SetToRest()
+			{
+				RestsAsked++;
 			}
 		}
 

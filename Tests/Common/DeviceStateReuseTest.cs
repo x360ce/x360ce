@@ -74,13 +74,13 @@ namespace x360ce.Tests
 			UserDevice ud;
 			DeviceRouting routing;
 			var read = Reading(out ud, out routing);
-			read(null, Game, null, routing);
+			read(null, Game, IntPtr.Zero, routing);
 			var first = ud.SourceState;
-			read(null, Game, null, routing);
+			read(null, Game, IntPtr.Zero, routing);
 			var second = ud.SourceState;
 			Assert.AreNotSame(first, second, "The poll wrote into the state shown until then.");
 			Assert.AreSame(first, ud.OldSourceState);
-			read(null, Game, null, routing);
+			read(null, Game, IntPtr.Zero, routing);
 			Assert.AreSame(first, ud.SourceState, "A third poll made a new state rather than filling the one from two polls ago.");
 			Assert.AreSame(second, ud.OldSourceState);
 			// A DirectInput device is read into its own two reserved states in turn, the same way.
@@ -100,12 +100,12 @@ namespace x360ce.Tests
 			DeviceRouting routing;
 			var read = Reading(out ud, out routing);
 			for (var i = 0; i < 10; i++)
-				read(null, Game, null, routing);
+				read(null, Game, IntPtr.Zero, routing);
 			const int passes = 20000;
 			var allocated = Allocations.FewestBytes(5, () =>
 			{
 				for (var i = 0; i < passes; i++)
-					read(null, Game, null, routing);
+					read(null, Game, IntPtr.Zero, routing);
 			});
 			Console.WriteLine("Bytes per poll: " + allocated / (double)passes);
 			Assert.IsTrue(allocated < passes,
@@ -312,15 +312,15 @@ namespace x360ce.Tests
 					ud.JoState.Buttons[1] = true;
 					tab.UpdateFrom(ud);
 					var axis = (DataTable)typeof(DirectInputUserControl).GetField(nameof(DirectInputUserControl.DiAxisTable), BindingFlags.NonPublic | BindingFlags.Instance).GetValue(tab);
-					var buttons = tab.Controls.Find(nameof(DirectInputUserControl.DiButtonsTextBox), true).Single();
+					var buttons = (System.Windows.Forms.DataGridView)tab.Controls.Find(nameof(DirectInputUserControl.DiButtonsDataGridView), true).Single();
 					Assert.AreEqual(100, axis.Rows[0][1]);
-					Assert.AreEqual("02", buttons.Text);
+					Assert.AreEqual("02", buttons.Rows[0].Cells[0].FormattedValue);
 					// The engine fills the state it replaced two polls ago in place: the object the tab drew last.
 					ud.JoState.X = 200;
 					ud.JoState.Buttons[3] = true;
 					tab.UpdateFrom(ud);
 					Assert.AreEqual(200, axis.Rows[0][1], "The tab kept the engine's own state as the one it drew, so a value written into it was taken as already shown.");
-					Assert.AreEqual("02 04", buttons.Text, "The tab kept the engine's own state as the one it drew, so a button written into it was not shown.");
+					Assert.AreEqual("02 04", buttons.Rows[0].Cells[0].FormattedValue, "The tab kept the engine's own state as the one it drew, so a button written into it was not shown.");
 				}
 			});
 		}

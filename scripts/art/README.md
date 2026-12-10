@@ -47,31 +47,12 @@ shape. The dark theme's are in
 glyph still shows on the dark background. The glyph list is at the top of the script. v3's Buttons page
 shows them; v4's draws its own, below.
 
-# Buttons page pictures
-
-`build_buttons.py` draws the pictures of v4's Buttons page, a picture for each Xbox button and the grey
-arrow beside it, from the path data of x360ce 5's `AxisToButtonControl.xaml`, kept as
-`buttons/AxisToButtonControl.xaml` beside the script. It reads the path mini-language, fills each path in the
-XAML's colours, and writes each picture at 48 pixels, twice the size the page shows it at 100%:
-
-```powershell
-python scripts/art/build_buttons.py
-```
-
-It writes `Resources/Images/v4/xbox/Button_*_48x48.png` and `Axis_Arrow_48x48.png`, and lists the dark ones in
-`App.v4/Properties/Icons.resx`. Each also comes for the dark theme, in `xbox/dark`: the arrow in the theme's
-colour, and the buttons with their dark grey edge and symbol inverted to light, so they show on the dark page. The
-letter of A, B, X and Y stays dark: it lies on the button's colour, not on the page.
-Every pixel is counted from whole points, so running the script again
-writes the same bytes. To add a picture: add its line to the list at the top of the script, its 48-pixel entry
-to `App.v4/Properties/Resources.resx`, and run the script.
-
 # Controller vector pictures
 
 `build_controller_vector/` makes the controller picture of v4's General page from the CorelDRAW SVG exports in
-`controller/`: `X360_Controller_{Light,Dark}_Theme_Controller.svg` (the bodies), `X360_Controller_Default.svg`
-(the marks), `X360_Controller_{Light,Dark}_Theme_Symbols.svg` (the letters and icons) and
-`X360_Controller_Axis_Positions.svg` (where the axis dots rest). It needs the .NET SDK and the .NET Framework 4.8
+`controller/`: `X360_Controller_{Light,Dark}_Theme.svg` (the bodies), `X360_Controller_Overlays_Input.svg`
+(the marks), `X360_Controller_Overlays_ABXY_{Light,Dark}_Theme.svg` (the four letters) and
+`X360_Controller_Overlays_Axis_Positions.svg` (where the axis dots rest). It needs the .NET SDK and the .NET Framework 4.8
 targeting pack:
 
 ```powershell
@@ -94,3 +75,40 @@ picture does not: the converter draws the art in the pixels the frame spans on t
 machine, it may write other bytes for the same picture.
 
 v3 keeps its PNG pictures, made by `build_controller.py`.
+
+# Buttons page pictures
+
+The same converter makes the pictures of v4's Buttons page, a picture for each Xbox button and the arrow beside it,
+from `buttons/X360_Buttons.svg`: four columns, the light theme at rest and pressed, then the dark theme at rest and
+pressed, each of fifteen cells (the arrow, then A, B, X, Y, the two bumpers, Back, Start, the two stick buttons and the
+four D-Pad directions). It reads the light column's shapes, finds each one's twin in the other three, and names a
+shape by what a press changes: the larger of the two that change colour is the face, which the program fills with the
+theme's green; the other is the letter or symbol, which turns dark; the rest keep their colour. It stops with a message
+when the art does not follow that.
+
+It writes `App.v4/Controls/ButtonArt.Generated.cs`: each shape's outline in its cell's millimetres, its colours at rest
+in each theme, the pressed symbol's colour, and the SHA-256 of the SVG, which `ButtonArtTest` compares with the file here.
+To change a picture, change the SVG in CorelDRAW and run the converter again.
+
+# Pointer hands
+
+The same converter makes the art for the mouse pointer of v4's General page from the Affinity Designer SVG exports
+`cursors/Hand_Open_Icon_128.svg` (over an input chip that can be picked up) and `cursors/Hand_Closed_Icon_128.svg` (from
+the press on the chip until the button is released). Each is one path, styled inline or by its root element, white
+outlined in black. Both are drawn on one canvas, the same view box, so the closed hand stands beside the open one where
+the art puts it. Over a mapping box that will not take the chip, the pointer is Windows' own prohibition sign.
+
+It writes `App.v4/Controls/PadTabPages/General/CursorArt.Generated.cs`: each path's outline and its colours, in the SVG's
+own units, and the SHA-256 of each SVG, which `CursorArtTest` compares with the files here. To change the art, export
+its SVG here and run the converter again.
+
+The program draws the hands smooth at the pointer size the screen shows (`SystemInformation.CursorSize`, 32 pixels at
+100%), and makes them again only when that size changes. Their size and line do not come from the SVG:
+
+- The open hand is as tall as the hand Windows shows over a link at that size, its outline included: the pointer
+  scheme's hand, `%WINDIR%\Cursors\aero_link.cur` by default, which is 24 pixels tall at 32 pixels and 90 at 128. It
+  stands in the middle of the picture, where the pointer's point is. The closed hand is drawn to the same scale.
+- Each line is a pixel wide for every 64 pixels of the pointer, and never under one, as Windows outlines its hand: 1
+  pixel at 32, 48 and 64 pixels and 2 at 96 and 128.
+- Across, both hands are moved by up to half a pixel to where their fingers' upright lines fall on whole pixels, so
+  they stay crisp at small sizes.

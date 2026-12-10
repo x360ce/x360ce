@@ -88,6 +88,9 @@ namespace x360ce.App.DInput
 		/// </remarks>
 		public readonly UserDevice[] MappedDevices;
 
+		/// <summary>Whether any of <see cref="MappedDevices"/> is a keyboard or a mouse, DirectInput's or one of its own: the only reason for the program to ask Windows for keyboard and mouse input.</summary>
+		public readonly bool ReadsKeyboardOrMouse;
+
 		/// <summary>For each of <see cref="MappedDevices"/>, the Raw Input device it stands in for, or null for a device read on its own account.</summary>
 		/// <remarks>The engine reads a stand-in only while that Raw Input device is missing from Raw Input or offline.</remarks>
 		public readonly UserDevice[] MappedStandsIn;
@@ -236,6 +239,7 @@ namespace x360ce.App.DInput
 				standsIn.Add(raw);
 			}
 			MappedDevices = read.ToArray();
+			ReadsKeyboardOrMouse = read.Any(x => (x.IsKeyboard || x.IsMouse) && (x.IsDirectInput || x.InputSource == InputSourceType.RawInput));
 			MappedStandsIn = standsIn.ToArray();
 			RowDevices = new UserDevice[rows.Length];
 			RowStandIns = new UserDevice[rows.Length];

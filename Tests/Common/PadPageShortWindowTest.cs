@@ -21,8 +21,8 @@ namespace x360ce.Tests
 	/// <remarks>
 	/// The page measured its tabs and grew them to their content, and scrolled as a whole. A keyboard's long list of inputs, a
 	/// long SDL list or a tab the page had not laid out grew the tabs, and the buttons under them slid below the window with a
-	/// long scroll bar beside the page. The page is a table: its tool bar, device list and buttons as tall as they are, the
-	/// tabs in the rest, and a list that is longer than its room scrolls inside itself.
+	/// long scroll bar beside the page. The page is a table: the device list's column and the tabs side by side in all the
+	/// height the buttons under them leave, and a list that is longer than its room scrolls inside itself.
 	/// </remarks>
 	[TestClass]
 	public class PadPageShortWindowTest
@@ -97,7 +97,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("In the main window at its smallest size, and in a window shorter still, the Controller page keeps room for three device rows in its list above the pages, at the screen's scale, in both themes: the list gives up its height before the pages")]
+		[Description("In the main window at its smallest size, and in a window shorter still, the Controller page keeps room for three device rows in its list beside the pages, at the screen's scale, in both themes")]
 		public void The_device_list_keeps_three_rows_at_the_smallest_window_size_and_shorter()
 		{
 			var faults = new List<string>();
@@ -124,8 +124,8 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("At 100, 125 and 150 %, in both themes, in windows tall enough for them, and at the window's smallest size at the screen's own scale, the Controller page's pages are no taller than the tallest of them needs, by more than a step of the 4 px grid, and none needs more than it has")]
-		public void The_pages_are_as_tall_as_the_tallest_needs()
+		[Description("At 100, 125 and 150 %, in both themes, in windows tall enough for them, and at the window's smallest size at the screen's own scale, none of the Controller page's pages needs more than it has, and at the smallest size they are no taller than the tallest of them needs, by more than a step of the 4 px grid")]
+		public void The_pages_have_what_the_tallest_needs_and_no_more_at_the_smallest_size()
 		{
 			var faults = new List<string>();
 			var all = Measured(TestContext);
@@ -133,7 +133,7 @@ namespace x360ce.Tests
 			{
 				var tallest = TallestNeed(all, m);
 				var room = m.PageHeight - tallest.Value;
-				if (room > m.Step)
+				if (m.Kind == WindowKind.Smallest && room > m.Step)
 					faults.Add(string.Format("{0}: the pages are {1} px tall and the tallest, {2}, needs {3}: {4} px to spare.",
 						m.When, m.PageHeight, tallest.Key, tallest.Value, room));
 				foreach (var need in m.Needs.Where(x => x.Value > m.PageHeight))
@@ -201,11 +201,11 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("At 100, 125 and 150 %, in both themes, in a tall window, with the SDL page holding its list of 19 places as it does once opened, the General page's last row ends its page's room above the page's bottom, within a step of the 4 px grid")]
-		public void The_general_page_has_no_blank_band_in_a_tall_window()
+		[Description("In the window's smallest size at the screen's own scale, in both themes, with the SDL page holding its list of 19 places as it does once opened, the General page's last row ends its page's room above the page's bottom, within a step of the 4 px grid")]
+		public void The_general_page_has_no_blank_band_at_the_smallest_size()
 		{
 			var faults = new List<string>();
-			foreach (var m in Measured(TestContext).Where(x => x.Kind == WindowKind.Tall))
+			foreach (var m in Measured(TestContext).Where(x => x.Kind == WindowKind.Smallest && x.Zoom == ControlsHelper.DpiScale))
 			{
 				var band = m.PageHeight - m.Needs["General"];
 				if (band > m.Step)
@@ -216,8 +216,8 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("At 100, 125 and 150 %, in both themes, a taller window gives all the height it adds to the Mapped devices list, more rows of devices, and the pages under it stay as tall: from a tall window to a taller one, and from the smallest to a tall one at the screen's own scale")]
-		public void A_taller_window_gives_its_height_to_the_device_list()
+		[Description("At 100, 125 and 150 %, in both themes, a taller window gives all the height it adds to the Mapped devices list, more rows of devices, and to the pages beside it: from a tall window to a taller one, and from the smallest to a tall one at the screen's own scale")]
+		public void A_taller_window_gives_its_height_to_the_device_list_and_the_pages()
 		{
 			var faults = new List<string>();
 			var all = Measured(TestContext);
@@ -229,9 +229,9 @@ namespace x360ce.Tests
 					continue;
 				var added = taller.Window.Height - shorter.Window.Height;
 				var grown = taller.GridHeight - shorter.GridHeight;
-				if (taller.TabsHeight != shorter.TabsHeight)
+				if (taller.TabsHeight - shorter.TabsHeight != added)
 					faults.Add(string.Format("{0}: {1} px more window than {2} made the pages {3} px tall, not {4}.",
-						taller.When, added, shorter.Window, taller.TabsHeight, shorter.TabsHeight));
+						taller.When, added, shorter.Window, taller.TabsHeight, shorter.TabsHeight + added));
 				if (grown != added)
 					faults.Add(string.Format("{0}: {1} px more window than {2} made the device list {3} px taller ({4:0.0} rows, not {5:0.0}).",
 						taller.When, added, shorter.Window, grown, taller.GridRows, shorter.GridRows));
@@ -275,7 +275,7 @@ namespace x360ce.Tests
 				}
 				ShowDevice(page, null);
 				widths.Add(MinimumWindowSize().Width);
-				// Taller than the smallest window, so the device list has room to give the strip's rows.
+				// Taller than the smallest window, so the pages have room for the strip's rows.
 				var height = MinimumWindowSize().Height + (int)Math.Round(300 * ControlsHelper.DpiScale);
 				foreach (var width in widths)
 				{
@@ -301,6 +301,51 @@ namespace x360ce.Tests
 			foreach (var line in report)
 				TestContext.WriteLine(line);
 			Assert.AreEqual(0, faults.Count, faults.Count + " fault(s):" + Environment.NewLine + string.Join(Environment.NewLine, faults));
+		}
+
+		/// <summary>
+		/// A minimized window has no room, so its tab strip folds its tabs into as many rows as it can. The rows are not a
+		/// reason to ask the window for more height, which it would then take when it is restored.
+		/// </summary>
+		[TestMethod, TestCategory("ui"), TestCategory("critical")]
+		[Description("In both themes, a window minimized with the Buttons tab shown and a device changed comes back at the size it had, with the smallest size and the page it had")]
+		public void A_window_minimized_and_restored_comes_back_as_it_was()
+		{
+			var faults = new List<string>();
+			PadControl page = null;
+			ButtonIconTest.OnEverySurface(new Func<Control>[] { () => OptionsLayoutTest.MainWindowAtDefaultSize(page = new PadControl(MapTo.Controller1), "Controller 1") }, (form, when) =>
+			{
+				var window = (Form)form;
+				window.MinimumSize = MinimumWindowSize();
+				page.PadTabControl.SelectedTab = page.ButtonsTabPage;
+				Settle();
+				var size = window.Size;
+				var smallest = window.MinimumSize;
+				var shown = page.ButtonsTabPage.Bounds;
+				window.WindowState = FormWindowState.Minimized;
+				Settle();
+				// The device list changes while the window is away, as when a controller is plugged in or another row is picked.
+				ShowDevice(page, new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Pad", CapType = (int)SharpDX.DirectInput.DeviceType.Gamepad });
+				Settle();
+				window.WindowState = FormWindowState.Normal;
+				Settle();
+				var line = string.Format("{0}: the window was {1} with a smallest size of {2} and the Buttons page at {3}; restored it is {4} with {5} and the page at {6}",
+					when, size, smallest, shown, window.Size, window.MinimumSize, page.ButtonsTabPage.Bounds);
+				TestContext.WriteLine(line);
+				if (window.Size != size || window.MinimumSize != smallest || page.ButtonsTabPage.Bounds != shown)
+					faults.Add(line + ".");
+			});
+			Assert.AreEqual(0, faults.Count, faults.Count + " fault(s):" + Environment.NewLine + string.Join(Environment.NewLine, faults));
+		}
+
+		/// <summary>Lets the window lay itself out and run what it has posted to itself.</summary>
+		static void Settle()
+		{
+			for (var i = 0; i < 5; i++)
+			{
+				Application.DoEvents();
+				System.Threading.Thread.Sleep(50);
+			}
 		}
 
 		/// <summary>Shows a device's tabs on the page and names the Direct Input tab after it, as the page does for the device selected.</summary>

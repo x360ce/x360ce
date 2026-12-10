@@ -64,8 +64,10 @@ namespace x360ce.App.UiTree
 				"The smoothing the slider is set to, in milliseconds.");
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ActiveComboBox)] = new Text("Active",
 				"When the mouse moves the stick: always, while the button is held, then back to the centre or staying where it was, or turned on and off by the button.");
-			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ButtonComboBox)] = new Text("Button",
-				"The button of the same device that turns the mouse on the stick on and off. Greyed out while Active is Always.");
+			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ButtonComboBox)] = new Text("Button (mouse, keyboard)",
+				"The button of the same device, or the keyboard key, that turns the mouse on the stick on and off. Greyed out while Active is Always.");
+			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.RecordButton)] = new Text("Record button or key",
+				"Click it, then press a mouse button or a keyboard key to choose it as the button. Click it again to stop. Greyed out while Active is Always.");
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ReturnTrackBar)] = new Text("Back to centre",
 				"How long the stick takes to go back to the centre, 0 to 2,000 milliseconds. In Position, 0 leaves it where the mouse left it. In Wheel, the time it takes once the button lets the stick go or turns it off, 0 at once. Greyed out in Screen, and in Wheel while Active is Always or keeps the stick where it was.");
 			d[nameof(MouseStickUserControl) + "." + nameof(MouseStickUserControl.ReturnTextBox)] = Live("Back to centre value",
@@ -137,7 +139,7 @@ namespace x360ce.App.UiTree
 			d[nameof(PadControl) + "." + nameof(PadControl.ForceFeedbackGroupBox)] = new Text("Force feedback",
 				"Vibration settings shared by both motors.");
 			d[nameof(PadControl) + "." + nameof(PadControl.EffectDescriptionLabel)] = Live("Effect description",
-				"What the chosen effect type does, or, for a device read through Raw Input whose DirectInput side takes no force feedback, that none reaches it.");
+				"What the chosen effect type does, or, for a device whose driver takes no force feedback, or one read through Raw Input whose DirectInput side takes none, that none reaches it.");
 			d[nameof(PadControl) + "." + nameof(PadControl.ForceSourceGroupBox)] = new Text("Force source",
 				"Where the selected controller’s force comes from. Shown only while the controller, or its twin read through another source, is on another controller tab too.");
 			d[nameof(PadControl) + "." + nameof(PadControl.ForceSourceLabel)] = Live("Force source",
@@ -227,8 +229,9 @@ namespace x360ce.App.UiTree
 			// Devices and presets.
 			d[nameof(PadControl) + "." + nameof(PadControl.MappedDevicesDataGridView)] = new Text("Mapped devices",
 				"Devices standing in for this controller. Several can be combined into one.");
-			d[nameof(PadControl) + "." + nameof(PadControl.GamesToolStrip)] = new Text("Mapped device actions",
-				"Adds, removes and enables the devices that work this controller.");
+			d[nameof(PadControl) + "." + nameof(PadControl.DeviceDetailsDataGridView)] = new Text("Selected device",
+				"What the list leaves out about the selected device: its vendor and product name, instance and setting IDs, "
+				+ "source, how far it is mapped, whether it is online, its connection and XInput place.");
 			d[nameof(PadControl) + "." + nameof(PadControl.AddMapButton)] = new Text("Add...",
 				"Chooses another device to work this controller.");
 			d[nameof(PadControl) + "." + nameof(PadControl.RemoveMapButton)] = new Text("Remove",
@@ -237,9 +240,10 @@ namespace x360ce.App.UiTree
 				"Not available yet, so greyed out: the program does not map devices by itself. Add maps a device.");
 			d[nameof(PadControl) + "." + nameof(PadControl.EnableButton)] = new Text("Enable",
 				"Turns this controller on or off for the selected game.");
-			d[nameof(PadControl) + "." + nameof(PadControl.GetXInputStatesCheckBox)] = new Text("Show XInput State",
-				"Shows on the General page the values read back from XInput - what the game actually receives - instead "
-				+ "of the values worked out from your devices. A trigger’s or stick’s chart always shows the selected device’s "
+			d[nameof(PadControl) + "." + nameof(PadControl.ShowStateComboBox)] = new Text("State shown on the General page",
+				"Chooses what the picture and the numbers on the General page show: the values worked out from all checked "
+				+ "devices combined, or the values read back from XInput, from the real or the virtual controller - "
+				+ "what the game actually receives. A trigger’s or stick’s chart always shows the selected device’s "
 				+ "reading and what its mapping makes of it. The emulated controller works either way.");
 			d[nameof(PadControl) + "." + nameof(PadControl.GameControllersButton)] = new Text("Game Controllers...",
 				"Opens the Windows game controller panel for the selected device.");

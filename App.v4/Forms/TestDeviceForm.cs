@@ -37,8 +37,8 @@ namespace x360ce.App.Forms
 			Device = device;
 			_buttonsView.Visible = false;
 			// Made after the window was scaled, so their gap is given at the screen's scale.
-			_stepsView.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
-			_buttonsView.Margin = AppHelper.ScaledPadding(8, 8, 0, 0);
+			_stepsView.Margin = AppHelper.ItemMargin;
+			_buttonsView.Margin = AppHelper.ItemMargin;
 			ContentTableLayoutPanel.Controls.Add(_stepsView, 0, 0);
 			ContentTableLayoutPanel.Controls.Add(_buttonsView, 0, 5);
 			AddColumns();

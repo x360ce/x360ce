@@ -1,17 +1,17 @@
 ﻿# Languages
 
-x360ce 4 shows its window in English, 中文 (Simplified Chinese), Українська (Ukrainian), Español, Português (Brazilian),
-Deutsch, 日本語 (Japanese), Français, Polski, 한국어 (Korean) and Türkçe. The globe at the right end of the `[Game]` row
-picks one; [Help.v4](Help.v4.md#language) says how. This page is for whoever corrects a translation or adds the texts
-a language lacks: a person or an AI agent working in the source.
+x360ce 4 shows its window in English, 中文 (Simplified Chinese), 繁體中文 (Traditional Chinese, Taiwan), Українська
+(Ukrainian), Español, Português (Brazilian), Deutsch, 日本語 (Japanese), Français, Polski, 한국어 (Korean) and Türkçe.
+The globe at the right end of the `[Game]` row picks one; [Help.v4](Help.v4.md#language) says how. This page is for
+whoever corrects a translation or adds the texts a language lacks: a person or an AI agent working in the source.
 
 ## Where the words are
 
 - **English** is written where it has always been: in the designer files of each page and in the code. It is what every
   translation is made from, and the only place an English text is changed.
-- **Each other language** is one file, `App.v4/Languages/{culture}.json` (`zh-Hans`, `uk`, `es`, `pt-BR`, `de`, `ja`,
-  `fr`, `pl`, `ko`, `tr`), carried inside `x360ce.exe`. It holds a glossary and the texts, one to a line in the order of
-  their keys:
+- **Each other language** is one file, `App.v4/Languages/{culture}.json` (`zh-Hans`, `zh-TW`, `uk`, `es`, `pt-BR`, `de`,
+  `ja`, `fr`, `pl`, `ko`, `tr`), carried inside `x360ce.exe`. It holds a glossary and the texts, one to a line in
+  the order of their keys:
 
   ```json
   { "Key": "MainControl.SaveAllButton.Text", "Source": "Save All", "Text": "Alle speichern" },
@@ -71,7 +71,8 @@ language's file. Research a term that is unclear, and add it to the glossary wit
   the translation. Chinese, Japanese and Korean write the English letter after the text, as Windows does:
   `删除(&D)`. `&&` is an ampersand and stays `&&`.
 - Keep the names of products and standards as they are: x360ce, XInput, DirectInput, ViGEmBus, HID Hide, Logitech,
-  AutoHotkey, SDL, Raw Input, Xbox.
+  AutoHotkey, SDL, Raw Input, Xbox. Keep the Xbox 360 button names Back, Start and Guide too: Xbox's list of required
+  terms has no entry for them, as the current controller's buttons in their place are View, Menu and Xbox.
 - Use the glossary's word for each of the program's terms (dead zone, anti-dead zone, force feedback, trigger, axis,
   rumble and others), so one term reads the same on every page. Change a term in the glossary and in every text at
   once.

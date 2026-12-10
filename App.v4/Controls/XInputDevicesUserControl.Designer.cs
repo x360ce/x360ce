@@ -158,7 +158,7 @@ namespace x360ce.App.Controls
 			//
 			this.PlanOkButton.AutoSize = true;
 			this.PlanOkButton.Image = global::x360ce.App.Properties.Resources.ok_32x32;
-			this.PlanOkButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.PlanOkButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.PlanOkButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.PlanOkButton.Name = "PlanOkButton";
 			this.PlanOkButton.TabIndex = 2;
@@ -170,7 +170,7 @@ namespace x360ce.App.Controls
 			// PlanCancelButton
 			//
 			this.PlanCancelButton.AutoSize = true;
-			this.PlanCancelButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.PlanCancelButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.PlanCancelButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.PlanCancelButton.Name = "PlanCancelButton";
 			this.PlanCancelButton.TabIndex = 3;

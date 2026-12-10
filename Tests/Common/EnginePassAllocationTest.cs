@@ -156,7 +156,7 @@ namespace x360ce.Tests
 		{
 			if (_beside != null)
 				_beside();
-			_pass(null, null);
+			_pass(null, IntPtr.Zero);
 			_pacer.WaitMicroseconds((int)_helper.Frequency);
 		}
 
@@ -331,6 +331,50 @@ namespace x360ce.Tests
 			Assert.IsFalse(read.RawInputMissing, "The wheel the hub reads is taken for missing.");
 			Assert.IsTrue(missing.RawInputMissing, "The controller the hub does not have was read, so passing over it was not measured.");
 			Assert.IsNotNull(missing.SourceState, "The controller the hub does not have was not put at rest.");
+		}
+
+		[TestMethod, TestCategory("engine"), TestCategory("performance")]
+		[Description("A pass with a mapped Raw Input keyboard and mouse the hub reads as their reports arrive, with the option on, hands the collector nothing")]
+		public void Raw_Input_keyboard_and_mouse()
+		{
+			var keyboardDevice = RawInputKeyMouse.FromPath(@"\\?\HID#VID_046D&PID_C31C&MI_00#pass-allocation#{884b96c3-56ef-11d1-bc8c-00a0c91405dd}", true, new IntPtr(0x1001));
+			var mouseDevice = RawInputKeyMouse.FromPath(@"\\?\HID#VID_046D&PID_C077#pass-allocation#{378de44c-56ef-11d1-bc8c-00a0c91405dd}", false, new IntPtr(0x2002));
+			// No hub thread runs: the test stands in for it, beside the passes.
+			var keyboardEntry = _helper.RawInput.Add(keyboardDevice);
+			var mouseEntry = _helper.RawInput.Add(mouseDevice);
+			var keyboard = RawInputRow(keyboardDevice.InstanceGuid);
+			keyboard.CapType = (int)SharpDX.DirectInput.DeviceType.Keyboard;
+			var mouse = RawInputRow(mouseDevice.InstanceGuid);
+			mouse.CapType = (int)SharpDX.DirectInput.DeviceType.Mouse;
+			mouse.DiRelativeAxisMask = 7;
+			Map(keyboard, MapTo.Controller1, Stored(Typical()));
+			Map(mouse, MapTo.Controller2, Stored(Typical()));
+			SettingsManager.UpdateCurrentGame(Game);
+			var options = SettingsManager.Options;
+			var wasOn = options.RawInputKeyboardMouse;
+			options.RawInputKeyboardMouse = true;
+			// The device list is not read here: the option is taken as the last read took it.
+			typeof(DInputHelper).GetField("_keyMouseListed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(_helper, true);
+			var reports = new[]
+			{
+				RawInputKeyMouseTest.KeyReport(0x1001, 0x1E, 0, 0x41),
+				RawInputKeyMouseTest.KeyReport(0x1001, 0x1E, 1, 0x41),
+				RawInputKeyMouseTest.MouseReport(0x2002, 0, 0x0001, 0, 3, -2),
+				RawInputKeyMouseTest.MouseReport(0x2002, 0, 0x0002, 0, -3, 2),
+			};
+			var turn = 0;
+			_beside = () => _helper.RawInput.ReadInput(reports[turn++ & 3]);
+			try
+			{
+				AssertNothingPerPass("Raw Input keyboard and mouse", null);
+				AssertMeasured(keyboard, 2);
+			}
+			finally
+			{
+				options.RawInputKeyboardMouse = wasOn;
+			}
+			Assert.IsTrue(keyboardEntry.ReportCount > Passes && mouseEntry.ReportCount > Passes, "The hub's reports did not arrive beside the passes.");
+			Assert.IsFalse(keyboard.RawInputMissing || mouse.RawInputMissing, "A keyboard or mouse the hub reads is taken for missing.");
 		}
 
 		static T HelperField<T>(DInputHelper helper, string name)

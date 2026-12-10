@@ -1,4 +1,4 @@
-﻿// @under-test: App.v4/Common/DInput/DInputHelper.cs, App.v4/Common/DInput/DInputHelper.Step3.UpdateXiStates.cs, App.v4/MainForm.cs
+﻿// @under-test: App.v4/Common/DInput/DInputHelper.cs, App.v4/Common/DInput/DInputHelper.Step3.UpdateXiStates.cs, App.v4/MainForm.cs, App.v4/MainForm.Hotkey.cs
 // @area: engine   @layer: unit
 using JocysCom.ClassLibrary.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -45,14 +45,14 @@ namespace x360ce.Tests
 				var helper = new DInputHelper();
 				var pass = EngineSteps.RefreshAll(helper);
 				var count = helper.PassCount;
-				pass(null, null);
-				pass(null, null);
+				pass(null, IntPtr.Zero);
+				pass(null, IntPtr.Zero);
 				Assert.AreEqual(count + 2, helper.PassCount, "The window cannot tell a pass has run.");
 				const int passes = 20000;
 				var allocated = Allocations.FewestBytes(5, () =>
 				{
 					for (var i = 0; i < passes; i++)
-						pass(null, null);
+						pass(null, IntPtr.Zero);
 				});
 				Assert.IsTrue(allocated < passes, passes + " passes handed the collector " + allocated + " bytes.");
 			}
@@ -82,6 +82,21 @@ namespace x360ce.Tests
 			var lockEnd = enable.IndexOf("\n\t\t\t}", enable.IndexOf("lock (LockFormEvents)"));
 			Assert.IsTrue(enable.IndexOf("DHelper_DevicesUpdated(null, null)") > lockEnd,
 				"The device lists are refreshed while the window holds the lock the device thread takes.");
+		}
+
+		[TestMethod]
+		[Description("The interface timer stops when the window goes, and a tick draws nothing into a window without a handle")]
+		public void Interface_timer_stops_with_the_window()
+		{
+			// 4.32.25.0 report: a tick set the status bar's text while the window's handle was going, and WinForms threw.
+			var form = Source("App.v4", "MainForm.cs");
+			var tick = form.Substring(form.IndexOf("private void InterfaceTimer_Tick("));
+			StringAssert.Contains(tick.Substring(0, tick.IndexOf("ControlsHelper.SetText(")), "IsDisposed || !IsHandleCreated || RecreatingHandle",
+				"A tick sets the status bar's text into a window whose handle is gone.");
+			var hotkey = Source("App.v4", "MainForm.Hotkey.cs");
+			var destroyed = hotkey.Substring(hotkey.IndexOf("protected override void OnHandleDestroyed("));
+			Assert.IsTrue(destroyed.IndexOf("InterfaceTimer?.Stop();") > 0 && destroyed.IndexOf("InterfaceTimer?.Stop();") < destroyed.IndexOf("base.OnHandleDestroyed(e);"),
+				"The interface timer keeps ticking after the window's handle is destroyed.");
 		}
 	}
 }

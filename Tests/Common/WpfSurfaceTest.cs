@@ -23,13 +23,11 @@ namespace x360ce.Tests
 		/// <remarks>
 		/// An entry here must never bring WPF back, which costs about 90 MB for the life of the process.
 		/// The dark theme's colours are embedded as a resource and read as plain XML by Windows Forms; WPF never
-		/// loads them. The Buttons page drawings are path data read by <c>scripts/art/build_buttons.py</c>, never
-		/// built or shipped.
+		/// loads them.
 		/// </remarks>
 		static readonly string[] Expected =
 		{
 			"Engine/JocysCom/Controls/Themes/Default_DarkTheme.xaml",
-			"scripts/art/buttons/AxisToButtonControl.xaml",
 		};
 
 		static string[] ActualXamlFiles()

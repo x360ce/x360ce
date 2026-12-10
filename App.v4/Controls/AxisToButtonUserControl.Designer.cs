@@ -132,15 +132,12 @@
 			// ButtonImagePictureBox
 			//
 			this.ButtonImagePictureBox.Anchor = System.Windows.Forms.AnchorStyles.None;
-			this.ButtonImagePictureBox.BackgroundImage = global::x360ce.App.Properties.Resources.add_32x32;
-			this.ButtonImagePictureBox.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Center;
 			this.ButtonImagePictureBox.Location = new System.Drawing.Point(103, 0);
 			this.ButtonImagePictureBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.ButtonImagePictureBox.Name = "ButtonImagePictureBox";
 			this.ButtonImagePictureBox.Size = new System.Drawing.Size(24, 24);
 			this.ButtonImagePictureBox.TabIndex = 0;
 			this.ButtonImagePictureBox.TabStop = false;
-			this.ButtonImagePictureBox.EnabledChanged += new System.EventHandler(this.ButtonImagePictureBox_EnabledChanged);
 			this.ButtonImagePictureBox.Paint += new System.Windows.Forms.PaintEventHandler(this.ButtonImagePictureBox_Paint);
 			//
 			// AxisToButtonUserControl

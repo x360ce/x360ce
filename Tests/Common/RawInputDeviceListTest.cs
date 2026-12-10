@@ -596,7 +596,7 @@ namespace x360ce.Tests
 		static void ReadAndCheck(RawInputHub hub, Dictionary<Guid, string> known, string what)
 		{
 			var layouts = new Dictionary<RawInputHubDevice, RawInputLayout>();
-			var read = Call(null, nameof(DInputHelper.ReadDeviceList), known, hub, layouts);
+			var read = Call(null, nameof(DInputHelper.ReadDeviceList), known, hub, layouts, false);
 			var made = (Dictionary<Guid, DirectInputDevice>)ReadType.GetField(nameof(DInputHelper.DeviceListRead.Made)).GetValue(read);
 			try
 			{

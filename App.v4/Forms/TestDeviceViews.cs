@@ -17,7 +17,7 @@ namespace x360ce.App.Forms
 		public static Color Edge { get { return FormsTheme.GetColor("BorderGray"); } }
 		public static Color Filling { get { return FormsTheme.GetColor("ForegroundInformation"); } }
 		public static Color Full { get { return FormsTheme.GetColor("ForegroundSuccess"); } }
-		public static Color Now { get { return FormsTheme.GetColor("ForegroundActive"); } }
+		public static Color Now { get { return AppHelper.DeviceInputColor; } }
 
 		/// <summary>
 		/// A grade's colour on the usual quality scale, always beside its word: Best dark green, Good green, Average amber,
@@ -57,7 +57,8 @@ namespace x360ce.App.Forms
 			var smoothing = g.SmoothingMode;
 			g.SmoothingMode = SmoothingMode.AntiAlias;
 			using (var pen = new Pen(color))
-			using (var path = AppHelper.RoundedRectangle(new Rectangle(box.X, box.Y, box.Width - 1, box.Height - 1), font.Height / 3))
+			using (var path = FormsTheme.RoundedRectangle(new Rectangle(box.X, box.Y, box.Width - 1, box.Height - 1),
+				FormsTheme.Pixels(FormsTheme.CornerRadius)))
 				g.DrawPath(pen, path);
 			g.SmoothingMode = smoothing;
 			TextRenderer.DrawText(g, text, font, new Point(box.X + room.Width, box.Y + room.Height), color, TextFormatFlags.NoPadding);
@@ -74,8 +75,7 @@ namespace x360ce.App.Forms
 				| ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
 			BackColor = Color.Transparent;
 			// Made after the window was scaled to the screen, so scaled here as the designer's margins are.
-			var margin = (int)Math.Round(4 * JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale);
-			Margin = new Padding(margin);
+			Margin = new Padding(FormsTheme.Pixels(4));
 		}
 
 		Font _bold, _large;

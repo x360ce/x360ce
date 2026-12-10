@@ -77,7 +77,7 @@
 			//
 			this.CopyButton.AutoSize = true;
 			this.CopyButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.CopyButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.CopyButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.CopyButton.Name = "CopyButton";
 			this.CopyButton.Size = new System.Drawing.Size(76, 24);
 			this.CopyButton.TabIndex = 1;
@@ -100,7 +100,7 @@
 			//
 			this.OkButton.AutoSize = true;
 			this.OkButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.OkButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.OkButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.OkButton.Name = "OkButton";
 			this.OkButton.Size = new System.Drawing.Size(76, 24);
 			this.OkButton.TabIndex = 3;
@@ -113,7 +113,7 @@
 			this.CloseButton.AutoSize = true;
 			this.CloseButton.DialogResult = System.Windows.Forms.DialogResult.Cancel;
 			this.CloseButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.CloseButton.MinimumSize = new System.Drawing.Size(75, 23);
+			this.CloseButton.MinimumSize = new System.Drawing.Size(75, 0);
 			this.CloseButton.Name = "CloseButton";
 			this.CloseButton.Size = new System.Drawing.Size(76, 24);
 			this.CloseButton.TabIndex = 4;

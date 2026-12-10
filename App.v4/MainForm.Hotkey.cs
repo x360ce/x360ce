@@ -109,6 +109,9 @@ namespace x360ce.App
 		protected override void OnHandleDestroyed(EventArgs e)
 		{
 			HotkeyHelper.Unregister(Handle, EmulationHotkeyId);
+			// The window is going, not made again for the taskbar button: the interface stops drawing into it.
+			if (!RecreatingHandle)
+				InterfaceTimer?.Stop();
 			base.OnHandleDestroyed(e);
 		}
 	}

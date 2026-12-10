@@ -30,8 +30,9 @@ With an `x360ce.ini`:
 
 - This program sets up a controller either database knows without asking: it saves the database's
   force feedback and dead zones in the controller's section, and ticks `[Advanced]` tab →
-  `[Map from controller databases]`. While it is ticked the mapping comes from the databases; untick
-  it to change the mapping yourself, starting from theirs. A controller x360ce.ini already has a
+  `[Map from controller databases]`. While it is ticked the mapping comes from the databases. Change
+  any mapping on the `[General]` tab and it is unticked: the mapping shown, with your change, is saved
+  as your own. Tick it again to go back to theirs. A controller x360ce.ini already has a
   section for keeps its settings: the databases never overwrite them. A controller neither database
   knows is searched for on the internet.
 - In a controller's section, `AutoMap=1` maps it from the databases; a line in the section wins

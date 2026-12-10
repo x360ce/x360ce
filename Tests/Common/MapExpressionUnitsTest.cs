@@ -1,7 +1,10 @@
 ﻿// @under-test: Engine/Common/MapExpressionUnits.cs, Engine/Maps/Map.cs
 // @area: mapping   @layer: unit
+using JocysCom.ClassLibrary.Controls.Themes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SharpDX.XInput;
+using System;
+using System.Linq;
 using x360ce.App.Controls;
 using x360ce.Engine;
 
@@ -209,6 +212,131 @@ namespace x360ce.Tests
 				Assert.AreEqual(System.Windows.Forms.AccessibleRole.CheckButton, toggle.AccessibleRole);
 			}
 			finally { toggle.Dispose(); }
+		}
+
+		[TestMethod, TestCategory("mapping"), TestCategory("pad-images")]
+		[Description("An fx switch that is off is a plate in the field colour edged as the check box is, in both themes, so in the dark theme it is the colour of the box beside it and not the page's; switched on it is a button of the theme's with no edge of its own")]
+		public void The_switch_is_a_plate_in_the_field_colour_in_both_themes()
+		{
+			Ui.OnUiThread(() =>
+			{
+				try
+				{
+					foreach (var dark in new[] { false, true })
+					{
+						FormsTheme.SetTheme(dark ? ThemeType.Dark : ThemeType.Light);
+						var theme = dark ? "Dark" : "Light";
+						using (var page = new System.Windows.Forms.Panel { BackColor = FormsTheme.GetColor("BackgroundLight"), Size = new System.Drawing.Size(60, 40) })
+						using (var toggle = new x360ce.App.Controls.MapExpressionToggle { Location = new System.Drawing.Point(20, 8), Size = new System.Drawing.Size(x360ce.App.Controls.MapExpressionToggle.ToggleWidth, 24) })
+						{
+							page.Controls.Add(toggle);
+							var plate = FormsTheme.GetColor("BackgroundWhite");
+							Func<System.Drawing.Bitmap> draw = () =>
+							{
+								var picture = new System.Drawing.Bitmap(page.Width, page.Height);
+								page.DrawToBitmap(picture, new System.Drawing.Rectangle(0, 0, page.Width, page.Height));
+								return picture;
+							};
+							using (var picture = draw())
+							{
+								Assert.AreEqual(plate.ToArgb(), picture.GetPixel(20 + 4, 8 + 12).ToArgb(), theme + ": the switch is not filled with the field colour.");
+								Assert.AreEqual(FormsTheme.GetColor("BorderCheck").ToArgb(), picture.GetPixel(20 + 10, 8).ToArgb(), theme + ": the switch is not edged as a check box is.");
+								Assert.AreEqual(page.BackColor.ToArgb(), picture.GetPixel(20, 8).ToArgb(), theme + ": the corner is not rounded, so it shows the plate and not the page.");
+							}
+							toggle.Checked = true;
+							using (var picture = draw())
+							{
+								var button = FormsTheme.GetColor("BackgroundDark").ToArgb();
+								Assert.AreEqual(button, picture.GetPixel(20 + 4, 8 + 12).ToArgb(), theme + ": a switch that is on is not a button of the theme's.");
+								Assert.AreEqual(button, picture.GetPixel(20 + 10, 8).ToArgb(), theme + ": a switch that is on has an edge, which says nothing now that the text says whether the formula works.");
+							}
+						}
+					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+			}, "Drawing the formula switch");
+		}
+
+		[TestMethod, TestCategory("mapping"), TestCategory("pad-images")]
+		[Description("The fx switch is 20 pixels wide and its two letters stand in the middle of it across, off and on, in both themes")]
+		public void The_switch_is_20_wide_with_its_letters_in_the_middle()
+		{
+			Ui.OnUiThread(() =>
+			{
+				try
+				{
+					var faults = new System.Collections.Generic.List<string>();
+					foreach (var dark in new[] { false, true })
+					{
+						FormsTheme.SetTheme(dark ? ThemeType.Dark : ThemeType.Light);
+						using (var page = new System.Windows.Forms.Panel { BackColor = FormsTheme.GetColor("BackgroundLight"), Size = new System.Drawing.Size(60, 40) })
+						using (var table = new System.Windows.Forms.TableLayoutPanel { ColumnCount = 2, RowCount = 1 })
+						using (var box = new System.Windows.Forms.ComboBox())
+						{
+							table.Controls.Add(box, 1, 0);
+							x360ce.App.Controls.MapExpressionToggle.AttachTo(box);
+							var toggle = x360ce.App.Controls.MapExpressionToggle.For(box);
+							Assert.AreEqual(20, toggle.Width, "The switch is not 20 pixels wide.");
+							toggle.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left;
+							toggle.SetBounds(20, 8, toggle.Width, 24);
+							page.Controls.Add(toggle);
+							foreach (var on in new[] { false, true })
+							{
+								toggle.Checked = on;
+								using (var picture = new System.Drawing.Bitmap(page.Width, page.Height))
+								{
+									page.DrawToBitmap(picture, new System.Drawing.Rectangle(0, 0, page.Width, page.Height));
+									// The plate is read beside the letters; a column holds a letter when a pixel of it, inside the edge, differs.
+									var plate = picture.GetPixel(20 + 2, 8 + 12);
+									var inked = System.Linq.Enumerable.Range(1, toggle.Width - 2).Where(x => System.Linq.Enumerable.Range(3, 18).Any(y =>
+									{
+										var c = picture.GetPixel(20 + x, 8 + y);
+										return System.Math.Abs(c.R - plate.R) + System.Math.Abs(c.G - plate.G) + System.Math.Abs(c.B - plate.B) > 12;
+									})).ToList();
+									Assert.AreNotEqual(0, inked.Count, "The switch shows no letters.");
+									var left = inked.First();
+									var right = toggle.Width - 1 - inked.Last();
+									if (System.Math.Abs(left - right) > 0)
+										faults.Add((dark ? "Dark" : "Light") + (on ? ", on" : ", off") + ": " + left + " px left of the letters, " + right + " px right.");
+								}
+							}
+						}
+					}
+					Assert.AreEqual(0, faults.Count, string.Join(" | ", faults));
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+			}, "Drawing the formula switch");
+		}
+
+		[TestMethod, TestCategory("mapping")]
+		[Description("A formula the program does not understand is written in red and drives nothing; a working one is written in the box's own colour")]
+		public void A_formula_not_understood_is_red_and_a_working_one_is_not()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var table = new System.Windows.Forms.TableLayoutPanel { ColumnCount = 2, RowCount = 1 })
+				using (var box = new System.Windows.Forms.ComboBox())
+				{
+					table.Controls.Add(box, 1, 0);
+					var toggle = x360ce.App.Controls.MapExpressionToggle.AttachTo(box);
+					var own = box.ForeColor;
+					x360ce.App.Controls.MapExpressionToggle.ShowExpression(box, "=b");
+					Assert.IsTrue(x360ce.App.Controls.MapExpressionToggle.IsBroken(box), "'=b' names no control, so it is not understood.");
+					Assert.AreEqual(x360ce.App.Controls.MapExpressionToggle.BrokenTextColour.ToArgb(), box.ForeColor.ToArgb(), "A formula not understood is not in red.");
+					box.Text = "=b1";
+					Assert.IsFalse(x360ce.App.Controls.MapExpressionToggle.IsBroken(box), "'=b1' is understood.");
+					Assert.AreEqual(own.ToArgb(), box.ForeColor.ToArgb(), "A working formula is not in the box's own colour.");
+					box.Text = "=b";
+					toggle.Checked = false;
+					Assert.AreEqual(own.ToArgb(), box.ForeColor.ToArgb(), "A box that is no longer a formula keeps the red.");
+				}
+			}, "Colouring a formula");
 		}
 
 		[TestMethod, TestCategory("mapping")]

@@ -546,7 +546,7 @@ namespace x360ce.Plugins.Samples
 			})
 			{
 				IsBackground = true,
-				Name = "WheelTelemetry.Games download",
+				Name = nameof(WheelTelemetryGamesPage) + "." + nameof(Download),
 			};
 			thread.Start();
 		}

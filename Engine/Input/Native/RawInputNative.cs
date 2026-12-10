@@ -4,7 +4,7 @@ using System.Security;
 
 namespace x360ce.Engine
 {
-	/// <summary>The Windows functions that list Raw Input devices, describe their controls and read their reports, and the message loop of the window that receives them.</summary>
+	/// <summary>The Windows functions that list Raw Input devices, describe their controls and read their reports, the window that receives them and its message loop, and the hidden window the engine holds DirectInput devices for.</summary>
 	/// <remarks>
 	/// Structures with a fixed layout are read from byte arrays at the offsets Windows documents, which are the same
 	/// in 32-bit and 64-bit processes: RID_DEVICE_INFO is 32 bytes, HIDP_CAPS 64, HIDP_VALUE_CAPS and HIDP_BUTTON_CAPS
@@ -15,6 +15,12 @@ namespace x360ce.Engine
 	public static class RawInputNative
 	{
 		#region Constants
+
+		/// <summary>The device type of a mouse.</summary>
+		public const uint RIM_TYPEMOUSE = 0;
+
+		/// <summary>The device type of a keyboard.</summary>
+		public const uint RIM_TYPEKEYBOARD = 1;
 
 		/// <summary>The device type of a HID device that is neither a keyboard nor a mouse.</summary>
 		public const uint RIM_TYPEHID = 2;
@@ -171,6 +177,94 @@ namespace x360ce.Engine
 		/// <summary>Ends the calling thread's message loop: its next GetMessage returns 0.</summary>
 		[DllImport("user32.dll")]
 		public static extern void PostQuitMessage(int nExitCode);
+
+		#endregion
+
+		#region Window
+
+		/// <summary>A window's procedure: handles one message of the window, on the thread that made it.</summary>
+		[UnmanagedFunctionPointer(CallingConvention.Winapi)]
+		public delegate IntPtr WndProc(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+		/// <summary>A window with no frame.</summary>
+		public const uint WS_POPUP = 0x80000000;
+
+		/// <summary>A tool window: never shown in the taskbar or in Alt+Tab.</summary>
+		public const uint WS_EX_TOOLWINDOW = 0x00000080;
+
+		/// <summary>RegisterClassEx's error for a class registered already.</summary>
+		const int ERROR_CLASS_ALREADY_EXISTS = 1410;
+
+		[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+		struct WNDCLASSEX
+		{
+			public uint cbSize;
+			public uint style;
+			public IntPtr lpfnWndProc;
+			public int cbClsExtra;
+			public int cbWndExtra;
+			public IntPtr hInstance;
+			public IntPtr hIcon;
+			public IntPtr hCursor;
+			public IntPtr hbrBackground;
+			public string lpszMenuName;
+			public string lpszClassName;
+			public IntPtr hIconSm;
+		}
+
+		[DllImport("user32.dll", EntryPoint = "RegisterClassExW", CharSet = CharSet.Unicode, SetLastError = true)]
+		static extern ushort RegisterClassEx([In] ref WNDCLASSEX lpwcx);
+
+		[DllImport("user32.dll", EntryPoint = "CreateWindowExW", CharSet = CharSet.Unicode, SetLastError = true)]
+		static extern IntPtr CreateWindowEx(uint dwExStyle, string lpClassName, string lpWindowName, uint dwStyle,
+			int x, int y, int nWidth, int nHeight, IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+
+		[DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode)]
+		static extern IntPtr GetModuleHandle(string lpModuleName);
+
+		/// <summary>Destroys a window. Called on the thread that made it.</summary>
+		[DllImport("user32.dll", SetLastError = true)]
+		[return: MarshalAs(UnmanagedType.Bool)]
+		public static extern bool DestroyWindow(IntPtr hWnd);
+
+		/// <summary>What Windows does with a message a window's procedure leaves alone.</summary>
+		[DllImport("user32.dll", EntryPoint = "DefWindowProcW")]
+		public static extern IntPtr DefWindowProc(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+		/// <summary>Makes a window that is never shown, of a plain Windows class, on the calling thread; the class is registered the first time it is asked for.</summary>
+		/// <remarks>
+		/// No Windows Forms class is used: Windows Forms shares one object per window class between the threads that make
+		/// its windows, so a window of it made off the interface thread can break the interface's own windows.
+		/// </remarks>
+		/// <param name="className">The class, one per <paramref name="procedure"/>.</param>
+		/// <param name="procedure">Kept by the caller in a static field for as long as the process runs: Windows calls it through the class, which outlives every window of it.</param>
+		/// <param name="caption">The window's title, for tools that list windows.</param>
+		/// <param name="exStyle">The extended style, such as <see cref="WS_EX_TOOLWINDOW"/>.</param>
+		/// <param name="style">The style, such as <see cref="WS_POPUP"/>; never visible.</param>
+		/// <param name="parent"><see cref="HWND_MESSAGE"/> for a message-only window, or zero for a top-level one.</param>
+		/// <returns>The window, which the same thread destroys with <see cref="DestroyWindow"/>.</returns>
+		/// <exception cref="System.ComponentModel.Win32Exception">Windows refused the class or the window.</exception>
+		public static IntPtr CreateHiddenWindow(string className, WndProc procedure, string caption, uint exStyle, uint style, IntPtr parent)
+		{
+			var instance = GetModuleHandle(null);
+			var windowClass = new WNDCLASSEX
+			{
+				cbSize = (uint)Marshal.SizeOf(typeof(WNDCLASSEX)),
+				lpfnWndProc = Marshal.GetFunctionPointerForDelegate(procedure),
+				hInstance = instance,
+				lpszClassName = className,
+			};
+			if (RegisterClassEx(ref windowClass) == 0)
+			{
+				var code = Marshal.GetLastWin32Error();
+				if (code != ERROR_CLASS_ALREADY_EXISTS)
+					throw new System.ComponentModel.Win32Exception(code);
+			}
+			var hwnd = CreateWindowEx(exStyle, className, caption, style, 0, 0, 0, 0, parent, IntPtr.Zero, instance, IntPtr.Zero);
+			if (hwnd == IntPtr.Zero)
+				throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+			return hwnd;
+		}
 
 		#endregion
 

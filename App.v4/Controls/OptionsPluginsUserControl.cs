@@ -21,6 +21,7 @@ namespace x360ce.App.Controls
 		public OptionsPluginsUserControl()
 		{
 			InitializeComponent();
+			AppHelper.AlignCheckBoxColumnsLeft(PluginsDataGridView);
 			// Scaled by the font once, after the designer's tables have resumed their layout: scaled in the designer, Windows
 			// Forms scales a table as it resumes and then again with the control. The mode first, as changing it clears the
 			// dimensions.
@@ -144,8 +145,10 @@ namespace x360ce.App.Controls
 			if (width <= 0)
 				return;
 			var widest = new System.Drawing.Size(width, 0);
-			if (ScriptsNoteLabel.MaximumSize != widest)
-				ScriptsNoteLabel.MaximumSize = widest;
+			if (ScriptsNoteLabel.MaximumSize == widest)
+				return;
+			ScriptsNoteLabel.MaximumSize = widest;
+			MainTableLayoutPanel.PerformLayout();
 		}
 
 		bool _refreshing;

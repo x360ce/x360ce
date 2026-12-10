@@ -85,7 +85,7 @@ namespace x360ce.Tests
 		{
 			var watch = Stopwatch.StartNew();
 			while (watch.ElapsedMilliseconds < milliseconds)
-				pass(null, null);
+				pass(null, IntPtr.Zero);
 		}
 
 		[TestMethod, TestCategory("devices")]
@@ -105,7 +105,7 @@ namespace x360ce.Tests
 			var otherRead = other.SourceStateTime;
 			var steps = new DeviceTestSteps(App.Forms.TestDeviceForm.LayoutOf(tested), Stopwatch.Frequency);
 			var statistics = steps.Statistics;
-			pass(null, null);
+			pass(null, IntPtr.Zero);
 			var latest = new int[DeviceTest.Channels];
 			Assert.IsTrue(test.Latest(latest), "The first test pass recorded nothing.");
 			statistics.Start(Stopwatch.GetTimestamp(), test.Reads, latest);

@@ -176,6 +176,7 @@ namespace x360ce.App
 			var checking = helper != null && helper.XiStatesRead;
 			var game = SettingsManager.ActiveGame;
 			var routing = x360ce.App.DInput.DeviceRouting.Current;
+			var lightChanged = false;
 			for (var i = 0; i < 4; i++)
 			{
 				// Whether this tab is to have an emulated controller, asked the way the engine asks: the master switch,
@@ -268,7 +269,10 @@ namespace x360ce.App
 				if (Main.MainTabControl.TabPages.IndexOf(page) < 0)
 					continue;
 				if (page.ImageKey != bullet)
+				{
 					page.ImageKey = bullet;
+					lightChanged = true;
+				}
 				// The colour alone cannot say which half is missing, nor why. A person looking at a light
 				// that is not green needs to be told what is absent and what the bus said about it.
 				// What holds the place is asked only when it is not ours, from the last reading published.
@@ -282,6 +286,9 @@ namespace x360ce.App
 				if (page.ToolTipText != hint)
 					page.ToolTipText = hint;
 			}
+			// The strip is drawn by the theme, which is not told when a tab's picture changes.
+			if (lightChanged)
+				Main.MainTabControl.Invalidate();
 			// A pad's place changes with no device coming or going: noted as its controller arrives, or corrected once
 			// XInput reports another controller there. The lists are shown again when one does.
 			if (helper != null)
@@ -299,7 +306,7 @@ namespace x360ce.App
 			get
 			{
 				return UiLanguage.T("MainForm.EmulationSwitchedOff", "Emulation is switched off, so no virtual controller is made and a game sees " +
-					"only real controllers. Turn on Enable XInput on the Options page, in the tray menu, or with the hotkey.");
+					"only real controllers. Turn on Enable Emulation on the Options page or in the tray menu, click Emulation: OFF in the status bar, or use the hotkey.");
 			}
 		}
 
@@ -473,6 +480,7 @@ namespace x360ce.App
 		{
 			if (IsDesignMode)
 				return;
+			InitEmulationStatus();
 			Program.StartupTrace.Mark("MainForm_Load: start");
 			// Nothing is on the window yet for the header to name.
 			SetHeaderSubject("");
@@ -1253,7 +1261,8 @@ namespace x360ce.App
 		/// <summary>Does before anybody asks what opening each tab slowest to open would do.</summary>
 		/// <remarks>
 		/// The tabs across the top are made ready behind the words that say the window is loading, which then give way to the
-		/// control. The tabs inside each controller page then have their windows made, with the window in use. Windows come
+		/// control. The tabs inside each controller page then have their windows made, with the window in use, and the pages
+		/// that join them only for a device that needs them are shown once, unseen. Windows come
 		/// one at a time, because showing a page makes all of them in one go, which held the window for up to two seconds a
 		/// page. The Cloud tab is left out: its queue starts sending once it has a window.
 		/// </remarks>
@@ -1287,9 +1296,13 @@ namespace x360ce.App
 			ShowDevicesRead();
 			yield return null;
 			foreach (var pad in Main.PadControls)
+			{
 				foreach (var page in pad.PadTabControl.TabPages.Cast<TabPage>().ToArray())
 					foreach (var step in MakeWindows(ShownWith(page)))
 						yield return step;
+				foreach (var step in pad.MakeSparePagesReady())
+					yield return step;
+			}
 			Program.StartupTrace.Mark("controller tabs ready");
 		}
 
@@ -1923,7 +1936,7 @@ namespace x360ce.App
 			Issues.OnChangeIssue.Changed();
 			// Ahead of the check below, which skips the rest while the window is minimised, as it is while a game
 			// runs. Only the device thread's call asks: the same change comes through here again on the interface thread.
-			if (InvokeRequired)
+			if (ControlsHelper.InvokeRequired)
 				ControlsHelper.BeginInvoke(NoteMappedDeviceChanges);
 			lock (LockFormEvents)
 			{
@@ -1931,13 +1944,15 @@ namespace x360ce.App
 				if (!FormEventsEnabled)
 					return;
 			}
-			// Make sure method is executed on the same thread as this control.
-			if (InvokeRequired)
+			// Make sure method is executed on the interface thread. Asked of the thread, not of the form, whose own
+			// InvokeRequired is false while it has no handle, which would run the rest on the device thread.
+			if (ControlsHelper.InvokeRequired)
 			{
-				var method = new EventHandler<EventArgs>(DHelper_DevicesUpdated);
-				BeginInvoke(method, new object[] { sender, e });
+				ControlsHelper.BeginInvoke(() => DHelper_DevicesUpdated(sender, e));
 				return;
 			}
+			if (IsDisposed)
+				return;
 			SettingsManager.RefreshDeviceIsOnlineValueOnSettings(SettingsManager.UserSettings.Items.ToArray());
 			ShowDevicesRead();
 			// A controller arriving or leaving changes which XInput place everything holds, so the
@@ -2044,7 +2059,8 @@ namespace x360ce.App
 		private void InterfaceTimer_Tick(object sender, EventArgs e)
 		{
 			var helper = Global.DHelper;
-			if (!FormEventsEnabled || Program.IsClosing || helper == null)
+			// A window whose handle is gone or being made again cannot take the status bar's text.
+			if (!FormEventsEnabled || Program.IsClosing || helper == null || IsDisposed || !IsHandleCreated || RecreatingHandle)
 				return;
 			var hz = helper.CurrentUpdateFrequency;
 			if (hz != _shownUpdateFrequency)
@@ -2199,8 +2215,8 @@ namespace x360ce.App
 			win = new Forms.ErrorReportForm();
 			ControlsHelper.CheckTopMost(win);
 			// In pixels at 100%, so enlarged with the screen as the window's own sizes are.
-			var scale = ControlsHelper.DpiScale;
-			win.Width = Math.Min((int)Math.Round(1450 * scale), Screen.FromControl(this).WorkingArea.Width - (int)Math.Round(200 * scale));
+			win.Width = Math.Min(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(1450),
+				Screen.FromControl(this).WorkingArea.Width - JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(200));
 			// Suspend displaying cloud queue results, because ShowDialog locks UI upates in the back.
 			Global.DHelper.Stop();
 			FormEventsEnabled = false;
@@ -2430,12 +2446,16 @@ namespace x360ce.App
 		/// <summary>
 		/// The error count takes its colour from the theme, so it is coloured again when the theme changes. The
 		/// open windows get the theme's icons from the resources; the tab list and the tray menu, which no window
-		/// holds, are given them here.
+		/// holds, are given them here. The controller tab lights are worked out again at once, as their grey is the
+		/// theme's.
 		/// </summary>
 		void FormsTheme_ThemeChanged(object sender, EventArgs e)
 		{
+			if (EmulationStatusLabel != null)
+				UpdateEmulationStatus();
 			UpdateStatusErrorsLabel();
 			Main.FillBuletImageList();
+			Global_UpdateControlFromStates(this, EventArgs.Empty);
 			if (Resources.ResourceManager is JocysCom.ClassLibrary.Controls.Themes.ThemeResourceManager manager)
 				ControlsHelper.ReplaceImages(TrayContextMenuStrip, manager.Themed);
 		}

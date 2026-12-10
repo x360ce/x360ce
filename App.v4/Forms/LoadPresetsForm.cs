@@ -26,7 +26,7 @@ namespace x360ce.App.Controls
 			// The rows of SDL's controller database, beside x360ce's own lists.
 			SdlPresetsPanel = new SdlPresetsUserControl { Dock = DockStyle.Fill };
 			SdlPresetsPanel.SelectionChanged += Grid_SelectionChanged;
-			SdlTabPage = new TabPage { Name = nameof(SdlTabPage), Text = "SDL", UseVisualStyleBackColor = true, Padding = AppHelper.ScaledPadding(0, 0, 8, 8) };
+			SdlTabPage = new TabPage { Name = nameof(SdlTabPage), Text = "SDL", UseVisualStyleBackColor = true, Padding = AppHelper.PagePadding };
 			SdlTabPage.Controls.Add(SdlPresetsPanel);
 			MainTabControl.TabPages.Add(SdlTabPage);
 			EventHandler languageChanged = (s, e) => UpdateControls();
@@ -50,6 +50,7 @@ namespace x360ce.App.Controls
 		public void InitForm(UserDevice device = null)
 		{
 			_device = device;
+			SelectedNote = null;
 			SettingsGridPanel.InitPanel();
 			SummariesGridPanel.InitPanel();
 			PresetsGridPanel.InitPanel();
@@ -67,6 +68,9 @@ namespace x360ce.App.Controls
 		}
 
 		public PadSetting SelectedItem;
+
+		/// <summary>What reading the chosen file said, for SDL rows: which row was read and what was left out.</summary>
+		public string SelectedNote;
 
 		/// <summary>The checksum of the settings of the row selected on the open tab.</summary>
 		/// <returns>Null when no row is selected.</returns>
@@ -223,12 +227,14 @@ namespace x360ce.App.Controls
 			using (var dialog = new OpenFileDialog())
 			{
 				dialog.Title = UiLanguage.T("LoadPresetsForm.OpenPreset", "Open Preset");
-				dialog.Filter = SettingsManager.PresetFileFilter;
+				dialog.Filter = SettingsManager.PresetOpenFilter;
 				if (dialog.ShowDialog(this) != DialogResult.OK)
 					return;
 				try
 				{
-					SelectedItem = SettingsManager.LoadPadSetting(dialog.FileName);
+					string note;
+					SelectedItem = SettingsManager.LoadPadSetting(dialog.FileName, _device, out note);
+					SelectedNote = note;
 				}
 				catch (Exception ex)
 				{

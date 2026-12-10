@@ -33,6 +33,9 @@ namespace x360ce.Plugins.Samples
 		/// <summary>How long without packets before the active protocol lock resets so another game can be detected automatically.</summary>
 		public const long UnlockAfterMs = 1500;
 
+		/// <summary>How often a port that could not be opened is tried again: the program that holds it, or the provider this one replaces, may let it go.</summary>
+		const long RebindAfterMs = 500;
+
 		static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
 
 		public string Name { get { return "Wheel Telemetry"; } }
@@ -237,6 +240,8 @@ namespace x360ce.Plugins.Samples
 			Socket forwardSocket = null;
 			IPEndPoint[] forwardEndpoints = new IPEndPoint[0];
 			var appliedConfig = -1;
+			var allBound = true;
+			var lastBindMs = 0L;
 			var lastShmScanMs = 0L;
 			var lastShmPollMs = 0L;
 			MemoryMappedFile activeMap = null;
@@ -249,12 +254,16 @@ namespace x360ce.Plugins.Samples
 				while (!_disposed && !_stop.IsSet)
 				{
 					var ver = Volatile.Read(ref _configVersion);
-					if (ver != appliedConfig)
+					if (ver != appliedConfig || (!allBound && NowMs() - lastBindMs >= RebindAfterMs))
 					{
+						// Ports already open stay open while the others are tried again.
+						if (ver != appliedConfig)
+							CloseListeners(listeners);
 						appliedConfig = ver;
-						CloseListeners(listeners);
 						CloseSocket(ref forwardSocket);
-						BindConfiguredListeners(listeners);
+						string status;
+						allBound = BindConfiguredListeners(listeners, out status);
+						lastBindMs = NowMs();
 						forwardEndpoints = ParseForwardTargets(_forwardTargets, _forwardPort, _boundPorts);
 						if (forwardEndpoints.Length > 0)
 						{
@@ -262,8 +271,9 @@ namespace x360ce.Plugins.Samples
 							var fwdNote = forwardEndpoints.Length == 1
 								? "relay -> " + forwardEndpoints[0]
 								: "relay -> " + forwardEndpoints.Length + " targets";
-							_portStatus = _portStatus + " | " + fwdNote;
+							status += " | " + fwdNote;
 						}
+						_portStatus = status;
 					}
 
 					var nowMs = NowMs();
@@ -378,8 +388,11 @@ namespace x360ce.Plugins.Samples
 			}
 		}
 
-		void BindConfiguredListeners(List<BoundListener> listeners)
+		/// <summary>Opens each configured port that is not open yet.</summary>
+		/// <returns>True when every one of them is open.</returns>
+		bool BindConfiguredListeners(List<BoundListener> listeners, out string status)
 		{
+			var wanted = 1;
 			var occupied = GetActiveUdpPorts();
 			var notes = new List<string>();
 			var bound = new List<int>();
@@ -392,9 +405,12 @@ namespace x360ce.Plugins.Samples
 				for (var i = 0; i < StandardUnicastPorts.Length; i++)
 				{
 					var port = StandardUnicastPorts[i];
-					if (port != dedicated)
-						TryBindUnicast(listeners, port, occupied, bound, notes, dedicated);
+					if (port == dedicated)
+						continue;
+					wanted++;
+					TryBindUnicast(listeners, port, occupied, bound, notes, dedicated);
 				}
+				wanted++;
 				TryBindBroadcast(listeners, BroadcastPcarsPort, bound, notes);
 			}
 
@@ -402,7 +418,8 @@ namespace x360ce.Plugins.Samples
 			var prefix = bound.Count > 0
 				? "UDP " + string.Join(", ", bound) + " + Shared Memory"
 				: "Shared Memory only";
-			_portStatus = notes.Count > 0 ? prefix + " (" + string.Join("; ", notes) + ")" : prefix;
+			status = notes.Count > 0 ? prefix + " (" + string.Join("; ", notes) + ")" : prefix;
+			return bound.Count == wanted;
 		}
 
 		static HashSet<int> GetActiveUdpPorts()
@@ -422,6 +439,8 @@ namespace x360ce.Plugins.Samples
 
 		static void TryBindUnicast(List<BoundListener> listeners, int port, HashSet<int> occupied, List<int> bound, List<string> notes, int dedicatedPort)
 		{
+			if (IsOpen(listeners, port, false, bound))
+				return;
 			if (occupied.Contains(port))
 			{
 				notes.Add(port == dedicatedPort
@@ -456,8 +475,19 @@ namespace x360ce.Plugins.Samples
 			}
 		}
 
+		/// <summary>Whether a port is open already, which it is then counted as.</summary>
+		static bool IsOpen(List<BoundListener> listeners, int port, bool broadcast, List<int> bound)
+		{
+			if (!listeners.Exists(x => x.Port == port && x.IsBroadcast == broadcast))
+				return false;
+			bound.Add(port);
+			return true;
+		}
+
 		static void TryBindBroadcast(List<BoundListener> listeners, int port, List<int> bound, List<string> notes)
 		{
+			if (IsOpen(listeners, port, true, bound))
+				return;
 			Socket socket = null;
 			try
 			{

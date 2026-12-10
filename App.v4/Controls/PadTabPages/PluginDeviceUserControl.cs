@@ -250,10 +250,14 @@ namespace x360ce.App.Controls
 		{
 			if (IsDisposed)
 				return;
-			if (InvokeRequired)
+			// Asked of the thread: the control's own InvokeRequired is false while it has no handle.
+			if (JocysCom.ClassLibrary.Controls.ControlsHelper.InvokeRequired)
 			{
-				if (IsHandleCreated)
-					BeginInvoke((Action)(() => PluginDevices.DisableDevice(InstanceGuid)));
+				JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(() =>
+				{
+					if (!IsDisposed)
+						PluginDevices.DisableDevice(InstanceGuid);
+				});
 				return;
 			}
 			PluginDevices.DisableDevice(InstanceGuid);

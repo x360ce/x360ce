@@ -1,4 +1,83 @@
-﻿## [4.32.25.0] - 2026-11-29
+﻿## [4.33.78.0] - 2026-12-10
+
+- Fixed: Game telemetry is received from the start, without ticking its box again.
+- Fixed: A rare crash while the window closes.
+- Fixed: The program no longer crashes while drawing the controller picture.
+- Fixed: Force feedback works again after a controller resets.
+- Fixed: Stick and trigger charts follow buttons, D-Pad directions and button formulas, and fade if nothing moves them.
+- Fixed: Scroll bars no longer flicker while dragged.
+- Fixed: The UI Hz button on the status bar has the same rounded shape in both themes.
+- Fixed: The Back, Start and Guide buttons have the same names in every language.
+- Fixed: The Load Presets window no longer shifts as the mouse moves.
+- Fixed: The left Trigger name follows a language switch.
+- Fixed: Controller tab lights follow a theme switch at once.
+- Fixed: Tab icons have no pale edge in the dark theme.
+- Fixed: The shield on Issues buttons is no longer tiny on scaled screens.
+- Fixed: Picking the first device of a controller switches its pages like any other.
+- Fixed: The Fx switch looks like a button, and a formula not understood shows in red.
+- Fixed: The Fx switch is a field with the check box edge in both themes.
+- Fixed: A mapping given back after switching its formula off is saved and lights green again.
+- Fixed: The outline of the focused button is rounded with its corners.
+- Fixed: The selected device details follow a language switch.
+- Fixed: A mouse side button sent as a click stays shown for a tenth of a second.
+- Fixed: Ticking Centering spring no longer stops the wheel responding.
+- Fixed: A wheel driver that stops answering no longer stops other controllers.
+- Fixed: Switching theme no longer leaks memory on the Buttons tab.
+- Fixed: Tabs on several rows are drawn whole.
+- Fixed: Pages are no longer cut off under two rows of tabs.
+- Fixed: Every control shows the same dotted focus outline.
+- Fixed: Group boxes show their groove in the dark theme.
+- Fixed: A part set by a formula lights green like any other.
+- Fixed: A controller with no device online no longer shows invented stick values.
+- Fixed: The mouse side buttons 4 and 5 show while held, not only when let go.
+- Fixed: Pictures on the Buttons page were cut at the right and bottom.
+- Fixed: A mapping box lit green has a green edge too, and switching its formula off gives back the mapping it had.
+- Fixed: The info bar centres its icons and text in three columns.
+- Fixed: The Mouse and wheel pages show at once when a device is picked.
+- Changed: A focused button's border takes the hover colour under the mouse.
+- Changed: Remap All shows a red square and STOP in the middle while it records.
+- Changed: Grey controller tab and online lights are easier to see.
+- Changed: The header and Issues icons are one size.
+- Changed: Direct Input values show centred in grey cells of separate rounded lists.
+- Changed: Dark theme text boxes have a border the colour of the box.
+- Changed: Mapping box names no longer change colour with their input.
+- Changed: Controller tab and online lights are flat circles.
+- Changed: A moved axis or slider stays lit for one second.
+- Changed: New open hand and closed hand pointers.
+- Changed: Grids have rounded corners.
+- Changed: Charts with nothing mapped are faded like disabled controls.
+- Changed: Brighter red, green and blue in both themes.
+- Changed: A part with nothing mapped shows a grey zero.
+- Changed: Enable XInput is now called Enable Emulation.
+- Changed: The state list reads Show: XInput Controller State (default) and Show: Combined Calculated State.
+- Changed: The language button shows the globe link icon.
+- Changed: Device input values and lines are blue, virtual XInput ones green, as Device Input and Virtual XInput.
+- Changed: The On boxes and the Enable check in the lists stand at the left.
+- Changed: The tray menu shows a green check for Enable Emulation.
+- Changed: The Issues buttons with a shield centre the shield and the name together.
+- Changed: Slider tracks are lighter and a grabbed thumb is blue.
+- Changed: Preset, Game Controllers, DX Tweak and language buttons have new icons.
+- Changed: The Map % column is now called Mapped %.
+- Changed: Charts and live values share one red, green and blue.
+- Changed: Buttons in the Issues list look like other buttons.
+- Changed: The device list stands left of the pages, with details below it.
+- Changed: A larger controller picture on the General tab.
+- Changed: Buttons tab pictures stay sharp and turn green when pressed.
+- Changed: A redrawn controller picture shows all its parts when pointed at.
+- Changed: Places a dragged input can land turn blue.
+- Changed: Open hand over inputs, closed hand while dragging, prohibition sign if refused.
+- Added: Record a mouse button or keyboard key to switch a stick on the Mouse tab.
+- Added: A clickable Emulation: ON or OFF label in the status bar.
+- Added: The device list shows a green bar at its end while any control of that device is pressed or moved.
+- Added: Inputs can be dropped onto the controller picture.
+- Added: Traditional Chinese (Taiwan) language.
+- Added: Each keyboard and mouse can be mapped on its own.
+- Added: A Raw Input option for keyboards and mice, off by default.
+- Added: Save Preset and Load Preset use YAML, XML, JSON and SDL files.
+- Added: Click a percentage box beside a slider to type its value.
+- Added: The Force Feedback page says when a controller's driver takes no vibration, as a PS4 or PS5 pad's does.
+
+## [4.32.25.0] - 2026-11-29
 
 - Fixed: The D-Pad box takes only a whole POV when an input is dropped on it.
 - Fixed: The GTA V page links Script Hook V .NET Enhanced to its GitHub releases, and Script Hook V over https.

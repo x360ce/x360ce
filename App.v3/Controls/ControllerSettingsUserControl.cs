@@ -468,7 +468,7 @@ namespace x360ce.App.Controls
 			var match = v == s;
 			e.Value = e.Value.ToString().Substring(0, 8).ToUpper();
 			e.CellStyle.BackColor = match
-				? JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("BackgroundDark", System.Drawing.Color.FromArgb(255, 222, 225, 231))
+				? JocysCom.ClassLibrary.Controls.Themes.FormsTheme.GetColor("BackgroundDark")
 				: grid.DefaultCellStyle.BackColor;
 		}
 

@@ -123,7 +123,7 @@ namespace x360ce.App.UiTree
 				"The vibration effects the device says it can produce.");
 			d[nameof(DirectInputUserControl) + "." + nameof(DirectInputUserControl.DiAxisDataGridView)] = new Text(null,
 				"What each axis reads right now. Move a control to see which line changes.");
-			d[nameof(DirectInputUserControl) + "." + nameof(DirectInputUserControl.DiButtonsTextBox)] = new Text("Buttons pressed",
+			d[nameof(DirectInputUserControl) + "." + nameof(DirectInputUserControl.DiButtonsDataGridView)] = new Text("Buttons pressed",
 				"Which buttons are pressed right now, by the numbers the mapping boxes use.");
 			d[nameof(DirectInputUserControl) + "." + nameof(DirectInputUserControl.DiSlidersDataGridView)] = new Text(null,
 				"What each slider reads right now.");

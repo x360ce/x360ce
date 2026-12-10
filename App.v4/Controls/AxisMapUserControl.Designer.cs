@@ -115,7 +115,7 @@
 			this.DInputLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.DInputLabel.Name = "DInputLabel";
 			this.DInputLabel.TabIndex = 1;
-			this.DInputLabel.Text = "DInput";
+			this.DInputLabel.Text = "Device Input";
 			//
 			// DInputValueLabel
 			//
@@ -133,7 +133,7 @@
 			this.XInputLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.XInputLabel.Name = "XInputLabel";
 			this.XInputLabel.TabIndex = 4;
-			this.XInputLabel.Text = "XInput";
+			this.XInputLabel.Text = "Virtual XInput";
 			//
 			// XInputValueLabel
 			//

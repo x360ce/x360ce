@@ -107,7 +107,7 @@ namespace x360ce.Tests
 		public void The_masks_are_decided_once_when_the_objects_are_read()
 		{
 			var step2 = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step2.UpdateDiStates.cs"));
-			var objects = Ui.Between(step2, "var dos = AppHelper.GetDeviceObjects(device);", "// Reading the effects lets go of the XInput library");
+			var objects = Ui.Between(step2, "void FillDeviceObjects(UserDevice ud, Joystick device)", "#region Keyboards and mice");
 			StringAssert.Contains(objects, "ud.DiRelativeAxisMask = SourceState.TrustedRelativeMask(ud.CapType, relativeMask);");
 			StringAssert.Contains(objects, "ud.DiRelativeSliderMask = SourceState.TrustedRelativeMask(ud.CapType, relativeSliderMask);");
 			Assert.AreEqual(1, Ui.Count(step2, "ud.DiRelativeAxisMask ="), "The relative axes are set somewhere else than where the objects are read.");

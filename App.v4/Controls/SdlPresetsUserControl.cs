@@ -58,15 +58,15 @@ namespace x360ce.App.Controls
 			};
 			MainTableLayoutPanel.ColumnStyles.Add(new ColumnStyle());
 			MainTableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-			VersionLabel = new Label { Name = nameof(VersionLabel), AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = AppHelper.ScaledPadding(8, 8, 0, 0) };
-			FilterLabel = new Label { Name = nameof(FilterLabel), Text = "Filter", AutoSize = true, Anchor = AnchorStyles.Left, Margin = AppHelper.ScaledPadding(8, 8, 0, 0) };
-			FilterTextBox = new TextBox { Name = nameof(FilterTextBox), Dock = DockStyle.Fill, Margin = AppHelper.ScaledPadding(8, 8, 0, 0) };
+			VersionLabel = new Label { Name = nameof(VersionLabel), AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = AppHelper.ItemMargin };
+			FilterLabel = new Label { Name = nameof(FilterLabel), Text = "Filter", AutoSize = true, Anchor = AnchorStyles.Left, Margin = AppHelper.ItemMargin };
+			FilterTextBox = new TextBox { Name = nameof(FilterTextBox), Dock = DockStyle.Fill, Margin = AppHelper.ItemMargin };
 			FilterTextBox.TextChanged += (s, e) => Fill();
 			RowsDataGridView = new DataGridView
 			{
 				Name = nameof(RowsDataGridView),
 				Dock = DockStyle.Fill,
-				Margin = AppHelper.ScaledPadding(8, 8, 0, 0),
+				Margin = AppHelper.ItemMargin,
 				AutoGenerateColumns = false,
 				AllowUserToAddRows = false,
 				AllowUserToDeleteRows = false,
@@ -84,10 +84,10 @@ namespace x360ce.App.Controls
 			AddColumn("GuidColumn", "SDL GUID", "Guid", DataGridViewAutoSizeColumnMode.AllCells);
 			RowsDataGridView.SelectionChanged += (s, e) => SelectionChanged?.Invoke(this, EventArgs.Empty);
 			ControlsHelper.ApplyBorderStyle(RowsDataGridView);
-			UpdateButton = new Button { Name = nameof(UpdateButton), Text = "Update SDL Database", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, UseVisualStyleBackColor = true, Margin = AppHelper.ScaledPadding(8, 8, 0, 0) };
+			UpdateButton = new Button { Name = nameof(UpdateButton), Text = "Update SDL Database", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, UseVisualStyleBackColor = true, Margin = AppHelper.ItemMargin };
 			UpdateButton.Click += (s, e) => SdlUserControl.StartUpdate(UpdateButton, (text, failed) => SdlUserControl.ShowStatus(StatusLabel, text), Fill);
 			// Across the column, so a long answer wraps at the tab's width.
-			StatusLabel = new Label { Name = nameof(StatusLabel), AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = AppHelper.ScaledPadding(8, 8, 0, 0), Visible = false };
+			StatusLabel = new Label { Name = nameof(StatusLabel), AutoSize = true, Anchor = AnchorStyles.Left | AnchorStyles.Right, Margin = AppHelper.ItemMargin, Visible = false };
 			AddRow(VersionLabel);
 			MainTableLayoutPanel.SetColumnSpan(VersionLabel, 2);
 			MainTableLayoutPanel.RowStyles.Add(new RowStyle());

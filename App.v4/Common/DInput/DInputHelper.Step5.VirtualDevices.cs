@@ -98,6 +98,9 @@ namespace x360ce.App.DInput
 							// and said nothing about any of it.
 							continue;
 						}
+						// The controller just made is at rest whatever the one before it was sent, so the first report
+						// compares with rest, and one that matches what the last controller held is still sent.
+						oldGamepadStates[i - 1] = default(Gamepad);
 						FeedingState[i - 1] = true;
 					}
 					// If feeding status unknown or not enabled then...
@@ -1419,7 +1422,9 @@ namespace x360ce.App.DInput
 					var heldAs = !answered ? VirtualError.NotAnswering : place < 0 ? VirtualError.PlaceNotGiven : VirtualError.PlaceWrong;
 					return HoldBack(own, mask, place, heldAs);
 				}
-				// In its own place, so the temporary controllers have done their work, and go before anything slower.
+				// In its own place, so Windows has started it and its state is the driver's own until it is put at rest.
+				client.Targets[own].SetToRest();
+				// The temporary controllers have done their work, and go before anything slower.
 				TakeAwayFillers(userIndex, fillers, fillerPlaces, fillersMade);
 				// Written down now, while it is certain. Nothing reports where a controller was put,
 				// so the only moment the answer exists is the moment it arrives.

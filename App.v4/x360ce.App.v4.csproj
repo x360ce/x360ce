@@ -114,10 +114,12 @@
     <Compile Include="Common\CloudItem.cs" />
     <Compile Include="Common\CloudState.cs" />
     <Compile Include="Common\DeadZoneControlsLink.cs" />
+    <Compile Include="Common\SliderValueBox.cs" />
     <Compile Include="Common\DInput\DeviceRouting.cs" />
     <Compile Include="Common\DInput\DInputEventArgs.cs" />
     <Compile Include="Common\DInput\DInputException.cs" />
     <Compile Include="Common\DInput\DInputHelper.cs" />
+    <Compile Include="Common\DInput\HoldWorker.cs" />
     <Compile Include="Common\DInput\DInputHelper.Plugins.cs" />
     <Compile Include="Common\DInput\DInputHelper.Scripts.cs" />
     <Compile Include="Common\DInput\DInputHelper.Step1.UpdateDevices.cs" />
@@ -174,9 +176,6 @@
     <Compile Include="Common\Vendor.cs" />
     <Compile Include="Common\ControlHelper.cs" />
     <Compile Include="Common\WinVerify.cs" />
-    <Compile Include="Controls\JcDataGridView.cs">
-      <SubType>Component</SubType>
-    </Compile>
     <Compile Include="Controls\OptionsInternetUserControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -227,6 +226,8 @@
     </Compile>
     <Compile Include="Controls\PadTabPages\General\ControllerArt.cs" />
     <Compile Include="Controls\PadTabPages\General\ControllerArt.Generated.cs" />
+    <Compile Include="Controls\PadTabPages\General\CursorArt.cs" />
+    <Compile Include="Controls\PadTabPages\General\CursorArt.Generated.cs" />
     <Compile Include="Controls\PadTabPages\General\InputChips.cs" />
     <Compile Include="Controls\PadTabPages\General\InputChipGroup.cs" />
     <Compile Include="Controls\PadTabPages\General\InputUserControl.cs" />
@@ -298,6 +299,8 @@
     <Compile Include="Controls\AxisToButtonUserControl.Designer.cs">
       <DependentUpon>AxisToButtonUserControl.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\ButtonArt.cs" />
+    <Compile Include="Controls\ButtonArt.Generated.cs" />
     <Compile Include="Forms\BaseFormWithHeader.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -436,6 +439,7 @@
     <Compile Include="Issues\VirtualDeviceDriverIssue.cs" />
     <Compile Include="Issues\VirtualDriverNotWorkingIssue.cs" />
     <Compile Include="Issues\ForceFeedbackIssue.cs" />
+    <Compile Include="Issues\DriverNotAnsweringIssue.cs" />
     <Compile Include="Issues\LeftoverVirtualPadsIssue.cs" />
     <Compile Include="Issues\UnfinishedVirtualPadsIssue.cs" />
     <Compile Include="Issues\RestartToFinishRemovalIssue.cs" />
@@ -692,15 +696,6 @@
   <ItemGroup>
     <!-- The pictures live once, under Resources\Images: shared by both programs, or this
          program's own. The ones the code loads by name keep their Images\ names through Link. -->
-    <EmbeddedResource Include="..\Resources\Images\shared\xbox\MarkAxis.png">
-      <Link>Images\MarkAxis.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\shared\xbox\MarkButton.png">
-      <Link>Images\MarkButton.png</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Images\shared\xbox\MarkController.png">
-      <Link>Images\MarkController.png</Link>
-    </EmbeddedResource>
     <!-- The controller of the General page: vector art from scripts\art\build_controller_vector. -->
     <EmbeddedResource Include="..\Resources\Images\v4\xbox\ControllerLight.emf">
       <Link>Images\ControllerLight.emf</Link>

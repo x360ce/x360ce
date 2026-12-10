@@ -1,4 +1,4 @@
-// @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadTabPages/General/InputUserControl.cs, App.v4/Controls/PadTabPages/DirectInputControl.cs, App.v4/Controls/AxisMapUserControl.cs, App.v4/Controls/PadTabPages/WheelChartUserControl.cs, App.v4/Controls/PadTabPages/General/XboxImageUserControl.cs, App.v4/Common/AppHelper.cs
+// @under-test: App.v4/Controls/PadControl.cs, App.v4/Controls/PadTabPages/General/InputUserControl.cs, App.v4/Controls/PadTabPages/DirectInputControl.cs, App.v4/Controls/AxisMapUserControl.cs, App.v4/Controls/PadTabPages/WheelChartUserControl.cs, App.v4/Controls/PadTabPages/General/XboxImageUserControl.cs, App.v4/Common/AppHelper.cs, Engine/JocysCom/Controls/Themes/Default.Forms.cs
 // @area: ui   @layer: unit
 using JocysCom.ClassLibrary.Controls.Themes;
 using JocysCom.ClassLibrary.Controls.UiTree;
@@ -538,6 +538,237 @@ namespace x360ce.Tests
 					form.Close();
 				}
 			});
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("The Direct Input page's axis, slider and POV lists are as wide as their columns, with centred grey cells a pixel apart and each POV beside its own number, and the pressed buttons are a fourth list that fills the rest of the row; every list has four rounded corners, in both themes")]
+		public void Direct_input_lists_are_separate_grey_cells()
+		{
+			Ui.OnUiThread(() =>
+			{
+				var faults = new List<string>();
+				try
+				{
+					foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+					{
+						FormsTheme.SetTheme(theme);
+						var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
+						var size = new Size((int)Math.Round(950 * scale), (int)Math.Round(600 * scale));
+						using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ClientSize = size, ShowInTaskbar = false })
+						{
+							var page = new DirectInputUserControl { Dock = DockStyle.Fill };
+							form.Controls.Add(page);
+							FormsTheme.Apply(form);
+							form.Show();
+							var device = new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Pad", JoState = new SharpDX.DirectInput.JoystickState() };
+							for (var i = 0; i < 4; i++)
+								device.JoState.PointOfViewControllers[i] = 100 * (i + 1);
+							device.JoState.Buttons[0] = true;
+							device.JoState.Buttons[4] = true;
+							page.UpdateFrom(device);
+							Application.DoEvents();
+							var povs = page.DiPovsDataGridView;
+							Func<int, string> row = r => string.Join(" ", povs.Rows[r].Cells.Cast<DataGridViewCell>().Select(x => x.FormattedValue.ToString()));
+							Assert.AreEqual("POV M POV M", string.Join(" ", povs.Columns.Cast<DataGridViewColumn>().Select(x => x.HeaderText)), "The POV list's headings.");
+							Assert.AreEqual("0 100 2 300", row(0), "A POV's value is not beside its number.");
+							Assert.AreEqual("1 200 3 400", row(1), "A POV's value is not beside its number.");
+							var buttons = page.DiButtonsDataGridView;
+							Assert.AreEqual("Pressed Buttons", buttons.Columns[0].HeaderText);
+							Assert.AreEqual("01 05", buttons.Rows[0].Cells[0].FormattedValue);
+							var gap = FormsTheme.GetColor("BackgroundLight").ToArgb();
+							var grey = FormsTheme.GetColor("BackgroundDark").ToArgb();
+							Assert.AreNotEqual(gap, grey, theme + ": the cells are the colour of what stands between them.");
+							var lists = new[] { page.DiAxisDataGridView, page.DiSlidersDataGridView, povs, buttons };
+							for (var g = 0; g < lists.Length; g++)
+							{
+								var grid = lists[g];
+								var when = theme + ", " + grid.Name + ": ";
+								var wide = grid.Columns.Cast<DataGridViewColumn>().Sum(x => x.Width);
+								if (grid != buttons && Math.Abs(grid.Width - wide) > 2)
+									faults.Add(when + grid.Width + " px wide for columns of " + wide + ".");
+								var high = grid.ColumnHeadersHeight + grid.Rows.Cast<DataGridViewRow>().Sum(x => x.Height);
+								if (grid.Height < high || grid.Height > high + 2)
+									faults.Add(when + grid.Height + " px high for a heading and rows of " + high + ".");
+								if (g > 0 && (grid.Left - lists[g - 1].Right < 4 || grid.Left - lists[g - 1].Right > 12 * scale))
+									faults.Add(when + (grid.Left - lists[g - 1].Right) + " px from the list before it.");
+								using (var picture = new Bitmap(grid.Width, grid.Height))
+								{
+									grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
+									foreach (DataGridViewColumn column in grid.Columns)
+									{
+										// The pressed buttons read from the left: a list that grows would move under the eye if it were centred.
+										var alignment = grid == buttons ? DataGridViewContentAlignment.MiddleLeft : DataGridViewContentAlignment.MiddleCenter;
+										if (column.InheritedStyle.Alignment != alignment)
+											faults.Add(when + column.HeaderText + " is not aligned " + alignment + ".");
+										for (var r = 0; r < grid.Rows.Count; r++)
+										{
+											var cell = grid.GetCellDisplayRectangle(column.Index, r, false);
+											if (cell.Width == 0)
+											{
+												faults.Add(when + column.HeaderText + " is not shown.");
+												continue;
+											}
+											// A pixel apart from the cell to the right and the one below, and none at the list's own edge.
+											// Looked at halfway along each edge, clear of the rounded corners.
+											var right = cell.Right < grid.Width ? gap : grey;
+											var below = cell.Bottom < grid.Height ? gap : grey;
+											if (picture.GetPixel(cell.X + 1, cell.Y + 1).ToArgb() != grey
+												|| picture.GetPixel(cell.Right - 1, cell.Y + cell.Height / 2).ToArgb() != right
+												|| picture.GetPixel(cell.X + cell.Width / 2, cell.Bottom - 1).ToArgb() != below)
+												faults.Add(when + column.HeaderText + " row " + r + " is not a grey cell with a gap right and below, but none at the list's edge.");
+										}
+									}
+									// Rounded as the boxes beside it are: each corner shows what is behind the list, and a radius in, the list.
+									var behind = DeviceListPanelTest.Behind(grid).ToArgb();
+									var radius = FormsTheme.Pixels(FormsTheme.CornerRadius);
+									foreach (var corner in new[] { new Point(0, 0), new Point(grid.Width - 1, 0), new Point(0, grid.Height - 1), new Point(grid.Width - 1, grid.Height - 1) })
+									{
+										var inside = new Point(corner.X == 0 ? radius : corner.X - radius, corner.Y == 0 ? radius : corner.Y - radius);
+										if (picture.GetPixel(corner.X, corner.Y).ToArgb() != behind || picture.GetPixel(inside.X, inside.Y).ToArgb() == behind)
+											faults.Add(when + "the corner at " + corner + " is not rounded.");
+									}
+								}
+							}
+							if (buttons.Parent.ClientSize.Width - buttons.Right > 2)
+								faults.Add(theme + ": the pressed buttons stop " + (buttons.Parent.ClientSize.Width - buttons.Right) + " px short of the row's end.");
+							form.Close();
+						}
+					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+				Assert.AreEqual(0, faults.Count, Environment.NewLine + string.Join(Environment.NewLine, faults.Take(20)));
+			});
+		}
+
+		[TestMethod, TestCategory("ui")]
+		[Description("On the Direct Input page every axis, slider and POV value, and every name in a list's first column, is drawn whole in the middle of its grey cell, as far from its left as from its right, a value as long as its column is wide included, and a value too long for its column is read whole in a tooltip, in both themes")]
+		public void Direct_input_values_are_whole_in_the_middle_of_their_cells()
+		{
+			Ui.OnUiThread(() =>
+			{
+				var faults = new List<string>();
+				try
+				{
+					foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+					{
+						FormsTheme.SetTheme(theme);
+						var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
+						var size = new Size((int)Math.Round(950 * scale), (int)Math.Round(600 * scale));
+						using (var form = new Form { StartPosition = FormStartPosition.Manual, Location = new Point(-3000, -3000), ClientSize = size, ShowInTaskbar = false })
+						{
+							var page = new DirectInputUserControl { Dock = DockStyle.Fill };
+							form.Controls.Add(page);
+							FormsTheme.Apply(form);
+							form.Show();
+							// A stick at its ends and between, sliders at an end and near it, a hat pushed and one at rest.
+							var state = new SharpDX.DirectInput.JoystickState();
+							state.X = 32767;
+							state.Y = 65535;
+							state.Z = 32767;
+							state.RotationX = 1234;
+							state.Sliders[0] = 65535;
+							state.Sliders[1] = 100;
+							state.PointOfViewControllers[0] = 27000;
+							state.PointOfViewControllers[1] = -1;
+							state.PointOfViewControllers[2] = -1;
+							state.PointOfViewControllers[3] = 4500;
+							page.UpdateFrom(new UserDevice { InstanceGuid = Guid.NewGuid(), ProductName = "Pad", JoState = state });
+							Application.DoEvents();
+							var grey = FormsTheme.GetColor("BackgroundDark");
+							var slack = Math.Max(1, (int)Math.Round(scale));
+							// The rounded corners show what is behind a list, blended into the grey: they are not text.
+							var corner = FormsTheme.Pixels(FormsTheme.CornerRadius);
+							var fits = 0;
+							foreach (var grid in new[] { page.DiAxisDataGridView, page.DiSlidersDataGridView, page.DiPovsDataGridView })
+							{
+								if (!grid.ShowCellToolTips)
+									faults.Add(theme + ", " + grid.Name + ": a value too long for its column is not read whole in a tooltip.");
+								using (var picture = new Bitmap(grid.Width, grid.Height))
+								{
+									grid.DrawToBitmap(picture, new Rectangle(Point.Empty, grid.Size));
+									foreach (DataGridViewRow row in grid.Rows)
+										foreach (DataGridViewCell cell in row.Cells)
+										{
+											var text = cell.FormattedValue as string;
+											if (string.IsNullOrEmpty(text))
+												continue;
+											// The grey cell: less the pixel kept clear at its right and below, but none at the list's edge.
+											var box = grid.GetCellDisplayRectangle(cell.ColumnIndex, row.Index, false);
+											if (box.Right < grid.ClientSize.Width)
+												box.Width--;
+											if (box.Bottom < grid.ClientSize.Height)
+												box.Height--;
+											var drawn = Ink(picture, box, grey, corner);
+											// A value as wide as its column: the first one a cut would show in.
+											if (cell.PreferredSize.Width == cell.OwningColumn.Width)
+												fits++;
+											// The value drawn whole on its own in the middle of a grey cell as large, its letters' own sides and all, through a
+											// device context as a list draws into one: on a picture's own graphics the letters are not smoothed alike.
+											Rectangle alone;
+											var style = cell.InheritedStyle;
+											using (var reference = new Bitmap(box.Width, box.Height))
+											{
+												using (var canvas = Graphics.FromImage(reference))
+												{
+													var dc = canvas.GetHdc();
+													using (var g = Graphics.FromHdc(dc))
+													{
+														g.Clear(grey);
+														TextRenderer.DrawText(g, text, style.Font, new Rectangle(Point.Empty, box.Size), style.ForeColor,
+															TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+													}
+													canvas.ReleaseHdc(dc);
+												}
+												alone = Ink(reference, new Rectangle(Point.Empty, box.Size), grey, 0);
+											}
+											var when = string.Format("{0}, {1} {2} \"{3}\"", theme, grid.Name, cell.OwningColumn.HeaderText, text);
+											var left = drawn.Left - box.Left;
+											var right = box.Right - drawn.Right;
+											if (Math.Abs(drawn.Width - alone.Width) > slack)
+												faults.Add(string.Format("{0}: drawn {1} px wide, {2} whole: it is cut in a column {3} wide.", when, drawn.Width, alone.Width, cell.OwningColumn.Width));
+											else if (Math.Abs(left - alone.Left) > slack || Math.Abs(right - (box.Width - alone.Right)) > slack)
+												faults.Add(string.Format("{0}: {1} px from its cell's left and {2} from its right, where the middle is {3} and {4}.", when, left, right, alone.Left, box.Width - alone.Right));
+										}
+								}
+							}
+							if (fits == 0)
+								faults.Add(theme + ": no value is as wide as its column, so none shows that one which just fits is drawn whole.");
+							form.Close();
+						}
+					}
+				}
+				finally
+				{
+					FormsTheme.SetTheme(ThemeType.Light);
+				}
+				Assert.AreEqual(0, faults.Count, Environment.NewLine + string.Join(Environment.NewLine, faults.Take(20)));
+			});
+		}
+
+		/// <summary>
+		/// The part of a box of a picture not drawn in its background colour, where its text stands, leaving out the picture's
+		/// corners as far in as the radius given.
+		/// </summary>
+		static Rectangle Ink(Bitmap picture, Rectangle box, Color back, int corner)
+		{
+			int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+			for (var x = box.Left; x < box.Right; x++)
+				for (var y = box.Top; y < box.Bottom; y++)
+				{
+					if ((x < corner || x >= picture.Width - corner) && (y < corner || y >= picture.Height - corner))
+						continue;
+					var pixel = picture.GetPixel(x, y);
+					if (Math.Abs(pixel.R - back.R) + Math.Abs(pixel.G - back.G) + Math.Abs(pixel.B - back.B) <= 60)
+						continue;
+					left = Math.Min(left, x);
+					top = Math.Min(top, y);
+					right = Math.Max(right, x + 1);
+					bottom = Math.Max(bottom, y + 1);
+				}
+			return right < left ? Rectangle.Empty : Rectangle.FromLTRB(left, top, right, bottom);
 		}
 	}
 }

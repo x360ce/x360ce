@@ -790,7 +790,7 @@ namespace x360ce.Tests
 				var device = NewDevice(session);
 				Set(device, "Machine", "EJT [A1:B2:C3:D4:E5:F6]");
 				readers[ud.InstanceGuid] = new PluginDeviceReader(Type(), device);
-				di(null, Game, null, ticked);
+				di(null, Game, IntPtr.Zero, ticked);
 				WaitUntil(() => Get(session, "Held") != null, "The device ticked did not connect: " + string.Join(", ", radio.Calls));
 				return session;
 			};
@@ -798,7 +798,7 @@ namespace x360ce.Tests
 			// Unticked in the controller's list.
 			var unticked = Row(ud.InstanceGuid, MapTo.Controller1);
 			unticked.IsEnabled = false;
-			di(null, Game, null, DeviceRouting.Build(Game, new[] { unticked }, new PadSetting[0], new[] { ud }));
+			di(null, Game, IntPtr.Zero, DeviceRouting.Build(Game, new[] { unticked }, new PadSetting[0], new[] { ud }));
 			Assert.IsFalse(readers.ContainsKey(ud.InstanceGuid), "The engine did not let go of the device unticked.");
 			WaitUntil(() => Ended(first), "The device unticked did not let go of the machine.");
 			CollectionAssert.AreEqual(new[] { "Open EJT", "Close EJT" }, radio.Calls);
@@ -806,13 +806,13 @@ namespace x360ce.Tests
 			// Ticked again, then unticked on the Devices tab.
 			var second = tick();
 			ud.IsEnabled = false;
-			di(null, Game, null, DeviceRouting.Build(Game, new[] { Row(ud.InstanceGuid, MapTo.Controller1) }, new PadSetting[0], new[] { ud }));
+			di(null, Game, IntPtr.Zero, DeviceRouting.Build(Game, new[] { Row(ud.InstanceGuid, MapTo.Controller1) }, new PadSetting[0], new[] { ud }));
 			WaitUntil(() => Ended(second), "The device unticked on the Devices tab did not let go of the machine.");
 			ud.IsEnabled = true;
 
 			// Ticked again, then removed from the device list.
 			var third = tick();
-			di(null, Game, null, DeviceRouting.Build(Game, new UserSetting[0], new PadSetting[0], new UserDevice[0]));
+			di(null, Game, IntPtr.Zero, DeviceRouting.Build(Game, new UserSetting[0], new PadSetting[0], new UserDevice[0]));
 			WaitUntil(() => Ended(third), "The device removed did not let go of the machine.");
 
 			// Ticked again, then x360ce closes: the engine lets go of every device as it ends.
@@ -1262,12 +1262,12 @@ namespace x360ce.Tests
 			var di = EngineSteps.UpdateDiStates(helper);
 			helper._lastLargeMotor[0] = 255;
 			helper._lastSmallMotor[0] = 10;
-			di(null, Game, null, forced);
-			di(null, Game, null, forced);
+			di(null, Game, IntPtr.Zero, forced);
+			di(null, Game, IntPtr.Zero, forced);
 			helper._lastLargeMotor[0] = 0;
-			di(null, Game, null, forced);
+			di(null, Game, IntPtr.Zero, forced);
 			var off = Force(false);
-			di(null, Game, null, DeviceRouting.Build(Game, new[] { Row(ud.InstanceGuid, MapTo.Controller1, off) }, new[] { off }, new[] { ud }));
+			di(null, Game, IntPtr.Zero, DeviceRouting.Build(Game, new[] { Row(ud.InstanceGuid, MapTo.Controller1, off) }, new[] { off }, new[] { ud }));
 			CollectionAssert.AreEqual(new[] { "65535,2570 before read 1", "0,2570 before read 3", "0,0 before read 4" }, device.Given,
 				"The force was not given before the read, once each time it changed, and nought once the tab's force feedback was off.");
 			Assert.AreEqual(4, device.Reads);
@@ -1276,7 +1276,7 @@ namespace x360ce.Tests
 			var bytes = Allocations.FewestBytes(5, () =>
 			{
 				for (var i = 0; i < passes; i++)
-					di(null, Game, null, forced);
+					di(null, Game, IntPtr.Zero, forced);
 			});
 			Assert.IsTrue(bytes < passes, passes + " passes reading a plugin that takes force handed the collector " + bytes + " bytes.");
 		}

@@ -11,10 +11,10 @@ namespace x360ce.Tests
 	internal static class EngineSteps
 	{
 		/// <summary>The whole pass, <c>RefreshAll</c>: Steps 1 to 6 for the current game.</summary>
-		public delegate void Pass(DirectInput manager, System.Windows.Forms.NativeWindow window);
+		public delegate void Pass(DirectInput manager, System.IntPtr window);
 
 		/// <summary>Step 2, <c>UpdateDiStates</c>: reads the devices the routing maps.</summary>
-		public delegate void DiStates(DirectInput manager, UserGame game, System.Windows.Forms.NativeWindow window, DeviceRouting routing);
+		public delegate void DiStates(DirectInput manager, UserGame game, System.IntPtr window, DeviceRouting routing);
 
 		/// <summary>Step 3, <c>UpdateXiStates</c>: converts each routed row.</summary>
 		public delegate void XiStates(DeviceRouting routing);

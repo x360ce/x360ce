@@ -10,7 +10,7 @@ description: >-
 license: LGPL-3.0
 metadata:
   # The program writes its own version here when it installs this skill.
-  version: "4.32.25.0"
+  version: "4.33.78.0"
 ---
 
 # X360CE
@@ -139,15 +139,15 @@ it needs, and let them decide; do not look for a way around it.
    controller, `preset_apply` loads a preset, `input_wait` waits for the person to press or move something, and
    `input_log` lists every press and movement the engine read over some seconds, in order, to check what a device sends.
    In a list (Role `Grid`), `ui_set` on the grid with a row index selects that row, which the pages below show;
-   a row's check box, such as a mapped device's Enabled, is ticked with `ui_set` on `<grid>/rows/<n>/<column>` and
+   a row's check box, such as a mapped device's On, is ticked with `ui_set` on `<grid>/rows/<n>/<column>` and
    `true` or `false`; a row's button is pressed with `ui_invoke` on the same kind of path. `ui_read` on the grid
    lists its rows with these paths.
    A call that opens a window, such as a question before a preset fills a controller, answers as soon as the
    window waits, with its path and the buttons that answer it: read it with `ui_read` and that path, then press
    one with `ui_invoke`, and what you asked carries on. A file chooser or a system message box cannot be read
    through the door; the answer says so, and the person answers it.
-   **Mapping.** A device put on a controller for the first time has nothing mapped: the tab's Mapped devices grid
-   shows its `Map %`, and its boxes stay empty until `preset_apply` loads a preset or the boxes are set. Each box on
+   **Mapping.** A device put on a controller for the first time has nothing mapped: the tab's Selected device
+   grid (below the Mapped devices list) shows its `Mapped %`, and its boxes stay empty until `preset_apply` loads a preset or the boxes are set. Each box on
    the General page (Role `List`) holds the control of the device that works one part of the Xbox controller, such
    as `Axis 1` or `IAxis 2` (inverted), but `ui_set` cannot pick a control by that name. The door sets a box by a
    formula: `ui_set` its `… formula` check box to `true`, read the box, which now holds the row's mapping as a
@@ -200,7 +200,7 @@ again before calling it a fault.
   of each controller and Auto-Order. **Issues**: problems the program found, each with what to do and often a Fix
   button.
 - **Help**: the full help. Call `help` for it as Markdown; it is the authority on how a feature works.
-- **The globe** at the right end of the Game row (`LanguageButton`): the language of the window, in 11 languages. Names,
+- **The globe** at the right end of the Game row (`LanguageButton`): the language of the window, in 12 languages. Names,
   paths and `ui_find` stay in English whatever language is shown, so search in English; a value read from the screen,
   such as a label's text, may be in the person's language, and so are the words they see.
 
@@ -216,6 +216,9 @@ Work through these, reading each from the program rather than assuming it:
    only to the program in front. Map its `RawInput` row instead (`device_map` answers with its InstanceGuid), then
    take the `DirectInput` one off with controller 0; or point at **Use Raw Input** on the Issues tab, which does both
    and keeps the settings. Combining it with a wheel on one controller tab is fine.
+   Each keyboard and mouse is a `RawInput` row of its own only while the Options setting `RawInputKeyboardMouse`
+   ("Read each keyboard and mouse on its own (Raw Input)") is on, off by default, and is listed on the Devices page and, with
+   **Show System Devices** on, in the Add list; it is never hidden. Keys are read only while one is mapped, never recorded.
 3. The **Issues** tab. Find it with `ui_find` and `IssuesTabPage`, then read its list. Missing or broken ViGEmBus,
    a controller the game would see twice, a device that cannot be read: each row carries its remedy. Read a row
    before describing it.

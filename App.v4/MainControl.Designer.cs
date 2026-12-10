@@ -117,7 +117,6 @@ namespace x360ce.App
 			// 
 			// Pad1TabPage
 			// 
-			this.Pad1TabPage.ImageKey = "bullet_square_glass_grey.png";
 			this.Pad1TabPage.Location = new System.Drawing.Point(4, 23);
 			this.Pad1TabPage.Name = "Pad1TabPage";
 			this.Pad1TabPage.Padding = new System.Windows.Forms.Padding(0, 0, 8, 8);
@@ -127,7 +126,6 @@ namespace x360ce.App
 			// 
 			// Pad2TabPage
 			// 
-			this.Pad2TabPage.ImageKey = "bullet_square_glass_grey.png";
 			this.Pad2TabPage.Location = new System.Drawing.Point(4, 23);
 			this.Pad2TabPage.Name = "Pad2TabPage";
 			this.Pad2TabPage.Padding = new System.Windows.Forms.Padding(0, 0, 8, 8);
@@ -137,7 +135,6 @@ namespace x360ce.App
 			// 
 			// Pad3TabPage
 			// 
-			this.Pad3TabPage.ImageKey = "bullet_square_glass_grey.png";
 			this.Pad3TabPage.Location = new System.Drawing.Point(4, 23);
 			this.Pad3TabPage.Name = "Pad3TabPage";
 			this.Pad3TabPage.Padding = new System.Windows.Forms.Padding(0, 0, 8, 8);
@@ -147,7 +144,6 @@ namespace x360ce.App
 			// 
 			// Pad4TabPage
 			// 
-			this.Pad4TabPage.ImageKey = "bullet_square_glass_grey.png";
 			this.Pad4TabPage.Location = new System.Drawing.Point(4, 23);
 			this.Pad4TabPage.Name = "Pad4TabPage";
 			this.Pad4TabPage.Padding = new System.Windows.Forms.Padding(0, 0, 8, 8);

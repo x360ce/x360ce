@@ -193,7 +193,7 @@ namespace x360ce.App
 			this.EmulationToolStripMenuItem.CheckOnClick = true;
 			this.EmulationToolStripMenuItem.Name = "EmulationToolStripMenuItem";
 			this.EmulationToolStripMenuItem.Size = new System.Drawing.Size(173, 26);
-			this.EmulationToolStripMenuItem.Text = "Enable XInput";
+			this.EmulationToolStripMenuItem.Text = "Enable Emulation";
 			this.EmulationToolStripMenuItem.Click += new System.EventHandler(this.EmulationToolStripMenuItem_Click);
 			// 
 			// ExitToolStripMenuItem
@@ -218,12 +218,12 @@ namespace x360ce.App
 			this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
 			this.BackColor = System.Drawing.SystemColors.Control;
-			this.ClientSize = new System.Drawing.Size(1064, 897);
+			this.ClientSize = new System.Drawing.Size(1408, 792);
 			this.Controls.Add(this.LoadingLabel);
 			this.Controls.Add(this.MainStatusStrip);
 			this.Icon = global::x360ce.App.Properties.Resources.app;
 			this.KeyPreview = true;
-			this.MinimumSize = new System.Drawing.Size(1024, 908);
+			this.MinimumSize = new System.Drawing.Size(1368, 820);
 			this.Name = "MainForm";
 			this.Text = "TocaEdit Xbox 360 Controller Emulator Application";
 			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.MainForm_FormClosing);

@@ -61,6 +61,11 @@ $project = Join-Path $PSScriptRoot 'x360ce.Tests.csproj'
 & $msbuild $project -t:restore,build -p:Configuration=$Configuration -v:minimal -nologo
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 
+# The tests cannot reference x360ce 3, so building them does not build it, and every test of it would be skipped as not built.
+$v3 = Join-Path $root 'App.v3/x360ce.App.v3.csproj'
+& $msbuild $v3 -t:restore,build -p:Configuration=$Configuration -p:Platform=x64 -v:minimal -nologo
+if ($LASTEXITCODE -ne 0) { throw "x360ce 3 build failed." }
+
 # The adapter version must match the MSTest.TestAdapter PackageReference in the csproj.
 $version = ([xml](Get-Content $project)).Project.ItemGroup.PackageReference |
     Where-Object { $_.Include -eq 'MSTest.TestAdapter' } | Select-Object -ExpandProperty Version

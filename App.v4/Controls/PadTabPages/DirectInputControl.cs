@@ -8,6 +8,7 @@ using System.Linq;
 using x360ce.Engine;
 using x360ce.Engine.Data;
 using JocysCom.ClassLibrary.Controls;
+using JocysCom.ClassLibrary.Controls.Themes;
 
 namespace x360ce.App.Controls
 {
@@ -21,7 +22,6 @@ namespace x360ce.App.Controls
 			if (ControlsHelper.IsDesignMode(this))
 				return;
 			InitDirectInputTab();
-			DiObjectsDataGridView.AutoGenerateColumns = false;
 			DiObjectsDataGridView.CellFormatting += DiObjectsDataGridView_CellFormatting;
 		}
 
@@ -47,86 +47,125 @@ namespace x360ce.App.Controls
 		internal DataTable DiPovsTable;
 		DataTable DiEffectsTable;
 
+		/// <summary>The narrowest a value cell of the state lists is, at 100 %.</summary>
+		const int CellWidth = 33;
+
+		/// <summary>The lists of values read from the device: each is as wide as its columns.</summary>
+		DataGridView[] ValueGrids => new[] { DiAxisDataGridView, DiSlidersDataGridView, DiPovsDataGridView };
+
 		void InitDirectInputTab()
 		{
+			// The lists keep the columns their designer made, bound to the data by name. A list that made its own would put copies
+			// in their place as it is first shown, and the theme would give the copy of the first column its room a second time.
+			foreach (var grid in ValueGrids.Concat(new[] { DiEffectsDataGridView, DiObjectsDataGridView }))
+				grid.AutoGenerateColumns = false;
 			CreateAxisTable();
 			CreateSlidersTable();
 			CreatePovsTable();
 			CreateEffectsTable();
-			foreach (var grid in new[] { DiAxisDataGridView, DiSlidersDataGridView, DiPovsDataGridView })
+			DiButtonsDataGridView.Rows.Add("");
+			DiButtonsDataGridView.ClearSelection();
+			var room = FormsTheme.Pixels(FormsTheme.GridFirstColumnRoom);
+			foreach (var grid in ValueGrids)
 			{
-				// A heading stands as its values do: a number's at the right.
 				foreach (DataGridViewColumn column in grid.Columns)
-					column.HeaderCell.Style.Alignment = column.DefaultCellStyle.Alignment;
-				grid.FontChanged += StateGrid_AlignHeadings;
-				grid.CellStyleContentChanged += StateGrid_AlignHeadings;
-				// The grid sizes each column to its heading and its values (AllCells), and the room after the last column stays
-				// empty. A column grows to a longer value and keeps that width while the device stays, so values that change
-				// every frame never make the columns jump back and forth. The axis grid is as wide as its columns, so all its
-				// headings show; the other two share what it leaves.
+				{
+					// The theme keeps room before the first heading and its values; the same is kept after them, so they stay in the middle.
+					var first = column.Index == 0;
+					column.DefaultCellStyle = new DataGridViewCellStyle(column.DefaultCellStyle)
+					{
+						Alignment = DataGridViewContentAlignment.MiddleCenter,
+						Padding = first ? new Padding(0, 0, room, 0) : column.DefaultCellStyle.Padding,
+					};
+					column.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+					column.HeaderCell.Style.Padding = first ? new Padding(0, 0, room, 0) : new Padding(1, 0, 1, 0);
+				}
+				// A column grows to a longer value and keeps that width while the device stays, so values that change
+				// every frame never make the columns jump back and forth.
 				grid.ColumnWidthChanged += StateGrid_ColumnWidthChanged;
-				StateGrid_AlignHeadings(grid, EventArgs.Empty);
 			}
-			// Each time the list is laid out, as its columns change width or show, on the page shown or not.
-			DiAxisDataGridView.Layout += (sender, e) => FitAxisGrid();
-			FitAxisGrid();
+			// The pressed buttons stand under their heading.
+			DiButtonsColumn.DefaultCellStyle.Padding = new Padding(room, 0, 0, 0);
+			foreach (var grid in ValueGrids.Concat(new[] { DiButtonsDataGridView }))
+			{
+				grid.CellPainting += StateGrid_CellPainting;
+				// As its rows and columns arrive from the data, change size or show, and as the theme sets the heights: a list
+				// is not laid out again while it is held at its size.
+				grid.DataBindingComplete += (sender, e) => FitStateGrid((DataGridView)sender);
+				grid.RowsAdded += (sender, e) => FitStateGrid((DataGridView)sender);
+				grid.ColumnStateChanged += (sender, e) => FitStateGrid((DataGridView)sender);
+				grid.ColumnHeadersHeightChanged += (sender, e) => FitStateGrid((DataGridView)sender);
+				grid.RowHeightChanged += (sender, e) => FitStateGrid((DataGridView)sender);
+				FitStateGrid(grid);
+			}
+			ReleaseStateColumns();
 		}
 
 		void StateGrid_ColumnWidthChanged(object sender, DataGridViewColumnEventArgs e)
 		{
 			if (e.Column.MinimumWidth < e.Column.Width)
 				e.Column.MinimumWidth = e.Column.Width;
-			if (sender == DiAxisDataGridView)
-				FitAxisGrid();
+			FitStateGrid((DataGridView)sender);
 		}
 
 		/// <summary>
-		/// Makes the axis list at least as wide as its columns and its frame: the table sizes its column to the list, which
-		/// a list does not measure by its columns itself, so all eight headings show and the other lists share what it leaves.
+		/// Holds a list at the height of its heading and rows, and a list of values at the width of its columns: the table sizes
+		/// its cell to the list, which a list does not measure by its columns and rows itself. The pressed buttons are as wide as
+		/// the room the others leave.
 		/// </summary>
-		void FitAxisGrid()
+		void FitStateGrid(DataGridView grid)
 		{
-			var grid = DiAxisDataGridView;
-			var width = grid.Columns.Cast<DataGridViewColumn>().Where(x => x.Visible).Sum(x => x.Width)
-				+ (grid.RowHeadersVisible ? grid.RowHeadersWidth : 0) + grid.Width - grid.ClientSize.Width;
-			if (grid.MinimumSize.Width == width)
+			var size = new System.Drawing.Size(
+				grid == DiButtonsDataGridView ? 0 : grid.Columns.GetColumnsWidth(DataGridViewElementStates.Visible),
+				grid.ColumnHeadersHeight + grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible));
+			if (grid.MinimumSize == size)
 				return;
-			grid.MinimumSize = new System.Drawing.Size(width, 0);
-			grid.Parent?.PerformLayout(grid, nameof(MinimumSize));
+			// A width of nothing is no limit.
+			grid.MaximumSize = System.Drawing.Size.Empty;
+			grid.MinimumSize = size;
+			grid.MaximumSize = size;
+			grid.Parent?.PerformLayout(grid, nameof(grid.MinimumSize));
 		}
 
 		/// <summary>Lets the state grids' columns fit the next device's values, narrower ones too.</summary>
 		void ReleaseStateColumns()
 		{
-			foreach (var grid in new[] { DiAxisDataGridView, DiSlidersDataGridView, DiPovsDataGridView })
+			var width = FormsTheme.Pixels(CellWidth);
+			foreach (var grid in ValueGrids)
 				foreach (DataGridViewColumn column in grid.Columns)
-					column.MinimumWidth = 2;
+					column.MinimumWidth = width;
 		}
 
 		/// <summary>
-		/// Ends a number's heading where its values end: as far in from the right as Windows draws a value, the room it keeps
-		/// beside its text. Measured again when the grid's font or padding changes; measured on a device context, as Windows
-		/// measures a cell, since without one Windows Forms measures every text with that room.
+		/// Draws a value in its own grey cell, a pixel clear of the cells beside and below it, so each list reads as separate
+		/// cells. A selected cell looks as the others: there is nothing to pick here.
 		/// </summary>
-		void StateGrid_AlignHeadings(object sender, EventArgs e)
+		/// <remarks>
+		/// No gap at the list's own edge: its cells end where its heading does, so its four rounded corners are alike.
+		/// </remarks>
+		void StateGrid_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
 		{
+			if (e.RowIndex < 0 || e.ColumnIndex < 0)
+				return;
 			var grid = (DataGridView)sender;
-			var table = grid.DataSource as DataTable;
-			var line = new System.Drawing.Size(int.MaxValue, int.MaxValue);
-			using (var bitmap = new System.Drawing.Bitmap(1, 1))
-			using (var g = System.Drawing.Graphics.FromImage(bitmap))
-				foreach (DataGridViewColumn column in grid.Columns)
-				{
-					if (table?.Columns[column.DataPropertyName]?.DataType != typeof(int))
-						continue;
-					var font = column.InheritedStyle.Font;
-					var value = TextRenderer.MeasureText(g, "0", font, line, TextFormatFlags.Default).Width;
-					var text = TextRenderer.MeasureText(g, "0", font, line, TextFormatFlags.NoPadding).Width;
-					var header = grid.ColumnHeadersDefaultCellStyle.Padding;
-					var padding = new Padding(header.Left, header.Top, (value - text) / 2, header.Bottom);
-					if (column.HeaderCell.Style.Padding != padding)
-						column.HeaderCell.Style.Padding = padding;
-				}
+			var box = e.CellBounds;
+			using (var gap = new System.Drawing.SolidBrush(FormsTheme.GetColor("BackgroundLight")))
+				e.Graphics.FillRectangle(gap, box);
+			if (box.Right < grid.ClientSize.Width)
+				box.Width--;
+			if (box.Bottom < grid.ClientSize.Height)
+				box.Height--;
+			using (var cell = new System.Drawing.SolidBrush(FormsTheme.GetColor("BackgroundDark")))
+				e.Graphics.FillRectangle(cell, box);
+			var flags = TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+			if (e.CellStyle.Alignment == DataGridViewContentAlignment.MiddleCenter)
+				flags |= TextFormatFlags.HorizontalCenter;
+			// Across, the room the list measures a value by: the whole cell inside its padding, which holds the room the theme
+			// keeps before a list's first column. The pixel kept clear at its right is not taken from the text, so a value its
+			// column is wide enough for is never cut, and one it is not ends in "..." and is read whole in the list's tooltip.
+			box = System.Drawing.Rectangle.FromLTRB(e.CellBounds.Left + e.CellStyle.Padding.Left, box.Top, e.CellBounds.Right - e.CellStyle.Padding.Right, box.Bottom);
+			TextRenderer.DrawText(e.Graphics, e.FormattedValue as string, e.CellStyle.Font, box, e.CellStyle.ForeColor, flags);
+			e.Handled = true;
 		}
 
 		/// <summary>
@@ -171,7 +210,7 @@ namespace x360ce.App.Controls
 			if (oldButtons != buttonsText)
 			{
 				oldButtons = buttonsText;
-				DiButtonsTextBox.Text = buttonsText;
+				DiButtonsDataGridView.Rows[0].Cells[0].Value = buttonsText;
 			}
 		}
 
@@ -298,31 +337,26 @@ namespace x360ce.App.Controls
 
 		#region POVs Table
 
+		/// <summary>Two hats to a row, each value beside the number of its hat.</summary>
 		void CreatePovsTable()
 		{
 			DiPovsTable = new DataTable();
 			// http://msdn.microsoft.com/en-us/library/windows/desktop/bb151904%28v=vs.85%29.aspx
 			DiPovsTable.Columns.Add("POV", typeof(string));
 			DiPovsTable.Columns.Add("M", typeof(int));
-			DiPovsTable.Columns.Add("A", typeof(int));
-			DiPovsTable.Rows.Add(DiPovsTable.NewRow());
-			DiPovsTable.Rows.Add(DiPovsTable.NewRow());
-			DiPovsTable.Rows[0][0] = "0";
-			DiPovsTable.Rows[1][0] = "1";
+			DiPovsTable.Columns.Add("POV2", typeof(string));
+			DiPovsTable.Columns.Add("M2", typeof(int));
+			DiPovsTable.Rows.Add("0", DBNull.Value, "2", DBNull.Value);
+			DiPovsTable.Rows.Add("1", DBNull.Value, "3", DBNull.Value);
 			DiPovsDataGridView.DataBindingComplete += DataGridView_DataBindingComplete;
 			DiPovsDataGridView.DataSource = DiPovsTable;
 		}
 
 		void UpdatePovsTable(JoystickState state)
 		{
-			if (oldState.PointOfViewControllers[0] != state.PointOfViewControllers[0])
-				DiPovsTable.Rows[0][1] = state.PointOfViewControllers[0];
-			if (oldState.PointOfViewControllers[1] != state.PointOfViewControllers[1])
-				DiPovsTable.Rows[0][2] = state.PointOfViewControllers[1];
-			if (oldState.PointOfViewControllers[2] != state.PointOfViewControllers[2])
-				DiPovsTable.Rows[1][1] = state.PointOfViewControllers[2];
-			if (oldState.PointOfViewControllers[3] != state.PointOfViewControllers[3])
-				DiPovsTable.Rows[1][2] = state.PointOfViewControllers[3];
+			for (int i = 0; i < 4; i++)
+				if (oldState.PointOfViewControllers[i] != state.PointOfViewControllers[i])
+					DiPovsTable.Rows[i % 2][i < 2 ? 1 : 3] = state.PointOfViewControllers[i];
 		}
 
 		#endregion
@@ -466,18 +500,6 @@ namespace x360ce.App.Controls
 					//addAction(actions, v, "Axis", axisNum);
 				}
 			}
-
-			//bool[] buttons = newState.Buttons;
-			//var buttonsText = "";
-			//if (buttons != null)
-			//{
-			//	var ids = new List<string>();
-			//	for (int i = 0; i < buttons.Length; i++)
-			//		if (buttons[i])
-			//			ids.Add(i.ToString("00"));
-			//	buttonsText = string.Join(" ", ids);
-			//}
-			//ControlsHelper.SetText(DiButtonsTextBox, buttonsText);
 
 			// Point of view buttons
 			int[] dPad = newState.PointOfViewControllers;

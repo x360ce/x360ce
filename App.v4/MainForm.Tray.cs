@@ -92,6 +92,8 @@ namespace x360ce.App
 		{
 			var o = SettingsManager.Options;
 			EmulationToolStripMenuItem.Checked = o.XInputEnabled;
+			// The menu's own black check cannot be seen in the dark theme, so a green one stands in its place while it is on.
+			EmulationToolStripMenuItem.Image = o.XInputEnabled ? Properties.Resources.check_32x32 : null;
 			EmulationToolStripMenuItem.ShortcutKeyDisplayString = o.EmulationHotkeyEnabled ? o.EmulationHotkey : null;
 		}
 
@@ -99,6 +101,55 @@ namespace x360ce.App
 		{
 			SettingsManager.Options.XInputEnabled = EmulationToolStripMenuItem.Checked;
 		}
+
+		#region Emulation status
+
+		ToolStripStatusLabel EmulationStatusLabel;
+
+		/// <summary>Adds the clickable "Emulation: ON | OFF" label to the status bar. It follows the same switch as the tray item and the Options page.</summary>
+		void InitEmulationStatus()
+		{
+			if (EmulationStatusLabel != null)
+				return;
+			EmulationStatusLabel = new ToolStripStatusLabel
+			{
+				Name = nameof(EmulationStatusLabel),
+				IsLink = false,
+				BorderSides = ToolStripStatusLabelBorderSides.Left,
+				Padding = new Padding(4, 0, 4, 0),
+			};
+			EmulationStatusLabel.Click += (s, e) =>
+				SettingsManager.Options.XInputEnabled = !SettingsManager.Options.XInputEnabled;
+			MainStatusStrip.Items.Add(EmulationStatusLabel);
+			SettingsManager.Options.PropertyChanged += (s, e) =>
+			{
+				if (e.PropertyName != nameof(Options.XInputEnabled))
+					return;
+				// Asked of the thread: the form's own InvokeRequired is false while it has no handle.
+				if (JocysCom.ClassLibrary.Controls.ControlsHelper.InvokeRequired)
+					JocysCom.ClassLibrary.Controls.ControlsHelper.BeginInvoke(() =>
+					{
+						if (!IsDisposed)
+							UpdateEmulationStatus();
+					});
+				else
+					UpdateEmulationStatus();
+			};
+			UpdateEmulationStatus();
+		}
+
+		/// <summary>Green ON or red OFF, in the theme's chart colours, which both themes keep readable.</summary>
+		void UpdateEmulationStatus()
+		{
+			var on = SettingsManager.Options.XInputEnabled;
+			EmulationStatusLabel.Text = on
+				? UiLanguage.T("MainForm.EmulationStatusOn", "Emulation: ON")
+				: UiLanguage.T("MainForm.EmulationStatusOff", "Emulation: OFF");
+			EmulationStatusLabel.ForeColor = on ? AppHelper.VirtualOutputColor : AppHelper.ChartCurveColor;
+			EmulationStatusLabel.ToolTipText = UiLanguage.T("MainForm.EmulationStatusTip", "Click to switch the emulated controllers on or off.");
+		}
+
+		#endregion
 
 
 		#region Minimize / Restore
