@@ -20,6 +20,36 @@ namespace x360ce.Tests
 	[TestClass]
 	public class FormsThemeTest
 	{
+		[TestMethod]
+		[Description("A tab strip whose chosen tab is past the last one counted paints without a crash")]
+		public void A_strip_paints_while_its_chosen_tab_is_being_taken_off()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var tabs = new TabControl { Size = new Size(300, 100) })
+				{
+					tabs.TabPages.Add("One");
+					tabs.TabPages.Add("Two");
+					Assert.AreNotEqual(IntPtr.Zero, tabs.Handle);
+					tabs.SelectedIndex = 1;
+					// As a strip is part way through losing a page: counted off already, still chosen by Windows.
+					var count = typeof(TabControl).GetField("tabPageCount", BindingFlags.NonPublic | BindingFlags.Instance);
+					count.SetValue(tabs, 1);
+					try
+					{
+						var paint = typeof(FormsTheme).GetMethod("Tabs_Paint", BindingFlags.NonPublic | BindingFlags.Static);
+						using (var bitmap = new Bitmap(tabs.Width, tabs.Height))
+						using (var g = Graphics.FromImage(bitmap))
+							paint.Invoke(null, new object[] { tabs, new PaintEventArgs(g, tabs.ClientRectangle) });
+					}
+					finally
+					{
+						count.SetValue(tabs, 2);
+					}
+				}
+			});
+		}
+
 		/// <summary>Runs the test on an interface thread and leaves the theme light afterwards.</summary>
 		static void OnUiThread(Action test)
 		{
