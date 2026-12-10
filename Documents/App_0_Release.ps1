@@ -220,6 +220,13 @@ function Find-VsTool {
 
 $msbuild = Find-VsTool -Pattern '**\Bin\MSBuild.exe' -Name 'MSBuild.exe'
 
+# The embedded signature check reads compiled files with PEReader. PowerShell 7 has it and
+# Windows PowerShell 5.1 does not, so there the copy beside MSBuild is loaded. Loaded here
+# so that a missing library stops the release before anything is removed or built.
+if (-not ("System.Reflection.PortableExecutable.PEReader" -as [type])) {
+    Add-Type -Path (Join-Path (Split-Path -Parent $msbuild) "System.Reflection.Metadata.dll")
+}
+
 # The installation which owns the MSBuild being used. Derived from that path rather
 # than looked up separately, so the tools checked here are certain to be the tools
 # the build then runs with.
