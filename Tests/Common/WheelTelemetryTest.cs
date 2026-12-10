@@ -53,6 +53,76 @@ namespace x360ce.Tests
 			return (int[])provider.GetType().GetProperty("BoundPorts").GetValue(provider);
 		}
 
+		static int FreePort()
+		{
+			using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp))
+			{
+				socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+				return ((IPEndPoint)socket.LocalEndPoint).Port;
+			}
+		}
+
+		/// <summary>A provider that listens on a port, started as the engine starts it: by its first read.</summary>
+		static IPluginWheelTelemetry StartProvider(int port)
+		{
+			var provider = TelemetryType().NewInstance();
+			((IPluginWheelTelemetrySettings)provider).Configure(port, false, 0);
+			var sample = WheelTelemetry.Neutral;
+			provider.TryReadTelemetry(ref sample);
+			return provider;
+		}
+
+		static bool Listens(IPluginWheelTelemetry provider, int port)
+		{
+			return SpinWait.SpinUntil(() => BoundPorts(provider).Contains(port), 5000);
+		}
+
+		[TestMethod, TestCategory("plugins"), TestCategory("critical"), Timeout(60000)]
+		[Description("A telemetry listener that replaces another at once, as while plugins load at start, gets its port")]
+		public void A_listener_that_replaces_another_gets_its_port()
+		{
+			var port = FreePort();
+			var provider = StartProvider(port);
+			try
+			{
+				Assert.IsTrue(Listens(provider, port), "The first listener did not open its port.");
+				for (var i = 0; i < 5; i++)
+				{
+					((IDisposable)provider).Dispose();
+					provider = StartProvider(port);
+					Assert.IsTrue(Listens(provider, port), "The listener that replaced another never opened its port: "
+						+ ((IPluginWheelTelemetrySettings)provider).PortStatus);
+				}
+			}
+			finally
+			{
+				((IDisposable)provider).Dispose();
+			}
+		}
+
+		[TestMethod, TestCategory("plugins"), TestCategory("critical"), Timeout(60000)]
+		[Description("A telemetry port another program holds is opened once that program lets it go")]
+		public void A_port_in_use_is_opened_once_it_is_free()
+		{
+			var other = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+			other.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+			var port = ((IPEndPoint)other.LocalEndPoint).Port;
+			var provider = StartProvider(port);
+			try
+			{
+				var settings = (IPluginWheelTelemetrySettings)provider;
+				Assert.IsTrue(SpinWait.SpinUntil(() => (settings.PortStatus ?? "").Contains("in use"), 5000), "The port in use was not reported.");
+				other.Close();
+				Assert.IsTrue(Listens(provider, port), "The port was free, and never opened: " + settings.PortStatus);
+				Assert.IsFalse(settings.PortStatus.Contains("in use"), settings.PortStatus);
+			}
+			finally
+			{
+				other.Close();
+				((IDisposable)provider).Dispose();
+			}
+		}
+
 		static void WriteInt32(byte[] buf, int offset, int value)
 		{
 			Array.Copy(BitConverter.GetBytes(value), 0, buf, offset, 4);

@@ -1,5 +1,6 @@
-﻿## [4.33.77.0] - 2026-12-09
+﻿## [4.33.78.0] - 2026-12-10
 
+- Fixed: Game telemetry is received from the start, without ticking its box again.
 - Fixed: A rare crash while the window closes.
 - Fixed: The program no longer crashes while drawing the controller picture.
 - Fixed: Force feedback works again after a controller resets.
