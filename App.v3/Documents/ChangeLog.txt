@@ -1,5 +1,7 @@
-﻿## [3.13.11.0] - 2026-12-05
+﻿## [3.13.13.0] - 2026-12-10
 
+- Fixed: Mapping boxes can be changed for controllers mapped from the databases.
+- Fixed: A loaded preset keeps its mapping.
 - Fixed: Tabs on several rows are drawn whole.
 - Fixed: Every control shows the same dotted focus outline.
 - Fixed: Group boxes show their groove in the dark theme.

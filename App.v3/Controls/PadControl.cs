@@ -668,19 +668,23 @@ namespace x360ce.App.Controls
 
 		/// <summary>
 		/// With Map from controller databases ticked, the mapping boxes show the mapping x360ce's and SDL's controller
-		/// databases give the device, and cannot be changed: the library maps the controller from them itself. Unticked, they
-		/// can, and what they show is saved as the controller's own mapping.
+		/// databases give the device. They can always be changed: a change unticks it, and what the boxes show is saved as
+		/// the controller's own mapping (<see cref="SettingManager.SaveSetting(Control)"/>).
 		/// </summary>
 		/// <remarks>Shown again after the settings are read, which empty the boxes the file has no line for.</remarks>
 		void ShowSdlMapping()
 		{
-			var auto = AutoMapCheckBox.Checked;
+			if (!AutoMapCheckBox.Checked)
+				return;
 			var pad = string.Format("PAD{0}\\", ControllerIndex + 1);
 			var boxes = SettingsMap.Where(x => SettingName.IsMapping(x.Key.Substring(pad.Length))).ToArray();
-			if (auto)
+			var setting = AppHelper.GetAutoSetting(_device);
+			var values = setting == null ? null : PadSettingIni.MappingKeys(setting);
+			// Shown, not chosen by hand, so none of it is saved.
+			var disabled = SettingManager.Current.DisabledControls;
+			disabled.AddRange(boxes.Select(x => x.Value));
+			try
 			{
-				var setting = AppHelper.GetAutoSetting(_device);
-				var values = setting == null ? null : PadSettingIni.MappingKeys(setting);
 				foreach (var box in boxes)
 				{
 					var key = box.Key.Substring(pad.Length);
@@ -690,8 +694,11 @@ namespace x360ce.App.Controls
 					SettingManager.Current.ReadSettingTo(box.Value, key, value ?? "");
 				}
 			}
-			foreach (var box in boxes)
-				box.Value.Enabled = !auto;
+			finally
+			{
+				foreach (var box in boxes)
+					disabled.Remove(box.Value);
+			}
 		}
 
 		void AutoMapCheckBox_CheckedChanged(object sender, EventArgs e)
