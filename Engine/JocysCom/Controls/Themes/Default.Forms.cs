@@ -271,7 +271,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			{ "ForegroundSuccess", Color.FromArgb(0x00, 0x64, 0x00) },
 			{ "ForegroundLink", Color.FromArgb(0x00, 0x00, 0xFF) },
 			{ "ForegroundActive", Color.FromArgb(0x00, 0x64, 0x00) },
-			{ "ForegroundOutput", Color.FromArgb(0x00, 0x00, 0xFF) },
+			{ "ForegroundOutput", Color.FromArgb(0x00, 0x5F, 0xB8) },
 			{ "ForegroundCode", Color.FromArgb(0x00, 0x64, 0x00) },
 			{ "ForegroundCommand", Color.FromArgb(0x00, 0x5F, 0xB8) },
 			{ "ForegroundTab", Color.FromArgb(0x5A, 0x5A, 0x5A) },
@@ -285,7 +285,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			{ "ColorCurve", Color.FromArgb(0xFF, 0x00, 0x00) },
 		};
 
-		/// <summary>The colour of a WPF theme key in the theme in use; a key the dark file lacks, as the four state colours, takes the light colour; without the key, the fallback.</summary>
+		/// <summary>The colour of a WPF theme key in the theme in use; a key the dark file lacks, as the state colours, takes the light colour; without the key, the fallback.</summary>
 		static Color Themed(string key, Color fallback)
 		{
 			Color color;
@@ -1384,6 +1384,18 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		/// <summary>The rounding of a button's corners, a tab's top corners and a tab page's frame, as Default.xaml draws them, in device-independent pixels.</summary>
 		public const int CornerRadius = 4;
 
+		/// <summary>
+		/// The strength a disabled control’s face, pictures and check box are drawn at: Default.xaml’s DisabledOpacity. A program
+		/// that draws its own picture of something switched off draws it at this strength too.
+		/// </summary>
+		public const float DisabledOpacity = 0.5f;
+
+		/// <summary>The alpha of a colour drawn in full, or at <see cref="DisabledOpacity"/> over what is behind it while disabled.</summary>
+		static int Alpha(bool enabled)
+		{
+			return enabled ? 255 : (int)(255 * DisabledOpacity + 0.5f);
+		}
+
 		/// <summary>A size Default.xaml gives in device-independent pixels, in the pixels of the surface drawn on, as WPF scales it.</summary>
 		static float Dip(Graphics g, float value)
 		{
@@ -1624,9 +1636,9 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		const int RadioButtonDot = 8;
 
 		/// <summary>
-		/// Draws a check box or radio button as Default.xaml does, over what Windows Forms drew: from where the program's
-		/// padding ends, its box, then its text. Disabled, WPF draws the whole control at half strength and its box at half
-		/// that again.
+		/// Draws a check box or radio button as Default.xaml does, over what Windows Forms drew: from where the program’s
+		/// padding ends, its box, then its text. Disabled, the box is at half strength and the text in the colour of every
+		/// disabled text, as WPF draws them.
 		/// </summary>
 		static void CheckBox_Paint(object sender, PaintEventArgs e)
 		{
@@ -1656,34 +1668,56 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		}
 
 		/// <summary>
-		/// Draws Default.xaml's check box: a rounded box in the field colour, with its tick, or a square while it is neither on
-		/// nor off; or its radio button, round, with a dot. Its edge: under the mouse or with the focus,
-		/// the selection colour; at rest, the field edge colour while it is ticked, chosen or neither on nor off, and the check
-		/// box edge colour while it is not. Disabled, it is drawn at a quarter strength. Its rounding, tick and dot are drawn
-		/// larger by the scale of the text beside it.
+		/// Draws Default.xaml’s check box: a rounded box in the field colour, with its tick, or a square while it is neither on
+		/// nor off; or its radio button, round, with a dot. Its edge: under the mouse or with the focus, the selection colour;
+		/// at rest, ticked or not, the box edge colour (BorderCheck), as a box to type in has. Disabled, it is drawn as when
+		/// enabled and shown at half strength as a whole, as Default.xaml fades it, so its tick or dot takes the colour of every
+		/// disabled text. Its rounding, tick and dot are drawn larger by the scale of the text beside it.
 		/// </summary>
 		/// <param name="accent">Draws the accent check box instead: an edge in <c>ColorAccent</c>, filled with it and a white tick
 		/// while it is ticked.</param>
-		/// <param name="onField">The box stands on the field colour, its own, as in a grid's cell: not ticked, it keeps the field
-		/// edge, as a box to type in on it does, so it does not vanish into the cell.</param>
+		/// <param name="onField">The box stands on the field colour, its own, as in a grid’s cell: at rest, ticked or not, its edge
+		/// is grey (BackgroundDark), as a box to type in there has, so it does not vanish into the cell.</param>
 		static void DrawWpfCheck(Graphics g, Rectangle box, float size, CheckState check, bool round, bool hot, bool enabled, bool accent, bool onField = false)
 		{
-			var alpha = enabled ? 255 : 64;
+			if (!enabled)
+			{
+				if (box.Width < 1 || box.Height < 1)
+					return;
+				// The box as when enabled, on a layer as large and as fine as the surface, then shown at half strength, each of
+				// its pixels onto its own.
+				using (var layer = new Bitmap(box.Width, box.Height))
+				{
+					layer.SetResolution(g.DpiX, g.DpiY);
+					using (var lg = Graphics.FromImage(layer))
+						DrawWpfCheck(lg, new Rectangle(Point.Empty, box.Size), size, check, round, hot, true, accent, onField);
+					var state = g.Save();
+					g.InterpolationMode = InterpolationMode.NearestNeighbor;
+					g.PixelOffsetMode = PixelOffsetMode.Half;
+					using (var attributes = new ImageAttributes())
+					{
+						attributes.SetColorMatrix(new ColorMatrix { Matrix33 = DisabledOpacity });
+						g.DrawImage(layer, box, 0, 0, box.Width, box.Height, GraphicsUnit.Pixel, attributes);
+					}
+					g.Restore(state);
+				}
+				return;
+			}
 			var saved = Smooth(g);
 			var line = Line(g);
 			var radius = round ? box.Height / 2f : Dip(g, CheckBoxRadius) * size;
-			var edge = accent ? "ColorAccent" : hot ? "BackgroundDarkSelected" : check != CheckState.Unchecked || onField ? "BorderField" : "BorderCheck";
+			var edge = accent ? "ColorAccent" : hot ? "BackgroundDarkSelected" : onField ? "BackgroundDark" : "BorderCheck";
 			var ticked = accent && check != CheckState.Unchecked;
 			using (var face = RoundedRectangle(Inset(box, line / 2), radius))
 			{
 				var fill = ticked ? Themed("ColorAccent", SystemColors.Highlight) : Themed("BackgroundWhite", SystemColors.Window);
-				using (var brush = new SolidBrush(Color.FromArgb(alpha, fill)))
+				using (var brush = new SolidBrush(fill))
 					g.FillPath(brush, face);
-				using (var pen = new Pen(Color.FromArgb(alpha, Themed(edge, SystemColors.ControlLight)), line))
+				using (var pen = new Pen(Themed(edge, SystemColors.ControlLight), line))
 					g.DrawPath(pen, face);
 			}
 			var mark = ticked ? Color.White : Themed("ForegroundBlack", SystemColors.ControlText);
-			using (var brush = new SolidBrush(Color.FromArgb(alpha, mark)))
+			using (var brush = new SolidBrush(mark))
 			{
 				var scale = Dip(g, 1) * size;
 				if (round)
@@ -1876,10 +1910,13 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			TextRenderer.DrawText(g, label.Text, label.Font, face, label.Enabled ? label.ForeColor : DisabledText(), LabelTextFlags(label));
 		}
 
-		/// <summary>A colour at half strength over the one behind it, as WPF fades a disabled control's face.</summary>
-		static Color Half(Color color, Color behind)
+		/// <summary>A colour at <see cref="DisabledOpacity"/> over the one behind it, as WPF fades a disabled control’s face.</summary>
+		static Color Faded(Color color, Color behind)
 		{
-			return Color.FromArgb((color.R + behind.R) / 2, (color.G + behind.G) / 2, (color.B + behind.B) / 2);
+			return Color.FromArgb(
+				(int)(behind.R + (color.R - behind.R) * DisabledOpacity),
+				(int)(behind.G + (color.G - behind.G) * DisabledOpacity),
+				(int)(behind.B + (color.B - behind.B) * DisabledOpacity));
 		}
 
 		/// <summary>
@@ -2056,7 +2093,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var arrow = OpensList(button);
 			if (!button.Enabled && GetButtonLayout(button, e, out text, out image, out shifted))
 			{
-				using (var brush = new SolidBrush(Half(button.BackColor, behind)))
+				using (var brush = new SolidBrush(Faded(button.BackColor, behind)))
 				using (var face = RoundedRectangle(bounds, left, right, right, left))
 					g.FillPath(brush, face);
 				var place = image;
@@ -2064,7 +2101,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				if (shown != null && !place.IsEmpty)
 					using (var attributes = new ImageAttributes())
 					{
-						attributes.SetColorMatrix(new ColorMatrix { Matrix33 = 0.5f });
+						attributes.SetColorMatrix(new ColorMatrix { Matrix33 = DisabledOpacity });
 						g.DrawImage(shown, place, 0, 0, place.Width, place.Height, GraphicsUnit.Pixel, attributes);
 					}
 				if (arrow)
@@ -2096,13 +2133,14 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 					g.Clip = clip;
 				}
 			}
-			// The default button's line goes round the rounded face instead, in the colour Windows draws it in, so it runs on into
-			// the corners. Where the focus mark is shown it is the only mark, and under the mouse or pressed the face is lit to its
-			// edge, so there is no line.
+			// The default button’s line goes round the rounded face instead, so it runs on into the corners, in the grey text
+			// colour, as Default.xaml marks the button Enter presses: near the grey Windows draws it in, and it shows on the face
+			// in both themes. Where the focus mark is shown it is the only mark, and under the mouse or pressed the face is lit to
+			// its edge, so there is no line.
 			if (outlined && !ShowsFocus(button) && FaceColor(button) == button.BackColor)
 			{
 				var line = Line(g);
-				using (var pen = new Pen(SystemColors.WindowFrame, line))
+				using (var pen = new Pen(Themed("ForegroundGray", SystemColors.WindowFrame), line))
 				using (var path = RoundedRectangle(Inset(bounds, line / 2), left, right, right, left))
 					g.DrawPath(pen, path);
 			}
@@ -2371,7 +2409,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				var item = e.Item;
 				var on = (item as ToolStripButton)?.Checked == true || item.Pressed;
 				if (on || item.Selected)
-					FillFace(e.Graphics, item, Color.FromArgb(on && item.Enabled ? 255 : 128, Themed("BackgroundDarkSelected", SystemColors.ControlLight)), Line(e.Graphics));
+					FillFace(e.Graphics, item, Color.FromArgb(on ? Alpha(item.Enabled) : 128, Themed("BackgroundDarkSelected", SystemColors.ControlLight)), Line(e.Graphics));
 			}
 
 			protected override void OnRenderToolStripStatusLabelBackground(ToolStripItemRenderEventArgs e)
@@ -2498,7 +2536,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				using (var attributes = new ImageAttributes())
 				{
 					if (!item.Enabled)
-						attributes.SetColorMatrix(new ColorMatrix { Matrix33 = 0.5f });
+						attributes.SetColorMatrix(new ColorMatrix { Matrix33 = DisabledOpacity });
 					var key = item.ImageTransparentColor;
 					if (key != Color.Empty)
 						attributes.SetColorKey(key, key);
@@ -2535,7 +2573,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 					: item.Pressed ? "BackgroundDarkPressed"
 					: item.Selected ? "BackgroundDarkSelected"
 					: "BackgroundDark";
-				FillFace(g, item, Color.FromArgb(item.Enabled ? 255 : 128, Themed(key, SystemColors.ControlLight)), 0);
+				FillFace(g, item, Color.FromArgb(Alpha(item.Enabled), Themed(key, SystemColors.ControlLight)), 0);
 				return true;
 			}
 		}
@@ -3366,7 +3404,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				g.FillRectangle(brush, client);
 			var editable = combo.DropDownStyle == ComboBoxStyle.DropDown;
 			var hot = combo.Enabled && client.Contains(combo.PointToClient(Control.MousePosition));
-			var alpha = combo.Enabled ? 255 : 128;
+			var alpha = Alpha(combo.Enabled);
 			if (editable)
 				DrawFrame(g, client, combo);
 			var saved = Smooth(g);
@@ -3714,7 +3752,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		static Color SliderColor(TrackBar track, string key, Color fallback)
 		{
 			var color = Themed(key, fallback);
-			return track.Enabled ? color : Half(color, track.BackColor);
+			return track.Enabled ? color : Faded(color, track.BackColor);
 		}
 
 		/// <summary>The height of WPF's slider track, in device-independent pixels.</summary>
@@ -4380,7 +4418,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			var text = Themed("ForegroundBlack", SystemColors.ControlText);
 			if (!grid.Enabled)
 			{
-				fill = Half(fill, e.CellStyle.BackColor);
+				fill = Faded(fill, e.CellStyle.BackColor);
 				text = DisabledText();
 			}
 			var g = e.Graphics;
@@ -5118,7 +5156,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 				{
 					tg.SmoothingMode = SmoothingMode.AntiAlias;
 					tg.PixelOffsetMode = PixelOffsetMode.Half;
-					using (var brush = new SolidBrush(Color.FromArgb(buttons.Enabled ? 255 : 128, Themed("ForegroundBlack", SystemColors.ControlText))))
+					using (var brush = new SolidBrush(Color.FromArgb(Alpha(buttons.Enabled), Themed("ForegroundBlack", SystemColors.ControlText))))
 						tg.FillPolygon(brush, new[] { new PointF(0, height), new PointF(width, height), new PointF(width / 2, 0) });
 				}
 				g.DrawImageUnscaled(triangle, x, upTop);
@@ -5131,7 +5169,7 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 		static void DrawSpinButton(Graphics g, Control buttons, GraphicsPath face, bool hot, bool pressed)
 		{
 			var key = !buttons.Enabled ? "BackgroundDark" : hot && pressed ? "BackgroundDarkPressed" : hot ? "BackgroundDarkSelected" : "BackgroundDark";
-			using (var brush = new SolidBrush(Color.FromArgb(buttons.Enabled ? 255 : 128, Themed(key, SystemColors.ControlLight))))
+			using (var brush = new SolidBrush(Color.FromArgb(Alpha(buttons.Enabled), Themed(key, SystemColors.ControlLight))))
 				g.FillPath(brush, face);
 		}
 

@@ -256,8 +256,8 @@ namespace x360ce.Engine
 		/// <summary>The pictures <see cref="GetResourcePicture"/> loaded, by resource name.</summary>
 		static readonly Dictionary<string, System.Drawing.Bitmap> Pictures = new Dictionary<string, System.Drawing.Bitmap>();
 
-		/// <summary>The opacity a picture of something switched off is drawn at.</summary>
-		public const float DisabledOpacity = 0.5f;
+		/// <summary>The opacity a picture of something switched off is drawn at: the theme’s, as its disabled controls are drawn.</summary>
+		public const float DisabledOpacity = JocysCom.ClassLibrary.Controls.Themes.FormsTheme.DisabledOpacity;
 
 		/// <summary>A copy of an image at <see cref="DisabledOpacity"/>, for a control that shows an image rather than drawing one.</summary>
 		/// <remarks>

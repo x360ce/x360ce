@@ -199,7 +199,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("The line Windows Forms draws round the button that has the focus, or is its form's accept button, runs round the button's rounded corners in both themes, and a button without it has none")]
+		[Description("The line Windows Forms draws round the button that has the focus, or is its form’s accept button, runs round the button’s rounded corners in the grey text colour, so it shows on the face in both themes, and a button without it has none")]
 		public void The_default_button_outline_is_rounded_with_the_button()
 		{
 			OnUiThread(() =>
@@ -230,7 +230,7 @@ namespace x360ce.Tests
 						Application.DoEvents();
 						using (var picture = draw())
 						{
-							var line = SystemColors.WindowFrame.ToArgb();
+							var line = FormsTheme.GetColor("ForegroundGray").ToArgb();
 							Assert.AreEqual(line, picture.GetPixel(button.Width / 2, 0).ToArgb(), theme + ": the outline is not along the top edge.");
 							Assert.AreEqual(button.Parent.BackColor.ToArgb(), picture.GetPixel(0, 0).ToArgb(), theme + ": the outline is square, so it shows in the corner outside the rounded button.");
 							Assert.AreNotEqual(button.BackColor.ToArgb(), picture.GetPixel(1, 1).ToArgb(), theme + ": the outline does not turn into the corner: the face reaches it.");
@@ -545,7 +545,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("The dark field edge, which a ticked check box and one in a grid's cell are edged in, is the light theme's edge with its lightness inverted")]
+		[Description("The dark field edge is the light theme’s edge with its lightness inverted")]
 		public void Dark_field_edge_is_the_light_edge_with_its_lightness_inverted()
 		{
 			var light = FormsTheme.LightPalette["BorderField"];
@@ -556,7 +556,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("In the dark theme a check box that is not ticked has the field colour for its edge, so it shows no edge at rest; in the light theme it keeps the field edge")]
+		[Description("In the dark theme a check box has the field colour for its edge, ticked or not, so it shows no edge at rest; in the light theme it keeps the field edge")]
 		public void Dark_check_box_edge_at_rest_is_the_field_colour()
 		{
 			Assert.AreEqual(Hex(FormsTheme.Palette["BackgroundWhite"]), Hex(FormsTheme.Palette["BorderCheck"]), "The dark check box edge is not the field colour.");
@@ -564,7 +564,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("A check box's and a radio button's edge: at rest the field colour while not ticked in the dark theme, the field edge while ticked, and the selection colour with the focus, in both themes")]
+		[Description("A check box’s and a radio button’s edge, ticked or not: at rest the field colour in the dark theme and the field edge in the light one, and the selection colour with the focus, in both themes")]
 		public void Check_box_edge_follows_a_text_box_s()
 		{
 			OnUiThread(() =>
@@ -594,7 +594,7 @@ namespace x360ce.Tests
 							if (theme == ThemeType.Dark)
 								CheckEdge(button, BoxCentre(button), which + ", not ticked, at rest, against its own fill", problems);
 							SetTicked(button, true);
-							CheckEdge(button, palette["BorderField"], which + ", ticked, at rest", problems);
+							CheckEdge(button, rest, which + ", ticked, at rest", problems);
 							button.Focus();
 							if (!button.Focused)
 								problems.Add(which + " did not take the focus.");
@@ -645,7 +645,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("interface")]
-		[Description("A grid's check box has a text box's edge too: the selection colour in the current cell of the grid with the focus, and the field edge at rest, ticked or not, as the cell is the box's own colour and a box edged in it would not show")]
+		[Description("A grid’s check box has a text box’s edge too: the selection colour in the current cell of the grid with the focus, and grey at rest, ticked or not, as the cell is the box’s own colour and a box edged in it would not show")]
 		public void Grid_check_box_edge_follows_a_text_box_s()
 		{
 			OnUiThread(() =>
@@ -687,9 +687,9 @@ namespace x360ce.Tests
 							}
 							var expected = new[]
 							{
-								Tuple.Create(1, palette["BorderField"], "the ticked box at rest"),
+								Tuple.Create(1, palette["BackgroundDark"], "the ticked box at rest"),
 								Tuple.Create(0, palette["BackgroundDarkSelected"], "the box in the current cell of the grid with the focus"),
-								Tuple.Create(2, palette["BorderField"], "the box not ticked, at rest"),
+								Tuple.Create(2, palette["BackgroundDark"], "the box not ticked, at rest"),
 							};
 							foreach (var place in expected)
 							{

@@ -1,4 +1,8 @@
-﻿## [4.34.14.0] - 2026-12-11
+﻿## [4.35.1.0] - 2026-12-11
+
+- Changed: Check boxes and the default button’s outline are easier to see.
+
+## [4.34.14.0] - 2026-12-11
 
 - Fixed: An error report that could not be sent says why.
 - Fixed: A rare crash while drawing the tabs.
