@@ -991,6 +991,7 @@
 		{ "Key": "MainForm.MainStatusStrip.AccessibleName", "Source": "Status bar", "Text": "Barre d'état" },
 		{ "Key": "MainForm.MapOnceUnplugged", "Source": "Map a device on this tab only once that controller is unplugged.", "Text": "Ne mappez un périphérique sur cet onglet qu'une fois cette manette débranchée." },
 		{ "Key": "MainForm.MessageDelivered", "Source": "Message Delivered", "Text": "Message transmis" },
+		{ "Key": "MainForm.MessageNotSent", "Source": "Not sent: {0}", "Text": "Non envoyé : {0}" },
 		{ "Key": "MainForm.NewFileVersionAvailable", "Source": "New version of '{0}' file is available.", "Text": "Une nouvelle version du fichier « {0} » est disponible." },
 		{ "Key": "MainForm.NewFileVersionUpdate", "Source": "New version of this file is available:\r\n{0}\r\n\r\nOld version: {1}\r\nNew version: {2}\r\n\r\nDo you want to update this file?", "Text": "Une nouvelle version de ce fichier est disponible :\r\n{0}\r\n\r\nAncienne version : {1}\r\nNouvelle version : {2}\r\n\r\nVoulez-vous mettre à jour ce fichier ?" },
 		{ "Key": "MainForm.NoDeviceNoVirtual", "Source": "No mapped device and no virtual controller.", "Text": "Aucun périphérique mappé et aucune manette virtuelle." },

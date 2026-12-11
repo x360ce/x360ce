@@ -3652,9 +3652,11 @@ namespace JocysCom.ClassLibrary.Controls.Themes
 			g.Restore(saved);
 			// The chosen tab is marked while the strip has the keyboard focus and focus is being shown, as Default.xaml marks
 			// a TabItem: the theme's focus mark round the tab, over the line below it.
-			if (tabs.SelectedIndex >= 0)
+			// While a page is being taken off, Windows can still choose a tab past the last one counted.
+			var chosen = tabs.SelectedIndex;
+			if (chosen >= 0 && chosen < rects.Length)
 			{
-				var r = rects[tabs.SelectedIndex];
+				var r = rects[chosen];
 				var top = Math.Max(0, Math.Min(r.Y, r.Bottom - height));
 				DrawFocus(tabs, g, new Rectangle(r.X - offset, top, Math.Max(1, r.Width - gap), r.Bottom - top + (int)line), Themed("ForegroundBlack", SystemColors.ControlText));
 			}

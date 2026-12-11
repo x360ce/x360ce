@@ -222,21 +222,34 @@ namespace x360ce.Engine
 		/// <remarks>Loaded once: the four controller pages draw the same pictures.</remarks>
 		public static System.Drawing.Bitmap GetResourcePicture(string name)
 		{
-			lock (Pictures)
+			return GetOrLoad(Pictures, name, x => new System.Drawing.Bitmap(GetResourceStream(x)));
+		}
+
+		/// <summary>The value kept for a key, loaded the first time it is asked for and shared by every caller after.</summary>
+		/// <param name="cache">The values loaded so far; also the lock.</param>
+		/// <param name="key">What to load.</param>
+		/// <param name="load">Loads the value for a key.</param>
+		/// <remarks>
+		/// A lock lets its own thread back in: the interface thread can paint again while a picture is loading for a paint,
+		/// and that paint loads and keeps the picture first. The first value kept is the one everyone shares.
+		/// </remarks>
+		public static TValue GetOrLoad<TKey, TValue>(Dictionary<TKey, TValue> cache, TKey key, Func<TKey, TValue> load)
+			where TValue : class, IDisposable
+		{
+			lock (cache)
 			{
-				System.Drawing.Bitmap picture;
-				if (Pictures.TryGetValue(name, out picture))
-					return picture;
-				picture = new System.Drawing.Bitmap(GetResourceStream(name));
-				// A paint let in on this thread while the picture loaded may have kept it already: callers hold that one.
-				System.Drawing.Bitmap kept;
-				if (Pictures.TryGetValue(name, out kept))
+				TValue value;
+				if (cache.TryGetValue(key, out value))
+					return value;
+				value = load(key);
+				TValue first;
+				if (cache.TryGetValue(key, out first))
 				{
-					picture.Dispose();
-					return kept;
+					value.Dispose();
+					return first;
 				}
-				Pictures.Add(name, picture);
-				return picture;
+				cache.Add(key, value);
+				return value;
 			}
 		}
 

@@ -987,6 +987,7 @@
 		{ "Key": "MainForm.MainStatusStrip.AccessibleName", "Source": "Status bar", "Text": "상태 표시줄" },
 		{ "Key": "MainForm.MapOnceUnplugged", "Source": "Map a device on this tab only once that controller is unplugged.", "Text": "해당 컨트롤러의 연결을 해제한 후 이 탭에 장치를 매핑하세요." },
 		{ "Key": "MainForm.MessageDelivered", "Source": "Message Delivered", "Text": "메시지가 전달되었습니다" },
+		{ "Key": "MainForm.MessageNotSent", "Source": "Not sent: {0}", "Text": "보내지 못했습니다: {0}" },
 		{ "Key": "MainForm.NewFileVersionAvailable", "Source": "New version of '{0}' file is available.", "Text": "'{0}' 파일의 새 버전을 사용할 수 있습니다." },
 		{ "Key": "MainForm.NewFileVersionUpdate", "Source": "New version of this file is available:\r\n{0}\r\n\r\nOld version: {1}\r\nNew version: {2}\r\n\r\nDo you want to update this file?", "Text": "이 파일의 새 버전을 사용할 수 있습니다:\r\n{0}\r\n\r\n이전 버전: {1}\r\n새 버전: {2}\r\n\r\n이 파일을 업데이트하시겠습니까?" },
 		{ "Key": "MainForm.NoDeviceNoVirtual", "Source": "No mapped device and no virtual controller.", "Text": "매핑된 장치와 가상 컨트롤러가 없습니다." },

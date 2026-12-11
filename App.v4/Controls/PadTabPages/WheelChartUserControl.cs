@@ -71,7 +71,8 @@ namespace x360ce.App.Controls
 
 		Pen curvePen;
 		Pen gridPen;
-		Pen crossPen;
+		Pen anglePen;
+		Pen forcePen;
 		SolidBrush bandBrush;
 		SolidBrush dotBrush;
 		SolidBrush noteBrush;
@@ -176,10 +177,11 @@ namespace x360ce.App.Controls
 			curvePen.LineJoin = LineJoin.Round;
 			gridPen = new Pen(AppHelper.ChartLineColor, 1f);
 			// The angle is the reading and the force what the curve gives for it, coloured as the thumb charts colour their
-			// two values; the crosshair takes the force's colour.
+			// two values: each line of the crosshair takes the colour of the value it marks.
 			var forceColor = AppHelper.VirtualOutputColor;
 			var angleColor = AppHelper.DeviceInputColor;
-			crossPen = new Pen(forceColor, 1f);
+			anglePen = new Pen(angleColor, 1f);
+			forcePen = new Pen(forceColor, 1f);
 			ForceValueLabel.ForeColor = forceColor;
 			AngleValueLabel.ForeColor = angleColor;
 			bandBrush = new SolidBrush(Color.FromArgb(48, SystemColors.GrayText));
@@ -193,7 +195,8 @@ namespace x360ce.App.Controls
 		{
 			if (curvePen != null) curvePen.Dispose();
 			if (gridPen != null) gridPen.Dispose();
-			if (crossPen != null) crossPen.Dispose();
+			if (anglePen != null) anglePen.Dispose();
+			if (forcePen != null) forcePen.Dispose();
 			if (bandBrush != null) bandBrush.Dispose();
 			if (dotBrush != null) dotBrush.Dispose();
 			if (noteBrush != null) noteBrush.Dispose();
@@ -411,8 +414,8 @@ namespace x360ce.App.Controls
 			g.SetClip(new Rectangle(0, 0, w, h));
 			var x = (float)Math.Floor(XOf(position, w));
 			var y = (float)Math.Floor(YOf(curve.Force(position), h));
-			g.DrawLine(crossPen, x, 0f, x, h);
-			g.DrawLine(crossPen, 0f, y, w, y);
+			g.DrawLine(anglePen, x, 0f, x, h);
+			g.DrawLine(forcePen, 0f, y, w, y);
 			g.SmoothingMode = SmoothingMode.HighQuality;
 			var radius = 3f * ControlsHelper.DpiScale;
 			g.FillEllipse(dotBrush, x - radius + 0.5f, y - radius + 0.5f, radius * 2f, radius * 2f);

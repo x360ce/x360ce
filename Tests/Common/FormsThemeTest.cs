@@ -20,6 +20,36 @@ namespace x360ce.Tests
 	[TestClass]
 	public class FormsThemeTest
 	{
+		[TestMethod]
+		[Description("A tab strip whose chosen tab is past the last one counted paints without a crash")]
+		public void A_strip_paints_while_its_chosen_tab_is_being_taken_off()
+		{
+			Ui.OnUiThread(() =>
+			{
+				using (var tabs = new TabControl { Size = new Size(300, 100) })
+				{
+					tabs.TabPages.Add("One");
+					tabs.TabPages.Add("Two");
+					Assert.AreNotEqual(IntPtr.Zero, tabs.Handle);
+					tabs.SelectedIndex = 1;
+					// As a strip is part way through losing a page: counted off already, still chosen by Windows.
+					var count = typeof(TabControl).GetField("tabPageCount", BindingFlags.NonPublic | BindingFlags.Instance);
+					count.SetValue(tabs, 1);
+					try
+					{
+						var paint = typeof(FormsTheme).GetMethod("Tabs_Paint", BindingFlags.NonPublic | BindingFlags.Static);
+						using (var bitmap = new Bitmap(tabs.Width, tabs.Height))
+						using (var g = Graphics.FromImage(bitmap))
+							paint.Invoke(null, new object[] { tabs, new PaintEventArgs(g, tabs.ClientRectangle) });
+					}
+					finally
+					{
+						count.SetValue(tabs, 2);
+					}
+				}
+			});
+		}
+
 		/// <summary>Runs the test on an interface thread and leaves the theme light afterwards.</summary>
 		static void OnUiThread(Action test)
 		{
@@ -239,8 +269,8 @@ namespace x360ce.Tests
 		}
 
 		/// <summary>
-		/// The colour in the middle of the first cell's check box, where Default.xaml's CheckBoxCell puts it: 4 in from the
-		/// cell's left, as wide as the grid's text makes it, in the middle of the cell's height.
+		/// The colour in the middle of the first cell's check box, which the theme draws where Windows Forms would draw its
+		/// own and takes the click that ticks it: where the column's alignment and the cell's padding place it.
 		/// </summary>
 		static Color CheckBoxCentre(DataGridView grid)
 		{
@@ -249,8 +279,8 @@ namespace x360ce.Tests
 				grid.DrawToBitmap(bitmap, new Rectangle(Point.Empty, grid.Size));
 				var cell = grid.GetCellDisplayRectangle(0, 0, false);
 				Assert.IsFalse(cell.IsEmpty, "The grid shows no check box to look at.");
-				var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
-				return bitmap.GetPixel(cell.X + (int)Math.Round(4 * scale) + CheckBoxWidth(grid.Font) / 2, cell.Y + cell.Height / 2);
+				var box = grid.Rows[0].Cells[0].ContentBounds;
+				return bitmap.GetPixel(cell.X + box.X + box.Width / 2, cell.Y + box.Y + box.Height / 2);
 			}
 		}
 

@@ -180,6 +180,31 @@ namespace JocysCom.ClassLibrary.Controls
 				message.Headers.Add(name, value);
 		}
 
+		TextBox _sendErrorTextBox;
+
+		/// <summary>Shows the whole of why a report was not sent, in a box it can be copied from; null hides the box.</summary>
+		public void ShowSendError(string details)
+		{
+			if (_sendErrorTextBox == null)
+			{
+				if (details == null)
+					return;
+				_sendErrorTextBox = new TextBox
+				{
+					Name = "SendErrorTextBox",
+					AccessibleName = "Why the report was not sent",
+					Dock = DockStyle.Bottom,
+					Height = Themes.FormsTheme.Pixels(120),
+					Multiline = true,
+					ReadOnly = true,
+					ScrollBars = ScrollBars.Vertical,
+				};
+				Controls.Add(_sendErrorTextBox);
+			}
+			_sendErrorTextBox.Text = details;
+			_sendErrorTextBox.Visible = details != null;
+		}
+
 		public event EventHandler<EventArgs<List<MailMessage>>> SendMessages;
 		public event EventHandler ClearErrors;
 

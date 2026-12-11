@@ -34,8 +34,9 @@ namespace x360ce.App
 				// after a failed try sets the wake for when it may be sent (SleepUntilDue).
 				TasksTimer = new QueueTimer<CloudItem>(0, 0, scheduler);
 				TasksTimer.SynchronizingObject = null;
-				control.HandleCreated += (sender, e) => { TasksTimer.HasHandle = true; };
-				control.HandleDestroyed += (sender, e) => { TasksTimer.HasHandle = false; };
+				// The control can outlive the server, which StopServer lets go of.
+				control.HandleCreated += (sender, e) => { var timer = TasksTimer; if (timer != null) timer.HasHandle = true; };
+				control.HandleDestroyed += (sender, e) => { var timer = TasksTimer; if (timer != null) timer.HasHandle = false; };
 				TasksTimer.HasHandle = control.IsHandleCreated;
 				TasksTimer.DoWork += queueTimer_DoWork;
 				TasksTimer.Queue.ListChanged += Data_ListChanged;
@@ -80,10 +81,11 @@ namespace x360ce.App
 		}
 
 		/// <summary>Sends a message to the cloud, unless <see cref="OffReason"/> says it may not be sent.</summary>
-		public void Add<T>(CloudAction action, T[] items, Guid[] checksums = null)
+		/// <returns>The item queued, whose state tells how the sending went; null when nothing was queued.</returns>
+		public CloudItem Add<T>(CloudAction action, T[] items, Guid[] checksums = null)
 		{
 			if (OffReason != null)
-				return;
+				return null;
 			var message = new CloudMessage(action);
 			// Try to assign list.
 			message.Checksums = checksums;
@@ -98,13 +100,13 @@ namespace x360ce.App
 				{
 					message.UserDevices = message.UserDevices.Where(d => Plugins.PluginDevices.IsReadyForCloudUpload(d, manager)).ToArray();
 					if (message.UserDevices.Length == 0)
-						return;
+						return null;
 				}
 				if (message.UserSettings != null)
 				{
 					message.UserSettings = message.UserSettings.Where(s => Plugins.PluginDevices.IsSettingReadyForCloudUpload(s, manager)).ToArray();
 					if (message.UserSettings.Length == 0)
-						return;
+						return null;
 				}
 			}
 			message.UserComputers = items as UserComputer[];
@@ -119,6 +121,7 @@ namespace x360ce.App
 			var timer = TasksTimer;
 			if (timer != null)
 				OnQueue(() => timer.DoActionNow(item));
+			return item;
 		}
 
 		/// <summary>Sends what waits in the queue now.</summary>

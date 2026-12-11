@@ -79,6 +79,7 @@ namespace x360ce.Tests
 				var pads = SettingsManager.PadSettings.ItemsToArraySynchronized();
 				var devices = SettingsManager.UserDevices.ItemsToArraySynchronized();
 				var game = SettingsManager.CurrentGame;
+				var active = SettingsManager.ActiveGame;
 				var status = SettingsManager.Current.NotifySettingsStatus;
 				SettingsManager.Current.NotifySettingsStatus = count => { };
 				// A page adds its boxes to the settings map and nothing takes them out, so the boxes of a page built earlier in
@@ -122,7 +123,8 @@ namespace x360ce.Tests
 					SettingsManager.PadSettings.Items.Add(ps);
 					row.PadSettingChecksum = ps.PadSettingChecksum;
 					SettingsManager.CurrentGame = played;
-					x360ce.App.DInput.DeviceRouting.Refresh();
+					// The rows are read for the game emulated, whose routing this works out.
+					SettingsManager.UpdateActiveGame(played);
 					helper.CombinedXiConencted[0] = false;
 					helper.CombinedXiStates[0] = new SharpDX.XInput.State();
 					// What the row made, which its charts show, and what the controller is given, which the General tab shows.
@@ -229,6 +231,7 @@ namespace x360ce.Tests
 					states.CopyTo(helper.CombinedXiStates, 0);
 					connected.CopyTo(helper.CombinedXiConencted, 0);
 					SettingsManager.CurrentGame = game;
+					SettingsManager.UpdateActiveGame(active);
 					SettingsManager.UserSettings.Items.Clear();
 					foreach (var item in settings)
 						SettingsManager.UserSettings.Items.Add(item);

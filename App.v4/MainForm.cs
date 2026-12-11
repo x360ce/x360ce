@@ -2214,9 +2214,7 @@ namespace x360ce.App
 		{
 			win = new Forms.ErrorReportForm();
 			ControlsHelper.CheckTopMost(win);
-			// In pixels at 100%, so enlarged with the screen as the window's own sizes are.
-			win.Width = Math.Min(JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(1450),
-				Screen.FromControl(this).WorkingArea.Width - JocysCom.ClassLibrary.Controls.Themes.FormsTheme.Pixels(200));
+			sentReport = null;
 			// Suspend displaying cloud queue results, because ShowDialog locks UI upates in the back.
 			Global.DHelper.Stop();
 			FormEventsEnabled = false;
@@ -2224,7 +2222,7 @@ namespace x360ce.App
 			win.ErrorReportPanel.SendMessages += ErrorReportPanel_SendMessages;
 			win.ErrorReportPanel.ClearErrors += ErrorReportPanel_ClearErrors;
 			Global.CloudClient.TasksTimer.Queue.ListChanged += Queue_ListChanged;
-			var result = win.ShowDialog();
+			var result = win.ShowDialog(this);
 			Global.CloudClient.TasksTimer.Queue.ListChanged -= Queue_ListChanged;
 			win.ErrorReportPanel.SendMessages -= ErrorReportPanel_SendMessages;
 			win.ErrorReportPanel.ClearErrors -= ErrorReportPanel_ClearErrors;
@@ -2241,20 +2239,43 @@ namespace x360ce.App
 			ClearErrors();
 		}
 
+		/// <summary>The report last sent from the error report window.</summary>
+		private CloudItem sentReport;
+
 		private void Queue_ListChanged(object sender, ListChangedEventArgs e)
 		{
 			var w = win;
-			var q = Global.CloudClient.TasksTimer.Queue;
-			if (win != null && q != null)
-			{
-				var item = q.FirstOrDefault(x => x.Action == CloudAction.SendMailMessage);
+			var item = sentReport;
+			if (w != null && item != null)
 				Invoke(new Action(() =>
 				{
-					win.ErrorReportPanel.StatusLabel.Text = item == null
-						? UiLanguage.T("MainForm.MessageDelivered", "Message Delivered")
-						: UiLanguage.T("MainForm.Sending", "Sending...");
+					w.ErrorReportPanel.StatusLabel.Text = SendStatus(item);
+					w.ErrorReportPanel.ShowSendError(SendError(item));
 				}));
+		}
+
+		/// <summary>The whole error of a report that has not gone, or null.</summary>
+		internal static string SendError(CloudItem item)
+		{
+			var failed = item.State == CloudState.Stopped || item.State == CloudState.Error;
+			return failed ? item.Error?.ToString() : null;
+		}
+
+		/// <summary>What the error report window says about a report: on its way, delivered, or why it was not sent.</summary>
+		internal static string SendStatus(CloudItem item)
+		{
+			if (item.State == CloudState.Done)
+				return UiLanguage.T("MainForm.MessageDelivered", "Message Delivered");
+			// Stopped, or waiting to be tried again: either way it has not gone, so the reason is shown.
+			if (item.State == CloudState.Stopped || item.State == CloudState.Error)
+			{
+				// One line beside the buttons; the box under them holds all of it.
+				var reason = item.Error?.Message.Split('\r', '\n')[0] ?? "";
+				if (reason.Length > 80)
+					reason = reason.Substring(0, 80) + "…";
+				return string.Format(UiLanguage.T("MainForm.MessageNotSent", "Not sent: {0}"), reason);
 			}
+			return UiLanguage.T("MainForm.Sending", "Sending...");
 		}
 
 		private void ErrorReportPanel_SendMessages(object sender, JocysCom.ClassLibrary.EventArgs<List<System.Net.Mail.MailMessage>> e)
@@ -2267,13 +2288,9 @@ namespace x360ce.App
 				return;
 			}
 			control.StatusLabel.Text = UiLanguage.T("MainForm.Sending", "Sending...");
-			// Run cloud operation on a separate thread so that it won't freeze the app.
-			Task.Run(new Action(() =>
-			{
-				var messages = e.Data.Select(x => new MailMessageSerializable(x)).ToArray();
-				var xml = JocysCom.ClassLibrary.Runtime.Serializer.SerializeToXmlString(messages.First());
-				Global.CloudClient.Add(CloudAction.SendMailMessage, messages);
-			}));
+			// The queue sends it on a thread of its own.
+			var messages = e.Data.Select(x => new MailMessageSerializable(x)).ToArray();
+			sentReport = Global.CloudClient.Add(CloudAction.SendMailMessage, messages);
 		}
 
 		private FileSystemWatcher errorsWatcher;
@@ -2498,8 +2515,9 @@ namespace x360ce.App
 				// Cancel reporting error.
 				e.Cancel = true;
 			GetActiveControl(this, out var activeControl, out var activePath);
-			// Add path to current control to help with error fixing.
-			e.Exception.Data.Add("ActiveControlPath", activePath);
+			// Add path to current control to help with error fixing. Set rather than added, because the same
+			// exception can be written more than once, and adding it again throws.
+			e.Exception.Data["ActiveControlPath"] = activePath;
 		}
 
 		public static void GetActiveControl(Control control, out Control activeControl, out string activePath)

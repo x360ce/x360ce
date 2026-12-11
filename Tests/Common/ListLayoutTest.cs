@@ -12,6 +12,7 @@ using System.Linq;
 using System.Windows.Forms;
 using x360ce.App.Controls;
 using x360ce.App.Forms;
+using x360ce.App.Plugins;
 using x360ce.Engine;
 
 namespace x360ce.Tests
@@ -66,17 +67,29 @@ namespace x360ce.Tests
 			var report = new List<string>();
 			var faults = new List<string>();
 			var grids = 0;
-			ButtonIconTest.OnEverySurface(Surfaces, (form, when) =>
+			// The list of plugins is looked at empty, as when this test runs alone: other tests leave their plugin manager
+			// behind. Its rows cannot be measured here, because the test host runs without the visual styles the program asks
+			// for, and Windows Forms then draws a smaller check box, under which the theme's box hangs over its cell's edge.
+			var plugins = PluginManager.Current;
+			PluginManager.Current = null;
+			try
 			{
-				foreach (var grid in ButtonIconTest.All(form).OfType<DataGridView>().ToList())
+				ButtonIconTest.OnEverySurface(Surfaces, (form, when) =>
 				{
-					grids++;
-					ShowWhereItStands(grid);
-					var name = when + " " + ButtonIconTest.Path(grid);
-					CheckTitles(grid, name, report, faults);
-					CheckFirstColumn(grid, name, report, faults);
-				}
-			});
+					foreach (var grid in ButtonIconTest.All(form).OfType<DataGridView>().ToList())
+					{
+						grids++;
+						ShowWhereItStands(grid);
+						var name = when + " " + ButtonIconTest.Path(grid);
+						CheckTitles(grid, name, report, faults);
+						CheckFirstColumn(grid, name, report, faults);
+					}
+				});
+			}
+			finally
+			{
+				PluginManager.Current = plugins;
+			}
 			foreach (var line in report)
 				TestContext.WriteLine(line);
 			Assert.IsTrue(grids > 0, "No list was found to look at.");

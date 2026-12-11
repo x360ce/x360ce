@@ -202,8 +202,12 @@ namespace JocysCom.ClassLibrary.Mail
 					// Enable TLS 1.1, 1.2 and 1.3
 					var Tls11 = 0x0300; //   768
 					var Tls12 = 0x0C00; //  3072
+					var Tls13 = 0x3000; // 12288
+					// A .NET Framework before 4.8 does not know TLS 1.3 and refuses the value.
+					if (!Enum.IsDefined(typeof(SecurityProtocolType), Tls13))
+						Tls13 = 0;
 #pragma warning disable SYSLIB0014 // ServicePointManager is obsolete on modern .NET but required for net48.
-					ServicePointManager.SecurityProtocol |= (SecurityProtocolType)(Tls11 | Tls12);
+					ServicePointManager.SecurityProtocol |= (SecurityProtocolType)(Tls11 | Tls12 | Tls13);
 #pragma warning restore SYSLIB0014
 				}
 				if (SmtpLocalAddress != IPAddress.Any || SmtpLocalPort > 0)

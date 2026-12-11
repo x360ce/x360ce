@@ -989,6 +989,7 @@
 		{ "Key": "MainForm.MainStatusStrip.AccessibleName", "Source": "Status bar", "Text": "ステータス バー" },
 		{ "Key": "MainForm.MapOnceUnplugged", "Source": "Map a device on this tab only once that controller is unplugged.", "Text": "そのコントローラーを取り外してから、このタブにデバイスを割り当ててください。" },
 		{ "Key": "MainForm.MessageDelivered", "Source": "Message Delivered", "Text": "メッセージを送信しました" },
+		{ "Key": "MainForm.MessageNotSent", "Source": "Not sent: {0}", "Text": "送信できませんでした: {0}" },
 		{ "Key": "MainForm.NewFileVersionAvailable", "Source": "New version of '{0}' file is available.", "Text": "'{0}' ファイルの新しいバージョンが利用可能です。" },
 		{ "Key": "MainForm.NewFileVersionUpdate", "Source": "New version of this file is available:\r\n{0}\r\n\r\nOld version: {1}\r\nNew version: {2}\r\n\r\nDo you want to update this file?", "Text": "このファイルの新しいバージョンが利用可能です:\r\n{0}\r\n\r\n旧バージョン: {1}\r\n新バージョン: {2}\r\n\r\nこのファイルを更新しますか?" },
 		{ "Key": "MainForm.NoDeviceNoVirtual", "Source": "No mapped device and no virtual controller.", "Text": "割り当てたデバイスも仮想コントローラーもありません。" },

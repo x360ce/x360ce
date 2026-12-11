@@ -1228,7 +1228,7 @@
             this.RemapAllButton.TabIndex = 0;
             this.RemapAllButton.Text = "Remap All";
             this.RemapAllButton.TextImageRelation = System.Windows.Forms.TextImageRelation.ImageBeforeText;
-            this.RemapAllButton.Padding = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            this.RemapAllButton.Padding = new System.Windows.Forms.Padding(5, 0, 3, 0);
             this.RemapAllButton.UseVisualStyleBackColor = true;
             this.RemapAllButton.Click += new System.EventHandler(this.RemapAllButton_Click);
             // 

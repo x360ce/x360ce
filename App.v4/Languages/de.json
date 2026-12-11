@@ -993,6 +993,7 @@
 		{ "Key": "MainForm.MainStatusStrip.AccessibleName", "Source": "Status bar", "Text": "Statusleiste" },
 		{ "Key": "MainForm.MapOnceUnplugged", "Source": "Map a device on this tab only once that controller is unplugged.", "Text": "Ordnen Sie auf dieser Registerkarte erst dann ein Gerät zu, wenn dieser Controller getrennt wurde." },
 		{ "Key": "MainForm.MessageDelivered", "Source": "Message Delivered", "Text": "Nachricht zugestellt" },
+		{ "Key": "MainForm.MessageNotSent", "Source": "Not sent: {0}", "Text": "Nicht gesendet: {0}" },
 		{ "Key": "MainForm.NewFileVersionAvailable", "Source": "New version of '{0}' file is available.", "Text": "Eine neue Version der Datei „{0}“ ist verfügbar." },
 		{ "Key": "MainForm.NewFileVersionUpdate", "Source": "New version of this file is available:\r\n{0}\r\n\r\nOld version: {1}\r\nNew version: {2}\r\n\r\nDo you want to update this file?", "Text": "Eine neue Version dieser Datei ist verfügbar:\r\n{0}\r\n\r\nAlte Version: {1}\r\nNeue Version: {2}\r\n\r\nMöchten Sie diese Datei aktualisieren?" },
 		{ "Key": "MainForm.NoDeviceNoVirtual", "Source": "No mapped device and no virtual controller.", "Text": "Kein zugeordnetes Gerät und kein virtueller Controller." },

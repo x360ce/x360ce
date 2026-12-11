@@ -201,5 +201,26 @@ namespace x360ce.Tests
 			StringAssert.Contains(source, "effectD == null && motorsRefused == MotorEffects.None)",
 				"A state that remembers a refusal starts clean on every force update, listing and disposing the device's effects.");
 		}
+
+		[TestMethod, TestCategory("force-feedback"), TestCategory("critical")]
+		[Description("Effects made on a device that was opened again, or held by an update that threw, are made again without being resumed first")]
+		public void A_lost_effect_is_made_again_without_being_resumed()
+		{
+			// Resume asks the device (Download, Status, Start) before the drop step. An effect the device lost fails there,
+			// the drop is never reached, and the device's note that it was held again stays, so every update failed at the
+			// same place. A device opened again, as an XInput reorder does, always sets that note.
+			var source = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "Engine", "Common", "ForceFeedbackState.cs"));
+			var start = source.IndexOf("public bool SetDeviceForces(");
+			var marked = source.IndexOf("interrupted = true;", start);
+			var resume = source.IndexOf("var restarted = heldAgain && !resend && (Resume(effectL) | Resume(effectR) | Resume(effectS) | Resume(effectD));", start);
+			Assert.IsTrue(resume > marked,
+				"Effects the update makes again are resumed first, so one the device lost fails before it is dropped.");
+			var other = source.IndexOf("if (effectsDevice != device)", start);
+			Assert.IsTrue(other > marked && other < resume,
+				"Effects made on another device are not made again before they are resumed.");
+			var otherBlock = source.Substring(other, source.IndexOf('}', other) - other);
+			StringAssert.Contains(otherBlock, "resend = true;", "Effects made on another device are kept.");
+			StringAssert.Contains(otherBlock, "effectsDevice = device;", "The device the effects are made on is not remembered.");
+		}
 	}
 }

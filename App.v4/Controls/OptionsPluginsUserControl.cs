@@ -21,7 +21,6 @@ namespace x360ce.App.Controls
 		public OptionsPluginsUserControl()
 		{
 			InitializeComponent();
-			AppHelper.AlignCheckBoxColumnsLeft(PluginsDataGridView);
 			// Scaled by the font once, after the designer's tables have resumed their layout: scaled in the designer, Windows
 			// Forms scales a table as it resumes and then again with the control. The mode first, as changing it clears the
 			// dimensions.
@@ -29,6 +28,7 @@ namespace x360ce.App.Controls
 			AutoScaleMode = AutoScaleMode.Font;
 			AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
 			ResumeLayout(false);
+			AppHelper.AlignCheckBoxColumnsLeft(PluginsDataGridView);
 			if (ControlsHelper.IsDesignMode(this))
 				return;
 			FormsTheme.IndentUnder(NoteLabel, AllowThirdPartyPluginsCheckBox);

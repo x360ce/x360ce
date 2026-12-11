@@ -989,6 +989,7 @@
 		{ "Key": "MainForm.MainStatusStrip.AccessibleName", "Source": "Status bar", "Text": "Durum çubuğu" },
 		{ "Key": "MainForm.MapOnceUnplugged", "Source": "Map a device on this tab only once that controller is unplugged.", "Text": "Bu sekmede bir cihazı yalnızca o denetleyici çıkarıldıktan sonra eşleyin." },
 		{ "Key": "MainForm.MessageDelivered", "Source": "Message Delivered", "Text": "İleti Teslim Edildi" },
+		{ "Key": "MainForm.MessageNotSent", "Source": "Not sent: {0}", "Text": "Gönderilmedi: {0}" },
 		{ "Key": "MainForm.NewFileVersionAvailable", "Source": "New version of '{0}' file is available.", "Text": "'{0}' dosyasının yeni sürümü kullanılabilir." },
 		{ "Key": "MainForm.NewFileVersionUpdate", "Source": "New version of this file is available:\r\n{0}\r\n\r\nOld version: {1}\r\nNew version: {2}\r\n\r\nDo you want to update this file?", "Text": "Bu dosyanın yeni sürümü kullanılabilir:\r\n{0}\r\n\r\nEski sürüm: {1}\r\nYeni sürüm: {2}\r\n\r\nBu dosyayı güncelleştirmek istiyor musunuz?" },
 		{ "Key": "MainForm.NoDeviceNoVirtual", "Source": "No mapped device and no virtual controller.", "Text": "Eşlenmiş cihaz yok ve sanal denetleyici yok." },

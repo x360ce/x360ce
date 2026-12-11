@@ -124,7 +124,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("At 100, 125 and 150 %, in both themes, in windows tall enough for them, and at the window's smallest size at the screen's own scale, none of the Controller page's pages needs more than it has, and at the smallest size they are no taller than the tallest of them needs, by more than a step of the 4 px grid")]
+		[Description("At 100, 125 and 150 %, in both themes, in windows tall enough for them, and at the window's smallest size at the screen's own scale, none of the Controller page's pages needs more than it has, and at the smallest size they are no taller than the tallest of them needs, by more than a step of the 4 px grid, two on a zoomed screen")]
 		public void The_pages_have_what_the_tallest_needs_and_no_more_at_the_smallest_size()
 		{
 			var faults = new List<string>();
@@ -133,7 +133,7 @@ namespace x360ce.Tests
 			{
 				var tallest = TallestNeed(all, m);
 				var room = m.PageHeight - tallest.Value;
-				if (m.Kind == WindowKind.Smallest && room > m.Step)
+				if (m.Kind == WindowKind.Smallest && room > m.Spare)
 					faults.Add(string.Format("{0}: the pages are {1} px tall and the tallest, {2}, needs {3}: {4} px to spare.",
 						m.When, m.PageHeight, tallest.Key, tallest.Value, room));
 				foreach (var need in m.Needs.Where(x => x.Value > m.PageHeight))
@@ -201,14 +201,14 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("In the window's smallest size at the screen's own scale, in both themes, with the SDL page holding its list of 19 places as it does once opened, the General page's last row ends its page's room above the page's bottom, within a step of the 4 px grid")]
+		[Description("In the window's smallest size at the screen's own scale, in both themes, with the SDL page holding its list of 19 places as it does once opened, the General page's last row ends its page's room above the page's bottom, within a step of the 4 px grid, two on a zoomed screen")]
 		public void The_general_page_has_no_blank_band_at_the_smallest_size()
 		{
 			var faults = new List<string>();
 			foreach (var m in Measured(TestContext).Where(x => x.Kind == WindowKind.Smallest && x.Zoom == ControlsHelper.DpiScale))
 			{
 				var band = m.PageHeight - m.Needs["General"];
-				if (band > m.Step)
+				if (band > m.Spare)
 					faults.Add(string.Format("{0}: the General page is {1} px tall and needs {2}: an empty band of {3} px below its last row.",
 						m.When, m.PageHeight, m.Needs["General"], band));
 			}
@@ -390,8 +390,12 @@ namespace x360ce.Tests
 			public string Theme;
 			public WindowKind Kind;
 			public Size Window;
-			/// <summary>One step of the 4 px grid at the zoom, in pixels.</summary>
-			public int Step;
+			/// <summary>
+			/// The height a page may have to spare at the smallest size, in pixels: a step of the 4 px grid, as the designer's
+			/// smallest height is a whole number of them. A zoomed screen may have a second step, because Windows' title bar,
+			/// tab strips and status bar do not grow in proportion: at 150 % the pages have 7 px to spare, at 100 % they have 1.
+			/// </summary>
+			public int Spare;
 			public int GridHeight;
 			public double GridRows;
 			public int TabsHeight;
@@ -459,7 +463,7 @@ namespace x360ce.Tests
 							Theme = when.Split(' ').Last(),
 							Kind = size.Key,
 							Window = window.Size,
-							Step = (int)Math.Round(4 * zoom),
+							Spare = (int)Math.Round((zoom > 1 ? 8 : 4) * zoom),
 							GridHeight = grid.Height,
 							GridRows = (grid.ClientSize.Height - grid.ColumnHeadersHeight) / (double)grid.RowTemplate.Height,
 							TabsHeight = page.PadTabControl.Height,

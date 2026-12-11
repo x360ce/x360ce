@@ -241,7 +241,9 @@ namespace x360ce.Web.WebServices
 							mm.Sender = null;
 							mm.To.Clear();
 							mm.To.Add("support@x360ce.com");
-							SmtpClientEx.Current.Send(mm);
+							// Not Send: this one switches TLS 1.2 on first, and a server with the older versions turned
+							// off refuses to open the connection without it.
+							SmtpClientEx.Current.SendMessage(mm, out _);
 						}
 						break;
 					default:
