@@ -107,10 +107,13 @@ namespace x360ce.Tests
 			Ui.OnUiThread(() =>
 			{
 				var oldGame = SettingsManager.CurrentGame;
+				var oldActive = SettingsManager.ActiveGame;
 				var oldStatus = SettingsManager.Current.NotifySettingsStatus;
 				SettingsManager.Current.NotifySettingsStatus = count => { };
 				var game = new x360ce.Engine.Data.UserGame { FileName = "PortPlanTest.exe", FileProductName = "PortPlanTest" };
 				SettingsManager.CurrentGame = game;
+				// The plan is that of the game emulated.
+				SettingsManager.UpdateActiveGame(game);
 				// The device is the second on controller 4.
 				var rows = new[] { Guid.NewGuid(), door.InstanceGuid }.Select(x => new x360ce.Engine.Data.UserSetting
 				{
@@ -132,6 +135,7 @@ namespace x360ce.Tests
 					foreach (var row in rows)
 						SettingsManager.UserSettings.Items.Remove(row);
 					SettingsManager.CurrentGame = oldGame;
+					SettingsManager.UpdateActiveGame(oldActive);
 					SettingsManager.Current.NotifySettingsStatus = oldStatus;
 				}
 			});

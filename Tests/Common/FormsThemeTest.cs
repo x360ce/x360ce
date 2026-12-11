@@ -269,8 +269,8 @@ namespace x360ce.Tests
 		}
 
 		/// <summary>
-		/// The colour in the middle of the first cell's check box, where Default.xaml's CheckBoxCell puts it: 4 in from the
-		/// cell's left, as wide as the grid's text makes it, in the middle of the cell's height.
+		/// The colour in the middle of the first cell's check box, which the theme draws where Windows Forms would draw its
+		/// own and takes the click that ticks it: where the column's alignment and the cell's padding place it.
 		/// </summary>
 		static Color CheckBoxCentre(DataGridView grid)
 		{
@@ -279,8 +279,8 @@ namespace x360ce.Tests
 				grid.DrawToBitmap(bitmap, new Rectangle(Point.Empty, grid.Size));
 				var cell = grid.GetCellDisplayRectangle(0, 0, false);
 				Assert.IsFalse(cell.IsEmpty, "The grid shows no check box to look at.");
-				var scale = JocysCom.ClassLibrary.Controls.ControlsHelper.DpiScale;
-				return bitmap.GetPixel(cell.X + (int)Math.Round(4 * scale) + CheckBoxWidth(grid.Font) / 2, cell.Y + cell.Height / 2);
+				var box = grid.Rows[0].Cells[0].ContentBounds;
+				return bitmap.GetPixel(cell.X + box.X + box.Width / 2, cell.Y + box.Y + box.Height / 2);
 			}
 		}
 

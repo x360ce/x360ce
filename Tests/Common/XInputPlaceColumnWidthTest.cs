@@ -33,6 +33,7 @@ namespace x360ce.Tests
 				.Select(pad => new UserSetting { InstanceGuid = device.InstanceGuid, FileName = Game, MapTo = pad })
 				.ToArray();
 			var game = SettingsManager.CurrentGame;
+			var active = SettingsManager.ActiveGame;
 			Global.InitDHelperHelper();
 			var places = (int[])Global.DHelper.XiPlaceForPad.Clone();
 			try
@@ -41,6 +42,8 @@ namespace x360ce.Tests
 				foreach (var setting in settings)
 					SettingsManager.UserSettings.Items.Add(setting);
 				SettingsManager.CurrentGame = new UserGame { FileName = Game };
+				// The column names the places of the game emulated.
+				SettingsManager.UpdateActiveGame(SettingsManager.CurrentGame);
 				for (var i = 0; i < 4; i++)
 					Global.DHelper.XiPlaceForPad[i] = -1;
 				Ui.OnUiThread(() =>
@@ -72,6 +75,7 @@ namespace x360ce.Tests
 				for (var i = 0; i < 4; i++)
 					Global.DHelper.XiPlaceForPad[i] = places[i];
 				SettingsManager.CurrentGame = game;
+				SettingsManager.UpdateActiveGame(active);
 				foreach (var setting in settings)
 					SettingsManager.UserSettings.Items.Remove(setting);
 				SettingsManager.UserDevices.Items.Remove(device);

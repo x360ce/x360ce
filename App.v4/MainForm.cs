@@ -2498,8 +2498,9 @@ namespace x360ce.App
 				// Cancel reporting error.
 				e.Cancel = true;
 			GetActiveControl(this, out var activeControl, out var activePath);
-			// Add path to current control to help with error fixing.
-			e.Exception.Data.Add("ActiveControlPath", activePath);
+			// Add path to current control to help with error fixing. Set rather than added, because the same
+			// exception can be written more than once, and adding it again throws.
+			e.Exception.Data["ActiveControlPath"] = activePath;
 		}
 
 		public static void GetActiveControl(Control control, out Control activeControl, out string activePath)

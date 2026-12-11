@@ -1,9 +1,11 @@
-﻿## [4.34.10.0] - 2026-12-10
+﻿## [4.34.12.0] - 2026-12-10
 
 - Fixed: A rare crash while drawing the tabs.
 - Fixed: A rare crash while the controller picture first loads.
 - Fixed: Force feedback comes back after x360ce reopens a controller.
 - Fixed: The Wheel tab chart's lines have the colours of the values above.
+- Fixed: A rare crash while the same error is recorded twice.
+- Fixed: The picture and text of Remap All are centred.
 
 ## [4.33.78.0] - 2026-12-10
 

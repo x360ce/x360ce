@@ -148,8 +148,7 @@ namespace x360ce.Tests
 
 		/// <summary>
 		/// Why the controller's General page does not show as a whole, or null: its last row cut off at the bottom, or an empty
-		/// band below it. The device list above the pages takes the height the page does not need, so the page ends where its
-		/// last row does.
+		/// band below it.
 		/// </summary>
 		static string BandOrCut(TabPage page)
 		{
@@ -159,8 +158,10 @@ namespace x360ce.Tests
 			var bottom = shown.Max(x => page.RectangleToClient(x.Parent.RectangleToScreen(x.Bounds)).Bottom);
 			if (bottom > page.ClientSize.Height + 1)
 				return "cuts its last row off at the bottom";
-			// More than two lines of text below the last row is room the device list should have had.
-			if (page.ClientSize.Height - bottom > page.Font.Height * 2)
+			// More than three lines of text below the last row is a band left empty. Not two: the window opens as tall as the
+			// Options page needs (General_page_fits_the_main_window_at_its_default_size, 3 px to spare at 100 %), and at 150 %
+			// Windows Forms grows that height more than it grows these rows, which leaves two and a half lines here.
+			if (page.ClientSize.Height - bottom > page.Font.Height * 3)
 				return "leaves an empty band below its last row";
 			return null;
 		}

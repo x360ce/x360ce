@@ -351,7 +351,7 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("ui")]
-		[Description("A button with a picture keeps 4 device-independent pixels of padding on its left and right: 4 screen pixels at 100%, 6 at 150%")]
+		[Description("A button with a picture keeps 4 device-independent pixels of padding on its left and right: 4 screen pixels at 100%, 6 at 150%. Remap All keeps 5 on its left and 3 on its right, so its picture and words stand in the middle: Windows leaves more room after a line of text than before it")]
 		public void Buttons_with_a_picture_keep_four_scaled_pixels_each_side()
 		{
 			Ui.OnUiThread(() =>
@@ -376,10 +376,15 @@ namespace x360ce.Tests
 					float dpi;
 					using (var g = pad.CreateGraphics())
 						dpi = g.DpiX;
-					var each = (int)Math.Round(4 * dpi / 96.0);
 					foreach (var b in buttons)
-						Assert.IsTrue(Math.Abs(b.Padding.Left - each) <= 1 && Math.Abs(b.Padding.Right - each) <= 1,
-							b.Name + " keeps " + b.Padding.Left + " and " + b.Padding.Right + " pixels, not " + each + " each side at " + dpi + " DPI.");
+					{
+						// Remap All has one of its right side's pixels on its left (General_tab_remap_button_centres_its_picture_and_text).
+						var shift = b.Name == nameof(PadControl.RemapAllButton) ? 1 : 0;
+						var left = (int)Math.Round((4 + shift) * dpi / 96.0);
+						var right = (int)Math.Round((4 - shift) * dpi / 96.0);
+						Assert.IsTrue(Math.Abs(b.Padding.Left - left) <= 1 && Math.Abs(b.Padding.Right - right) <= 1,
+							b.Name + " keeps " + b.Padding.Left + " and " + b.Padding.Right + " pixels, not " + left + " and " + right + " at " + dpi + " DPI.");
+					}
 				}
 			});
 		}
