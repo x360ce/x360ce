@@ -989,6 +989,7 @@
 		{ "Key": "MainForm.MainStatusStrip.AccessibleName", "Source": "Status bar", "Text": "Рядок стану" },
 		{ "Key": "MainForm.MapOnceUnplugged", "Source": "Map a device on this tab only once that controller is unplugged.", "Text": "Призначайте пристрій на цій вкладці лише після від'єднання того контролера." },
 		{ "Key": "MainForm.MessageDelivered", "Source": "Message Delivered", "Text": "Повідомлення доставлено" },
+		{ "Key": "MainForm.MessageNotSent", "Source": "Not sent: {0}", "Text": "Не надіслано: {0}" },
 		{ "Key": "MainForm.NewFileVersionAvailable", "Source": "New version of '{0}' file is available.", "Text": "Доступна нова версія файлу «{0}»." },
 		{ "Key": "MainForm.NewFileVersionUpdate", "Source": "New version of this file is available:\r\n{0}\r\n\r\nOld version: {1}\r\nNew version: {2}\r\n\r\nDo you want to update this file?", "Text": "Доступна нова версія цього файлу:\r\n{0}\r\n\r\nСтара версія: {1}\r\nНова версія: {2}\r\n\r\nОновити цей файл?" },
 		{ "Key": "MainForm.NoDeviceNoVirtual", "Source": "No mapped device and no virtual controller.", "Text": "Немає призначеного пристрою та віртуального контролера." },

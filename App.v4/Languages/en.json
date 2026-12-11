@@ -948,6 +948,7 @@
 		{ "Key": "MainForm.MainStatusStrip.AccessibleName", "Source": "Status bar", "Role": "Help line name", "Purpose": "What the program is doing, and how fast it is doing it." },
 		{ "Key": "MainForm.MapOnceUnplugged", "Source": "Map a device on this tab only once that controller is unplugged.", "Role": "Text built in code" },
 		{ "Key": "MainForm.MessageDelivered", "Source": "Message Delivered", "Role": "Text built in code" },
+		{ "Key": "MainForm.MessageNotSent", "Source": "Not sent: {0}", "Role": "Text built in code" },
 		{ "Key": "MainForm.NewFileVersionAvailable", "Source": "New version of '{0}' file is available.", "Role": "Text built in code" },
 		{ "Key": "MainForm.NewFileVersionUpdate", "Source": "New version of this file is available:\r\n{0}\r\n\r\nOld version: {1}\r\nNew version: {2}\r\n\r\nDo you want to update this file?", "Role": "Text built in code" },
 		{ "Key": "MainForm.NoDeviceNoVirtual", "Source": "No mapped device and no virtual controller.", "Role": "Text built in code" },

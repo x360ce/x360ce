@@ -987,6 +987,7 @@
 		{ "Key": "MainForm.MainStatusStrip.AccessibleName", "Source": "Status bar", "Text": "状态栏" },
 		{ "Key": "MainForm.MapOnceUnplugged", "Source": "Map a device on this tab only once that controller is unplugged.", "Text": "请仅在拔出该控制器后再在此选项卡上映射设备。" },
 		{ "Key": "MainForm.MessageDelivered", "Source": "Message Delivered", "Text": "消息已送达" },
+		{ "Key": "MainForm.MessageNotSent", "Source": "Not sent: {0}", "Text": "未发送：{0}" },
 		{ "Key": "MainForm.NewFileVersionAvailable", "Source": "New version of '{0}' file is available.", "Text": "文件“{0}”有新版本可用。" },
 		{ "Key": "MainForm.NewFileVersionUpdate", "Source": "New version of this file is available:\r\n{0}\r\n\r\nOld version: {1}\r\nNew version: {2}\r\n\r\nDo you want to update this file?", "Text": "此文件有新版本可用：\r\n{0}\r\n\r\n旧版本：{1}\r\n新版本：{2}\r\n\r\n是否要更新此文件？" },
 		{ "Key": "MainForm.NoDeviceNoVirtual", "Source": "No mapped device and no virtual controller.", "Text": "没有已映射的设备，也没有虚拟控制器。" },

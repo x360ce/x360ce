@@ -40,6 +40,49 @@ namespace x360ce.Tests
 				throw new AssertFailedException(failure.Message, failure);
 		}
 
+		[TestMethod, TestCategory("diagnostics")]
+		[Description("A report the server refuses stops saying it is being sent, and says why")]
+		public void A_report_the_server_refuses_says_why()
+		{
+			var options = new x360ce.App.Options();
+			options.InitDefaults();
+			using (var control = new UserControl())
+			using (var client = new x360ce.App.CloudClient())
+			{
+				client.ReadOptions = () => options;
+				client.SaveOptions = () => { };
+				client.Execute = m => new x360ce.Engine.CloudMessage { ErrorCode = (int)x360ce.Engine.CloudErrorCode.Error, ErrorMessage = "Server: Failure sending mail." };
+				Assert.AreNotEqual(IntPtr.Zero, control.Handle);
+				client.StartServer(System.Threading.Tasks.TaskScheduler.Default, control);
+				// What the window would say, each time the queue tells of a change, as it listens for it.
+				var said = "";
+				x360ce.App.CloudItem item = null;
+				client.TasksTimer.Queue.ListChanged += (s, e) => { if (item != null) said = x360ce.App.MainForm.SendStatus(item); };
+				item = client.Add(x360ce.Engine.CloudAction.SendMailMessage, new[] { new JocysCom.ClassLibrary.Mail.MailMessageSerializable() });
+				Assert.IsTrue(SpinWait.SpinUntil(() => said.Contains("Failure sending mail."), TimeSpan.FromSeconds(20)),
+					"The window would still say: " + said);
+			}
+		}
+
+		[TestMethod, TestCategory("diagnostics"), TestCategory("ui")]
+		[Description("The error report window opens inside the window that opens it")]
+		public void The_window_fits_inside_the_window_that_opens_it()
+		{
+			OnUiThread(() =>
+			{
+				var area = Screen.PrimaryScreen.WorkingArea;
+				using (var owner = new Form { StartPosition = FormStartPosition.Manual, Bounds = new System.Drawing.Rectangle(area.X + 20, area.Y + 20, area.Width * 3 / 4, area.Height * 3 / 4) })
+				using (var report = new x360ce.App.Forms.ErrorReportForm())
+				{
+					owner.Show();
+					report.Show(owner);
+					Application.DoEvents();
+					Assert.IsTrue(owner.Bounds.Contains(report.Bounds), "The report is at " + report.Bounds + ", outside " + owner.Bounds + ".");
+					report.Close();
+				}
+			});
+		}
+
 		static void WithControl(Action<Form, ErrorReportUserControl> assert)
 		{
 			OnUiThread(() =>
