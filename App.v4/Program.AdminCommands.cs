@@ -48,6 +48,7 @@ namespace x360ce.App
 				// Run command directly.
 				var args = new string[] { argument };
 				ProcessAdminCommands(true, args);
+				LastAdminResult = (AdminResult)Environment.ExitCode;
 				return true;
 			}
 			else
@@ -81,17 +82,23 @@ namespace x360ce.App
 			}
 			if (ic.Parameters.ContainsKey(AdminCommand.UninstallViGEmBus.ToString()))
 			{
-				var removed = DInput.VirtualDriverInstaller.UninstallViGEmBus();
-				Environment.ExitCode = removed ? (int)AdminResult.Done : (int)AdminResult.Failed;
+				bool restartNeeded;
+				var removed = DInput.VirtualDriverInstaller.UninstallViGEmBus(out restartNeeded);
+				Environment.ExitCode = restartNeeded
+					? (int)AdminResult.RestartNeeded
+					: removed ? (int)AdminResult.Done : (int)AdminResult.Failed;
 				return true;
 			}
 			if (ic.Parameters.ContainsKey(AdminCommand.RepairViGEmBus.ToString()))
 			{
-				var repaired = DInput.VirtualDriverInstaller.RepairViGEmBus();
+				bool restartNeeded;
+				var repaired = DInput.VirtualDriverInstaller.RepairViGEmBus(out restartNeeded);
 				Console.WriteLine(repaired
 					? "Virtual bus removed and put back."
 					: "Virtual bus could not be put back. Restart Windows and try again.");
-				Environment.ExitCode = repaired ? 0 : 1;
+				Environment.ExitCode = restartNeeded
+					? (int)AdminResult.RestartNeeded
+					: repaired ? (int)AdminResult.Done : (int)AdminResult.Failed;
 				return true;
 			}
 			if (ic.Parameters.ContainsKey(AdminCommand.RemoveLeftoverPads.ToString()))

@@ -270,7 +270,7 @@ controller is moved to where its controller is, or, when that cannot be told, th
 
 - Install: `[Options]` tab → `[Virtual Device]` tab → ViGEm Bus `[Install]` button.
 - Uninstall: `[Options]` tab → `[Virtual Device]` tab → ViGEm Bus `[Uninstall]` button.
-- Repair: when games do not detect the controllers although the driver is installed, the `[Issues]` tab shows "Virtual driver is installed but not working" and says why. Click its `[Repair]` button and allow the Administrator prompt. On Windows 10 and later the driver's own setup opens: choose `Repair` there. Once the driver is installed, the ViGEm Bus button on the `[Virtual Device]` tab also reads `[Repair]`. When the driver refused only a controller's vibration, the row reads "Virtual controller has no vibration" instead; `[Repair]` may restore it.
+- Repair: when games do not detect the controllers although the driver is installed, the `[Issues]` tab shows "Virtual driver is installed but not working" and says why. Click its `[Repair]` button and allow the Administrator prompt. On Windows 10 and later Windows removes the old driver first, then the driver’s own setup opens: follow it to the end. Once the driver is installed, the ViGEm Bus button on the `[Virtual Device]` tab also reads `[Repair]`. When the driver refused only a controller's vibration, the row reads "Virtual controller has no vibration" instead; `[Repair]` may restore it.
 - If the message comes back after a repair, close and reopen `X360CE` and click `[Repair]` again. Restart Windows if it still comes back.
 
 ## Hiding the real controller from games (HID Hide)

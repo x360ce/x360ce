@@ -740,6 +740,7 @@ namespace x360ce.App.Controls
 				? UiLanguage.T("OptionsUserControl.RepairingPleaseWait", "Repairing. Please Wait...")
 				: UiLanguage.T("OptionsUserControl.InstallingPleaseWait", "Installing. Please Wait...");
 			ViGEmBusInstallButton.Enabled = false;
+			ViGEmBusUninstallButton.Enabled = false;
 			// Off this thread. The Administrator copy removes and adds devices, and Windows asks this
 			// window whether each may go; a window waiting here cannot answer, and both wait for ever.
 			System.Threading.Tasks.Task.Run(() =>
@@ -804,44 +805,48 @@ namespace x360ce.App.Controls
 				ViGEmBusTextBox.Text = UiLanguage.T("OptionsUserControl.NotInstalledNothingToRemove", "Not installed. Nothing to remove.");
 				return;
 			}
-			var embedded = DInput.VirtualDriverInstaller.EmbeddedViGEmBusVersion;
-			// A different version was installed by something else. Removing it here would
-			// leave that installer's own records pointing at a driver which is gone.
-			if (!Equals(installed, embedded))
-			{
-				MessageBoxForm.Show(
-					string.Format(UiLanguage.T("OptionsUserControl.ViGEmBusInstalledBySomethingElse",
-						"Installed version {0} does not match the version supplied with this " +
-						"application ({1}), so it was installed by something else.\r\n\r\n" +
-						"Remove it through the installer that put it there, or through " +
-						"Apps & Features. This application will not touch it."),
-						installed, embedded),
-					UiLanguage.T("OptionsUserControl.RemoveVirtualGamepadBus", "Remove Virtual Gamepad Bus"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-				return;
-			}
 			var text = string.Format(UiLanguage.T("OptionsUserControl.RemoveViGEmBusConfirm",
 				"Remove the virtual gamepad bus driver (version {0})?\r\n\r\n" +
 				"This driver is shared. Other applications that create virtual controllers, " +
-				"for example DS4Windows, stop working until it is installed again.\r\n\r\n" +
-				"The driver package stays in the Windows driver store, so Windows may " +
-				"recreate the device. Use the official installer to remove it completely."), installed);
+				"for example DS4Windows, stop working until it is installed again."), installed);
 			if (!Confirm(text, UiLanguage.T("OptionsUserControl.RemoveVirtualGamepadBus", "Remove Virtual Gamepad Bus")))
 				return;
 			ViGEmBusTextBox.Text = UiLanguage.T("OptionsUserControl.UninstallingPleaseWait", "Uninstalling. Please Wait...");
-			// Disable Virtual mode first.
-			MainForm.Current.ChangeCurrentGameEmulationType(EmulationType.None);
-			DInput.DInputHelper.CheckUnInstallVirtualDriver();
-			// Report the state reached, measured here rather than trusted.
-			var remaining = DInput.VirtualDriverInstaller.GetInstalledViGEmBusVersion();
-			MessageBoxForm.Show(
-				remaining == null
-					? UiLanguage.T("OptionsUserControl.ViGEmBusRemoved", "Virtual gamepad bus removed.")
-					: string.Format(UiLanguage.T("OptionsUserControl.ViGEmBusStillPresent", "Virtual gamepad bus is still present (version {0})."), remaining),
-				UiLanguage.T("OptionsUserControl.UninstallResult", "Uninstall result"), MessageBoxButtons.OK,
-				remaining == null ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-			RefreshViGEmBusStatus();
+			ViGEmBusInstallButton.Enabled = false;
+			ViGEmBusUninstallButton.Enabled = false;
+			// Off this thread, as an install is: Windows asks this window whether each device may go.
+			System.Threading.Tasks.Task.Run(() =>
+			{
+				var restart = DInput.VirtualDriverInstaller.UninstallViGEmBusElevated();
+				// The state reached, measured here rather than trusted.
+				return Tuple.Create(restart, DInput.VirtualDriverInstaller.GetInstalledViGEmBusVersion());
+			}).ContinueWith(state =>
+			{
+				if (!state.IsFaulted)
+					ReportViGEmBusRemoval(state.Result.Item1, state.Result.Item2);
+				RefreshViGEmBusStatus();
+			}, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
 		}
 
+		/// <summary>Says what removing the driver came to, and takes the current game off virtual controllers when they are gone.</summary>
+		/// <param name="restart">Whether Windows finishes removing it at its next restart.</param>
+		/// <param name="remaining">The version still there, or null when there is none.</param>
+		void ReportViGEmBusRemoval(bool restart, Version remaining)
+		{
+			var removed = restart || remaining == null;
+			// Only now, so a removal that was refused leaves the game as it was. A game on library emulation
+			// needs no driver, and keeps it.
+			if (removed && SettingsManager.CurrentGame?.EmulationType == (int)EmulationType.Virtual)
+				MainForm.Current.ChangeCurrentGameEmulationType(EmulationType.None);
+			MessageBoxForm.Show(
+				restart
+					? UiLanguage.T("OptionsUserControl.ViGEmBusRestartToFinish", "Restart Windows to finish removing the virtual gamepad bus.")
+					: removed
+						? UiLanguage.T("OptionsUserControl.ViGEmBusRemoved", "Virtual gamepad bus removed.")
+						: string.Format(UiLanguage.T("OptionsUserControl.ViGEmBusStillPresent", "Virtual gamepad bus is still present (version {0})."), remaining),
+				UiLanguage.T("OptionsUserControl.UninstallResult", "Uninstall result"), MessageBoxButtons.OK,
+				removed ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+		}
 
 		private void ViGEmBusRefreshButton_Click(object sender, EventArgs e)
 		{

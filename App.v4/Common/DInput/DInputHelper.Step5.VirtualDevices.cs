@@ -1045,14 +1045,6 @@ namespace x360ce.App.DInput
 			return VirtualError.None;
 		}
 
-		public static VirtualError CheckUnInstallVirtualDriver()
-		{
-			// If driver is installed already then return.
-			if (!ViGEmClient.isVBusExists(false))
-				return VirtualError.None;
-			Program.RunElevated(AdminCommand.UninstallViGEmBus);
-			return VirtualError.None;
-		}
 		/// <summary>The controller each pad owns, so it can be forgotten by name when the pad goes.</summary>
 		readonly string[] OurHardware = new string[4];
 

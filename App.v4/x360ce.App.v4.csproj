@@ -740,8 +740,8 @@
     <EmbeddedResource Include="..\Resources\Licenses\SharpDX\License.txt">
       <Link>Resources\Licenses\SharpDX\License.txt</Link>
     </EmbeddedResource>
-    <EmbeddedResource Include="..\Resources\Licenses\ViGEmBus_1_21_442\LICENSE">
-      <Link>Resources\Licenses\ViGEmBus_1_21_442\LICENSE</Link>
+    <EmbeddedResource Include="..\Resources\Licenses\ViGEmBus_1_22_0\LICENSE">
+      <Link>Resources\Licenses\ViGEmBus_1_22_0\LICENSE</Link>
     </EmbeddedResource>
     <EmbeddedResource Include="..\Resources\Licenses\ViGEmBus_1_16_112\LICENSE">
       <Link>Resources\Licenses\ViGEmBus_1_16_112\LICENSE</Link>

@@ -278,10 +278,10 @@ namespace x360ce.App.Issues
 				return IssueSeverity.None;
 			var severity = lines.Count > quiet ? IssueSeverity.Moderate : IssueSeverity.Low;
 			// Says what the button does, not that it will work: on Windows 10 and later the driver's
-			// own setup decides, and on older Windows a driver of another version is left alone.
+			// own setup puts it back, and a person can close that.
 			lines.Add(quiet > 0
-				? UiLanguage.T("VirtualDriverNotWorkingIssue.RepairRestores", "Repair installs the driver again, which may restore what the driver refused; if its own setup opens, choose Repair there. If this message comes back afterwards, close and reopen x360ce, then restart Windows if it is still here.")
-				: UiLanguage.T("VirtualDriverNotWorkingIssue.RepairInstallsAgain", "Repair installs the driver again; if its own setup opens, choose Repair there. If this message comes back afterwards, close and reopen x360ce, then restart Windows if it is still here."));
+				? UiLanguage.T("VirtualDriverNotWorkingIssue.RepairRestores", "Repair installs the driver again, which may restore what the driver refused; if its own setup opens, follow it to the end. If this message comes back afterwards, close and reopen x360ce, then restart Windows if it is still here.")
+				: UiLanguage.T("VirtualDriverNotWorkingIssue.RepairInstallsAgain", "Repair installs the driver again; if its own setup opens, follow it to the end. If this message comes back afterwards, close and reopen x360ce, then restart Windows if it is still here."));
 			message = string.Join(Environment.NewLine + Environment.NewLine, lines.ToArray());
 			return severity;
 		}

@@ -8,6 +8,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace x360ce.App.DInput
 {
@@ -605,6 +606,9 @@ namespace x360ce.App.DInput
 		///
 		/// It arrives as the signed setup its authors publish, rather than as loose driver files. From
 		/// version 1.17 they stopped shipping the files, and the setup is what carries the signature.
+		///
+		/// That setup has a number of its own, 1.22.0, their last. The one before it holds the same driver and
+		/// installs an updater as well, which asks a domain they have given up, so it is not the one supplied.
 		/// </remarks>
 		public static readonly Version ModernViGEmBusVersion = new Version(1, 21, 442, 0);
 
@@ -636,12 +640,38 @@ namespace x360ce.App.DInput
 		public static string GetModernSetupPath()
 		{
 			return System.IO.Path.Combine(GetViGEmBusPath(),
-				"Win10Setup", "ViGEmBus_1.21.442_x64_x86_arm64.exe");
+				"Win10Setup", "ViGEmBus_1.22.0_x64_x86_arm64.exe");
 		}
 
 		/// <summary>Setup class of HID devices. HID Guardian registers as its upper filter.</summary>
 		const string HidClassKey = @"SYSTEM\CurrentControlSet\Control\Class\{745a17a0-74d3-11d0-b6fe-00a0c90f57da}";
 		const string HidGuardianServiceName = "HidGuardian";
+
+		/// <summary>The codes Windows Installer knows the driver’s packages by: those after 1.17.333, and those up to it.</summary>
+		static readonly string[] ViGEmBusUpgradeCodes =
+		{
+			"{67175F6C-AA18-43A7-AE60-2FC3FD10BF79}",
+			"{0A4A02DE-0BE3-4BF4-91F0-1EA47AD26881}",
+		};
+
+		[DllImport("msi.dll", CharSet = CharSet.Unicode)]
+		static extern uint MsiEnumRelatedProductsW(string upgradeCode, uint reserved, uint index, [Out] char[] product);
+
+		/// <summary>The product code of every ViGEmBus package Windows Installer lists on this computer, whatever its version.</summary>
+		/// <remarks>
+		/// Asked of Windows Installer, because the driver’s version does not tell its packages apart: the last two,
+		/// 1.21.442 and 1.22.0, hold the same driver, and it says 1.21.442 in both.
+		/// </remarks>
+		public static string[] GetViGEmBusProducts()
+		{
+			var products = new List<string>();
+			// Room for a code in braces and the zero that ends it.
+			var product = new char[39];
+			foreach (var upgradeCode in ViGEmBusUpgradeCodes)
+				for (uint i = 0; MsiEnumRelatedProductsW(upgradeCode, 0, i, product) == 0; i++)
+					products.Add(new string(product, 0, product.Length - 1));
+			return products.ToArray();
+		}
 
 		/// <summary>Installed ViGEmBus driver version, or null when the bus is not present.</summary>
 		public static Version GetInstalledViGEmBusVersion()
@@ -751,8 +781,7 @@ namespace x360ce.App.DInput
 		/// <remarks>
 		/// Waited for, so what is reported afterwards is what actually happened rather than what was
 		/// asked for. The setup is the only thing that knows how to put this driver on: it carries the
-		/// signature, registers the product so Apps and Features can remove it, and upgrades an older
-		/// one in place.
+		/// signature, and registers the product so Apps and Features can remove it.
 		/// </remarks>
 		static bool RunModernSetup()
 		{
@@ -794,8 +823,11 @@ namespace x360ce.App.DInput
 			// Shown rather than hidden. Its authors document no way to run it silently, and a setup driven
 			// with switches nobody has written down is a setup that can quietly do nothing - the failure a
 			// person then reports as "the button does not work". Seen, it either finishes or says why.
+			//
+			// A package Windows still lists goes first, even when its driver has gone. Over an older one the setup
+			// has to be run twice, as its authors say of it, and over its own it never puts the device back.
 			if (TakesModernViGEmBus)
-				return RunModernSetup() && GetInstalledViGEmBusVersion() != null;
+				return RemoveViGEmBusPackages() && RunModernSetup() && GetInstalledViGEmBusVersion() != null;
 			// Extract files first.
 			if (!ExtractViGemBusFiles())
 				return false;
@@ -813,6 +845,7 @@ namespace x360ce.App.DInput
 		/// Removes the virtual bus and puts it back, which is what recovers one that has stopped
 		/// working.
 		/// </summary>
+		/// <param name="restartNeeded">True when Windows finishes removing the old one at its next restart, so none was put back.</param>
 		/// <returns>True when a working bus is present afterwards.</returns>
 		/// <remarks>
 		/// Must be executed in administrative mode.
@@ -820,40 +853,63 @@ namespace x360ce.App.DInput
 		/// A bus can reach a state where it still answers, still reports itself healthy, and still
 		/// accepts a controller being plugged in, yet never brings that controller up. Nothing about
 		/// it looks wrong from outside, so there is nothing to detect and nothing to repair in place.
-		/// Taking it away and putting it back is what clears it.
+		/// Taking it away and putting it back is what clears it. The repair its own setup offers does
+		/// neither: it only puts its files back.
 		/// </remarks>
-		public static bool RepairViGEmBus(ProcessWindowStyle style = ProcessWindowStyle.Hidden)
+		public static bool RepairViGEmBus(out bool restartNeeded, ProcessWindowStyle style = ProcessWindowStyle.Hidden)
 		{
-			// The newer driver is repaired by its own setup, which offers exactly that when it finds one
-			// already there. Taking it away and putting it back the old way would leave Apps and Features
-			// pointing at something that is gone.
-			if (TakesModernViGEmBus)
-				return RunModernSetup() && GetInstalledViGEmBusVersion() != null;
-			UninstallViGEmBus(style);
-			return InstallViGEmBus(style);
+			// Put back only once the old one has gone, or there would be two until Windows restarts.
+			return UninstallViGEmBus(out restartNeeded, style) && InstallViGEmBus(style);
 		}
 
 		/// <summary>
-		/// Repairs the virtual bus through an Administrator copy of this program, letting go of every
-		/// controller first and picking them back up afterwards. Never on the interface thread.
+		/// Repairs the virtual bus through an Administrator copy of this program. Never on the interface thread.
 		/// </summary>
 		/// <remarks>
-		/// The bus cannot be taken out from under controllers this program still holds open, so they
-		/// are let go of exactly as removing them does, and picked up again whatever happened. What the
-		/// repair achieved is not reported here: on Windows 10 and later the driver's own setup decides,
-		/// and on older Windows a bus of another version is left for its own installer. The checks that
-		/// follow read the bus afresh.
+		/// What the repair achieved is not reported here: on Windows 10 and later the driver’s own setup
+		/// puts it back, and a person can close that. The checks that follow read the bus afresh.
 		/// </remarks>
 		public static void RepairViGEmBusElevated()
+		{
+			ChangeViGEmBusElevated(AdminCommand.RepairViGEmBus);
+		}
+
+		/// <summary>
+		/// Removes the virtual bus through an Administrator copy of this program. Never on the interface thread.
+		/// </summary>
+		/// <returns>True when Windows finishes removing it at its next restart.</returns>
+		public static bool UninstallViGEmBusElevated()
+		{
+			return ChangeViGEmBusElevated(AdminCommand.UninstallViGEmBus);
+		}
+
+		/// <summary>
+		/// Changes the virtual bus through an Administrator copy of this program, letting go of every
+		/// controller and of the bus first, and picking them back up afterwards.
+		/// </summary>
+		/// <remarks>
+		/// Windows cannot take away a device a program holds open, and finishes at its next restart instead.
+		/// This program holds its controllers open, and the bus itself for as long as it is connected to it.
+		/// So all of them are let go of, and picked up again whatever happened.
+		/// </remarks>
+		/// <returns>True when Windows finishes removing the bus at its next restart.</returns>
+		static bool ChangeViGEmBusElevated(AdminCommand command)
 		{
 			var helper = Global.DHelper;
 			try
 			{
-				// Not repaired while the controllers cannot be let go of: XInput not answering, which the window has already
+				// Not changed while the controllers cannot be let go of: XInput not answering, which the window has already
 				// been told, or the pass under way not finishing.
 				if (helper != null && !helper.ReleaseForDeviceRemoval(StopLimit, ReleaseLimit))
-					return;
-				Program.RunElevated(AdminCommand.RepairViGEmBus);
+					return false;
+				// Only now that the input thread has stopped, as its next pass would connect again.
+				Nefarius.ViGEm.Client.ViGEmClient.DisposeCurrent();
+				Program.RunElevated(command);
+				var restart = Program.LastAdminResult == Program.AdminResult.RestartNeeded;
+				// Kept for the Issues tab, which says so until Windows restarts.
+				if (restart)
+					RestartNeededToFinishRemoval = true;
+				return restart;
 			}
 			finally
 			{
@@ -862,38 +918,50 @@ namespace x360ce.App.DInput
 			}
 		}
 
+		/// <summary>Has Windows remove every ViGEmBus package it lists, the way Apps and Features does.</summary>
+		/// <returns>True when none is left.</returns>
+		/// <remarks>
+		/// Must be executed in administrative mode.
+		///
+		/// Asked of Windows, and not of the setup supplied here, which offers to remove no package but its own.
+		/// Windows removes any of them by its product code. It shows its progress and asks nothing, and leaves a
+		/// restart to the person.
+		/// </remarks>
+		static bool RemoveViGEmBusPackages()
+		{
+			var installer = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
+			foreach (var product in GetViGEmBusProducts())
+				JocysCom.ClassLibrary.Windows.UacHelper.RunProcess(installer, "/x " + product + " /passive /norestart",
+					isElevated: true, windowStyle: ProcessWindowStyle.Normal);
+			// Report the state that was actually reached, not the command result.
+			return GetViGEmBusProducts().Length == 0;
+		}
+
 		/// <summary>
-		/// Uninstall the virtual bus driver installed by this application.
+		/// Uninstall the virtual bus driver, whichever version is installed.
 		/// </summary>
+		/// <param name="restartNeeded">True when Windows finishes removing it at its next restart.</param>
 		/// <returns>True when the bus is no longer present.</returns>
 		/// <remarks>
 		/// Must be executed in administrative mode.
-		/// Only a bus matching the driver package embedded here is removed. Any other
-		/// version was put there by something else, most often the official ViGEmBus
-		/// setup, and must be removed through that installer so its own records stay
-		/// consistent. ViGEmBus is shared with other applications, so removing one that
-		/// this application did not install would break them without warning.
+		/// A driver its authors’ setup put on is removed as the package it came in, so Apps and
+		/// Features never offers to remove a driver that is gone. A bus still there after that has
+		/// no package, as the one this application puts on Windows before 10, and is removed by hand.
+		/// ViGEmBus is shared with other applications, so the person is asked before this runs.
 		/// </remarks>
-		public static bool UninstallViGEmBus(ProcessWindowStyle style = ProcessWindowStyle.Hidden)
+		public static bool UninstallViGEmBus(out bool restartNeeded, ProcessWindowStyle style = ProcessWindowStyle.Hidden)
 		{
-			// Put on by its own setup, which registered the product with Windows. Removing the device by
-			// hand would leave Apps and Features offering to remove a driver that is no longer there, so it
-			// is taken off the same way it was put on.
-			if (TakesModernViGEmBus)
-				return RunModernSetup() && GetInstalledViGEmBusVersion() == null;
-			var installed = GetInstalledViGEmBusVersion();
-			// Nothing to remove.
-			if (installed == null)
+			restartNeeded = false;
+			// Windows did not remove it, so its device is left alone too.
+			if (!RemoveViGEmBusPackages())
+				return false;
+			// Nothing left to remove.
+			if (!GetViGEmBusInstances().Any())
 				return true;
-			if (!Equals(installed, EmbeddedViGEmBusVersion))
-				return false;
-			// Extract files first.
-			if (!ExtractViGemBusFiles())
-				return false;
-			var folder = GetViGEmBusPath();
 			// Remove all old instances.
-			foreach (var ViGEmBusHardwareId in ViGEmBusHardwareIds)
-				RunDevCon(folder, "remove " + ViGEmBusHardwareId, style);
+			if (ExtractViGemBusFiles())
+				foreach (var ViGEmBusHardwareId in ViGEmBusHardwareIds)
+					RunDevCon(GetViGEmBusPath(), "remove " + ViGEmBusHardwareId, style);
 			// Whatever is still there is removed one at a time. Removing by hardware identifier only
 			// reaches a bus that still answers to one, and a computer that has had a bus installed
 			// over an existing one can be left holding a node that no longer does. Leaving even one
@@ -903,8 +971,10 @@ namespace x360ce.App.DInput
 				bool restart;
 				DeviceDetector.RemoveDevice(bus.DeviceId, 1, out restart);
 			}
-			// Report the state that was actually reached, not the command result.
-			return !GetViGEmBusInstances().Any();
+			// Report the state that was actually reached, not the command result. A bus asked to go and
+			// still there is held open by another program, and goes when Windows restarts.
+			restartNeeded = GetViGEmBusInstances().Any();
+			return !restartNeeded;
 		}
 
 		#endregion

@@ -504,7 +504,8 @@ namespace Nefarius.ViGEm.Client
 					return;
 				// Taken away first, so a reader without this lock that reads it from here on finds none, not a
 				// client being let go of. The input thread calls this itself when a game leaves virtual mode,
-				// and closing calls it after that thread has stopped, so no reader holds it while it is let go of.
+				// and closing, and repairing or removing the driver, call it after that thread has stopped, so no
+				// reader holds it while it is let go of.
 				Current = null;
 				try
 				{
