@@ -1065,6 +1065,24 @@ namespace x360ce.App
 			return image;
 		}
 
+		/// <summary>Puts words or a picture on a tab, and has the tabs drawn again when it is new. What is not given stays as it is.</summary>
+		/// <remarks>
+		/// The main window draws everything on it off the screen first (WS_EX_COMPOSITED), and in such a window Windows does not
+		/// draw the tabs again when one of them changes: the old words and picture stayed until the mouse moved over the tabs.
+		/// </remarks>
+		/// <param name="imageKey">The name of a picture in the tab control’s list.</param>
+		public static void SetTab(System.Windows.Forms.TabPage page, string text = null, string imageKey = null)
+		{
+			var newText = text != null && page.Text != text;
+			var newImage = imageKey != null && page.ImageKey != imageKey;
+			if (newText)
+				page.Text = text;
+			if (newImage)
+				page.ImageKey = imageKey;
+			if (newText || newImage)
+				page.Parent?.Invalidate();
+		}
+
 		/// <summary>Puts a picture in an image list under a name, at the list's size, with its soft edge as it was drawn.</summary>
 		/// <remarks>
 		/// A list given a bitmap copies it through <see cref="Bitmap.GetHbitmap()"/>, which lays every pixel that is only

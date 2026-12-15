@@ -2291,7 +2291,7 @@ namespace x360ce.App.Controls
 
 		void UpdateDirectInputTabPage(UserDevice diDevice)
 		{
-			ControlsHelper.SetText(DirectInputTabPage, DirectInputTabTitle(diDevice));
+			AppHelper.SetTab(DirectInputTabPage, DirectInputTabTitle(diDevice));
 		}
 
 		/// <summary>The Direct Input tab's title: the source the device is read through, its instance, and whether it is offline or online with no state yet.</summary>

@@ -23,7 +23,7 @@ namespace x360ce.Tests
 	public class DevicePagesOnPickTest
 	{
 		/// <summary>A window drawn as the program's main window is: everything off the screen first, shown at once.</summary>
-		class ProgramWindow : Form
+		internal class ProgramWindow : Form
 		{
 			protected override CreateParams CreateParams
 			{

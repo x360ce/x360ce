@@ -176,7 +176,6 @@ namespace x360ce.App
 			var checking = helper != null && helper.XiStatesRead;
 			var game = SettingsManager.ActiveGame;
 			var routing = x360ce.App.DInput.DeviceRouting.Current;
-			var lightChanged = false;
 			for (var i = 0; i < 4; i++)
 			{
 				// Whether this tab is to have an emulated controller, asked the way the engine asks: the master switch,
@@ -268,11 +267,7 @@ namespace x360ce.App
 				// an image or hint set then is refused as an index of minus one. The next tick sets it.
 				if (Main.MainTabControl.TabPages.IndexOf(page) < 0)
 					continue;
-				if (page.ImageKey != bullet)
-				{
-					page.ImageKey = bullet;
-					lightChanged = true;
-				}
+				AppHelper.SetTab(page, imageKey: bullet);
 				// The colour alone cannot say which half is missing, nor why. A person looking at a light
 				// that is not green needs to be told what is absent and what the bus said about it.
 				// What holds the place is asked only when it is not ours, from the last reading published.
@@ -286,9 +281,6 @@ namespace x360ce.App
 				if (page.ToolTipText != hint)
 					page.ToolTipText = hint;
 			}
-			// The strip is drawn by the theme, which is not told when a tab's picture changes.
-			if (lightChanged)
-				Main.MainTabControl.Invalidate();
 			// A pad's place changes with no device coming or going: noted as its controller arrives, or corrected once
 			// XInput reports another controller there. The lists are shown again when one does.
 			if (helper != null)
@@ -1131,11 +1123,8 @@ namespace x360ce.App
 				key = "fix_32x32.png";
 			else
 				key = "ok_off_32x32.png";
-			// Set tab image.
-			if (Main.IssuesTabPage.ImageKey != key)
-				Main.IssuesTabPage.ImageKey = key;
-			// Set tab text.
-			ControlsHelper.SetText(Main.IssuesTabPage, text);
+			// Set tab text and image.
+			AppHelper.SetTab(Main.IssuesTabPage, text, key);
 			if (Program.IsClosing || criticalCount == 0)
 				return;
 			IssueIconTimer.Start();
