@@ -1,20 +1,15 @@
 ﻿// @under-test: App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs, App.v4/Common/DInput/XInputPlaces.cs, App.v4/Common/AppHelper.cs, App.v4/Common/DInput/DeviceRouting.cs
 // @area: force-feedback   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Targets;
-using Nefarius.ViGEm.Client.Targets.Xbox360;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Runtime.Serialization;
 using x360ce.App;
 using x360ce.App.DInput;
 using x360ce.Engine;
 using x360ce.Engine.Data;
-using static x360ce.Tests.ForceFeedbackFixtures;
 
 namespace x360ce.Tests
 {
@@ -325,26 +320,16 @@ namespace x360ce.Tests
 			{
 				Assert.IsTrue(PassForceTo(helper, place, force[0], force[1]), "A force was not sent while XInput was free.");
 				Assert.AreNotEqual(0, last[place], "A force of " + force[0] + " and " + force[1] + " was recorded as a stop.");
-				// No bus client, so letting go unplugs nothing.
-				var client = ViGEmClient.Current;
-				ViGEmClient.Current = null;
-				try
-				{
-					Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
-				}
-				finally
-				{
-					ViGEmClient.Current = client;
-				}
+				Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
 				Assert.AreEqual(0, last[place], "A controller passed a large motor of " + force[0] + " and a small motor of " + force[1] +
 					" is left vibrating when the controllers are let go of.");
 			}
-			// Repair, removing leftover controllers and putting controllers in order each let go of the controllers this way first.
+			// Changing a driver, removing leftover controllers and putting controllers in order each let go of the controllers this way first.
 			var dir = Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput");
 			var installer = File.ReadAllText(Path.Combine(dir, "VirtualDriverInstaller.cs"));
-			StringAssert.Contains(Ui.Between(installer, "public static void RepairViGEmBusElevated()", "Program.RunElevated("),
-				"helper.ReleaseForDeviceRemoval(", "Repair does not let go of the controllers first.");
-			StringAssert.Contains(Ui.Between(installer, "public static string RemoveLeftoverPadsElevated(", "succeeded = false;"),
+			StringAssert.Contains(Ui.Between(installer, "static bool ChangeAlone(", "Program.RunElevated("),
+				"helper.ReleaseForDeviceRemoval(", "Changing a driver does not let go of the controllers first.");
+			StringAssert.Contains(Ui.Between(installer, "static string RemoveLeftoverPadsAlone(", "succeeded = false;"),
 				"helper.ReleaseForDeviceRemoval(", "Removing leftover controllers does not let go of the controllers first.");
 			StringAssert.Contains(Ui.Between(File.ReadAllText(Path.Combine(dir, "DInputHelper.cs")), "public bool StopForReorder(", "SettingsManager.UserDevices.SyncRoot"),
 				"ReleaseForDeviceRemoval(", "Putting controllers in order does not let go of the controllers first.");
@@ -371,16 +356,9 @@ namespace x360ce.Tests
 			if (Global.DHelper == null)
 				Global.InitDHelperHelper();
 			var oldGame = SettingsManager.CurrentGame;
-			var oldClient = ViGEmClient.Current;
 			var game = new UserGame { FileName = "pass-alloc.exe", FileProductName = "Pass alloc", EnableMask = (int)MapToMask.Controller2 };
 			var named = new PadSetting { ForcePassThrough = "1", ForcePassThroughIndex = "3", PadSettingChecksum = Guid.NewGuid() };
 			var row = new UserSetting { InstanceGuid = Guid.NewGuid(), FileName = game.FileName, MapTo = (int)MapTo.Controller2, IsEnabled = true, PadSettingChecksum = named.PadSettingChecksum };
-			// A bus client with nothing native behind it, so the copy is measured on the path a game's rumble takes. It is
-			// never finalised, because there is nothing to let go of.
-			var client = (ViGEmClient)FormatterServices.GetUninitializedObject(typeof(ViGEmClient));
-			GC.SuppressFinalize(client);
-			client.Feedbacks = new Xbox360FeedbackReceivedEventArgs[4];
-			var rumble = Rumble(100, 50);
 			DeviceRouting.Watch();
 			try
 			{
@@ -390,43 +368,39 @@ namespace x360ce.Tests
 				var routing = DeviceRouting.Current;
 				Assert.IsTrue(routing.PassesForceThrough, "The tab passing its force on was not in the routing, so the pass-through would not be measured.");
 				var helper = new DInputHelper();
-				ViGEmClient.Current = client;
-				client.Feedbacks[1] = rumble;
-				var taken = helper.CopyAndClearFeedbacks();
-				Assert.AreSame(rumble, taken[1], "What the game asked for was not taken.");
-				Assert.IsNull(client.Feedbacks[1], "What the game asked for is taken again on the next pass.");
-				// Nothing new arrives, so nothing is sent to a real controller from a test. Once before counting: the places
-				// are worked out when the routing is new.
+				var pad = new FakePad { Number = 2 };
+				helper.Pads[1] = pad;
+				// Nothing new arrives for the pass-through, so nothing is sent to a real controller from a test. Once before
+				// counting: the places are worked out when the routing is new.
 				helper.PassForcesThrough(routing, 0);
 				const int calls = 20000;
-				var withClient = Allocations.FewestBytes(5, () =>
+				var withPad = Allocations.FewestBytes(5, () =>
 				{
 					for (var i = 0; i < calls; i++)
 					{
-						client.Feedbacks[1] = rumble;
-						helper.CopyAndClearFeedbacks();
+						pad.Rumble(100, 50);
+						helper.TakeForces();
 						helper.PassForcesThrough(routing, 0);
 					}
 				});
-				ViGEmClient.Current = null;
-				var withoutClient = Allocations.FewestBytes(5, () =>
+				Assert.AreEqual(100, helper._lastLargeMotor[1], "What the game asked for was not taken.");
+				helper.Pads[1] = null;
+				var withoutPad = Allocations.FewestBytes(5, () =>
 				{
 					for (var i = 0; i < calls; i++)
 					{
-						helper.CopyAndClearFeedbacks();
+						helper.TakeForces();
 						helper.PassForcesThrough(routing, 0);
 					}
 				});
-				Console.WriteLine("Passes: " + calls + " each; bytes handed to the collector: " + withClient + " with a bus client, " + withoutClient + " without.");
-				Assert.IsTrue(withClient < calls,
-					calls + " passes with a bus client handed the collector " + withClient + " bytes; this runs on every pass.");
-				Assert.IsTrue(withoutClient < calls,
-					calls + " passes without a bus client handed the collector " + withoutClient + " bytes; this runs on every pass.");
-				Assert.AreSame(helper.CopyAndClearFeedbacks(), helper.CopyAndClearFeedbacks(), "A new array is made for what the games asked for.");
+				Console.WriteLine("Passes: " + calls + " each; bytes handed to the collector: " + withPad + " with a controller, " + withoutPad + " without.");
+				Assert.IsTrue(withPad < calls,
+					calls + " passes with a controller handed the collector " + withPad + " bytes; this runs on every pass.");
+				Assert.IsTrue(withoutPad < calls,
+					calls + " passes without a controller handed the collector " + withoutPad + " bytes; this runs on every pass.");
 			}
 			finally
 			{
-				ViGEmClient.Current = oldClient;
 				SettingsManager.UpdateCurrentGame(oldGame);
 				SettingsManager.UserSettings.Items.Remove(row);
 				SettingsManager.PadSettings.Items.Remove(named);

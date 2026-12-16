@@ -7,7 +7,7 @@ using System.Resources;
 // set of attributes. Change these attribute values to modify the information
 // associated with an assembly.
 [assembly: AssemblyTitle("Jocys.com X360 Controller Emulator")]
-[assembly: AssemblyDescription("Maps controllers, wheels and pedals to virtual Xbox 360 controllers that games read. x360ce.exe /? lists its switches; AI agents start with x360ce.exe -Skill.")]
+[assembly: AssemblyDescription("Maps controllers, wheels and pedals to virtual Xbox controllers that games read. x360ce.exe /? lists its switches; AI agents start with x360ce.exe -Skill.")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Jocys.com")]
 [assembly: AssemblyProduct("X360 Controller Emulator")]
@@ -32,8 +32,8 @@ using System.Resources;
 //
 // You can specify all the values or you can default the Build and Revision Numbers 
 // by using the '*' as shown below:
-[assembly: AssemblyVersion("4.35.4.0")]
-[assembly: AssemblyFileVersion("4.35.4.0")]
+[assembly: AssemblyVersion("4.35.7.0")]
+[assembly: AssemblyFileVersion("4.35.7.0")]
 [assembly: AssemblyDelaySign(false)]
 [assembly: NeutralResourcesLanguageAttribute("en")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("x360ce.Tests")]

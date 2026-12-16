@@ -1,8 +1,6 @@
 // @under-test: App.v4/Common/DInput/DInputHelper.Step1.UpdateDevices.cs
 // @area: devices   @layer: integration-db
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Targets;
 using SharpDX.DirectInput;
 using System;
 using System.Diagnostics;
@@ -10,6 +8,7 @@ using System.Linq;
 using System.Reflection;
 using x360ce.App;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.Tests
 {
@@ -23,7 +22,7 @@ namespace x360ce.Tests
 	/// noisy device nearby, a program left running gained about two handles a second, and nothing
 	/// ever gave them back.
 	///
-	/// This plugs a controller of ours in, so it needs the virtual bus, and takes it away again.
+	/// This plugs a controller of ours in, so it needs a driver for them, and takes it away again.
 	/// </remarks>
 	[TestClass]
 	public class DeviceListReadHandleTest
@@ -48,29 +47,22 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("devices")]
-		[Description("Reading the device list with our pad on the bus leaves no handles behind")]
-		public void Reading_the_device_list_with_our_pad_on_the_bus_leaves_no_handles_behind()
+		[Description("Reading the device list with our controller plugged in leaves no handles behind")]
+		public void Reading_the_device_list_with_our_controller_plugged_in_leaves_no_handles_behind()
 		{
-			if (!ViGEmClient.isVBusExists(true))
-				Assert.Inconclusive("The virtual bus is not installed on this machine.");
+			var driver = VirtualPadFixtures.RealDriver();
 			var updateDiDevices = typeof(DInputHelper).GetMethod(nameof(DInputHelper.UpdateDiDevices), BindingFlags.Instance | BindingFlags.NonPublic);
 			Assert.IsNotNull(updateDiDevices, "DInputHelper.UpdateDiDevices was not found.");
 			var listed = SettingsManager.UserDevices.ItemsToArraySynchronized();
 			var padsBefore = XInputPlaces.VirtualHardwareNow();
-			var client = ViGEmClient.Current;
-			if (client.Targets == null)
-			{
-				client.Targets = new Xbox360Controller[4];
-				for (var i = 0; i < 4; i++)
-					client.Targets[i] = new Xbox360Controller(client);
-			}
 			var helper = new DInputHelper();
 			var manager = new DirectInput();
+			IVirtualPad pad = null;
 			try
 			{
-				Assert.IsTrue(client.PlugIn(1, out _), "The test could not plug a controller in.");
+				pad = VirtualPadFixtures.Plug(driver, 1);
 				Ui.WaitFor(() => XInputPlaces.VirtualHardwareNow().Except(padsBefore).Any() ? "arrived" : null,
-					TimeSpan.FromSeconds(15), "our controller to arrive on the bus");
+					TimeSpan.FromSeconds(15), "our controller to arrive");
 				// The first read lists the machine's own devices, which stay open as the program keeps them.
 				TakeIn(helper, updateDiDevices, manager);
 				GC.Collect();
@@ -81,14 +73,13 @@ namespace x360ce.Tests
 				GC.Collect();
 				GC.WaitForPendingFinalizers();
 				var grown = HandleCount() - before;
-				Console.WriteLine("{0} reads with our controller on the bus grew the handle count by {1}.", Reads, grown);
+				Console.WriteLine("{0} reads with our controller plugged in grew the handle count by {1}.", Reads, grown);
 				Assert.IsTrue(grown < Reads, string.Format(
 					"{0} reads left {1} more handles open. Each read is opening a device and not closing it.", Reads, grown));
 			}
 			finally
 			{
-				client.UnPlug(1);
-				ViGEmClient.DisposeCurrent();
+				VirtualPadFixtures.TakeAway(pad);
 				foreach (var ud in SettingsManager.UserDevices.ItemsToArraySynchronized().Except(listed).ToArray())
 				{
 					lock (SettingsManager.UserDevices.SyncRoot)

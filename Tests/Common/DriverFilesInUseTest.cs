@@ -131,20 +131,5 @@ namespace x360ce.Tests
 			Assert.IsFalse(source.Contains("bool overwrite"),
 				"The unpack takes an overwrite switch it does not use; a file is written only when it differs.");
 		}
-
-		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("The elevated copy reports whether installing or removing the driver worked")]
-		public void The_elevated_copy_reports_whether_install_and_uninstall_worked()
-		{
-			var source = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Program.AdminCommands.cs"));
-			foreach (var command in new[] { "InstallViGEmBus", "UninstallViGEmBus" })
-			{
-				var block = Ui.Between(source, "AdminCommand." + command + ".ToString()", "return true;");
-				StringAssert.Contains(block, "Environment.ExitCode = ",
-					command + " exits 0 whatever happened, so the caller records Done for a driver it did not change.");
-				StringAssert.Contains(block, "(int)AdminResult.Done", command);
-				StringAssert.Contains(block, "(int)AdminResult.Failed", command);
-			}
-		}
 	}
 }

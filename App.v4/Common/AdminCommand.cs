@@ -5,10 +5,11 @@
     /// </summary>
     public enum AdminCommand
     {
-        InstallViGEmBus,
-		UninstallViGEmBus,
-		/// <summary>Remove the virtual bus and put it back, to recover one that has stopped working.</summary>
-		RepairViGEmBus,
+		/// <summary>Install a driver for virtual controllers, or update it. The parameter of this and the next two is the driver’s name.</summary>
+		InstallVirtualDriver,
+		UninstallVirtualDriver,
+		/// <summary>Remove a driver for virtual controllers and put it back, to recover one that has stopped working.</summary>
+		RepairVirtualDriver,
         UninstallHidGuardian,
 		/// <summary>Remove virtual pads left behind by runs that did not shut down cleanly.</summary>
 		RemoveLeftoverPads,

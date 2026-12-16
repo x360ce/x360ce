@@ -1,13 +1,11 @@
 ﻿using System;
 using JocysCom.ClassLibrary.Controls;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Targets;
-using Nefarius.ViGEm.Client.Targets.Xbox360;
 using SharpDX.XInput;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using x360ce.App.VirtualPads;
 using x360ce.Engine;
 using x360ce.Engine.Data;
 
@@ -16,8 +14,27 @@ namespace x360ce.App.DInput
 	public partial class DInputHelper
 	{
 
-		/// <summary>True while the virtual bus client is in use by the current game.</summary>
+		/// <summary>True while the current game uses virtual controllers.</summary>
 		internal bool virtualModeActive;
+
+		/// <summary>Each pad's virtual controller, or null while it has none.</summary>
+		/// <remarks>
+		/// The plug worker writes it here as the last thing it does, once the controller is in its own place. From then on
+		/// only the input thread uses it, or the worker that suspended the input thread. Others ask <see cref="IsPluggedIn"/>.
+		/// </remarks>
+		internal readonly IVirtualPad[] Pads = new IVirtualPad[4];
+
+		/// <summary>Whether a pad has its virtual controller. Any thread may ask.</summary>
+		/// <param name="padIndex">The pad, 0 to 3.</param>
+		public bool IsPluggedIn(int padIndex)
+		{
+			var pad = System.Threading.Volatile.Read(ref Pads[padIndex]);
+			return pad != null && pad.IsAttached;
+		}
+
+		/// <summary>Which driver each pad's controller was last asked of.</summary>
+		/// <remarks>Written by the input thread while no plug of that pad is under way, and read by the plug.</remarks>
+		readonly VirtualDriverChoice[] _choices = new VirtualDriverChoice[4];
 
 		/// <summary>
 		/// Enable or disable virtual controllers depending on game settings.
@@ -38,142 +55,95 @@ namespace x360ce.App.DInput
 			// If game does not use virtual emulation then...
 			if (!isVirtual)
 			{
-				// Dispose once when leaving virtual mode. This method runs on every update,
-				// so disposing unconditionally made the next call allocate and connect a new
-				// native client, repeating the whole cycle at the polling frequency.
+				// Once when leaving virtual mode. This method runs on every update.
 				if (virtualModeActive)
 				{
 					// A plug still under way is left to finish first; a later pass lets go of what it made.
 					if (!SettlePlugging())
 						return;
-					// Each controller is let go of by name first, which is the path that also forgets
-					// the place it held and the hardware that was ours. Disposing the client alone takes
-					// the controllers away and leaves those notes behind.
 					for (uint i = 1; i <= 4; i++)
+					{
 						DisableFeeding(i);
-					ViGEmClient.DisposeCurrent();
-					// Every controller went with the client, let go of by name above or not, and each game's force goes too.
-					for (uint i = 1; i <= 4; i++)
+						// The Test sliders drive a tab without a controller too.
 						DropGameForce(i);
-					// Nothing is asked of the bus now, so nothing it did before is held against it.
+					}
+					// Nothing is asked of a driver now, so nothing it did before is held against it.
 					ForgetBusHealth();
 				}
 				virtualModeActive = false;
 				return;
 			}
-			// If virtual driver is missing then return.
-			if (!ViGEmClient.isVBusExists(true))
-				return;
 			virtualModeActive = true;
-			var client = ViGEmClient.Current;
-			if (client.Targets == null)
-			{
-				client.Targets = new Xbox360Controller[4];
-				for (int i = 0; i < 4; i++)
-					client.Targets[i] = NewTarget(client);
-			}
 			for (uint i = 1; i <= 4; i++)
 			{
-				var virtualEnabled = WantsVirtual(game, i);
-				var feedingState = FeedingState[i - 1];
-				var plugging = _plugging[i - 1];
-				if (virtualEnabled)
+				var own = (int)i - 1;
+				var plugging = _plugging[own];
+				if (plugging != null)
 				{
-					if (plugging != null)
-					{
-						// Being plugged in on a worker. Nothing is fed until that has finished.
-						if (!plugging.IsCompleted)
-							continue;
-						_plugging[i - 1] = null;
-						var result = PlugOutcome(i, plugging);
-						VirtualErrors[i - 1] = result;
-						// A plug held back never reached the bus, so it is not counted for or against it.
-						if (!_heldBack[i - 1])
-							PlugFailures[i - 1] = NextPlugFailures(PlugFailures[i - 1], result);
-						if (result != VirtualError.None)
-						{
-							_NextPlugAttempt[i - 1] = unchecked(Environment.TickCount + PlugRetryMs);
-							// Kept and moved on from. Giving up on the whole pass here meant that one
-							// controller which could not be made stopped the other three from being tried,
-							// and said nothing about any of it.
-							continue;
-						}
-						// The controller just made is at rest whatever the one before it was sent, so the first report
-						// compares with rest, and one that matches what the last controller held is still sent.
-						oldGamepadStates[i - 1] = default(Gamepad);
-						FeedingState[i - 1] = true;
-					}
-					// If feeding status unknown or not enabled then...
-					else if (!feedingState.HasValue || !feedingState.Value || !client.IsControllerConnected(i))
-					{
-						// A refusal is not asked about again for a while. Asking costs a probe of all four
-						// places and a read of the device tree, and asked on every pass it held the whole
-						// thread to a few passes a second for as long as the places stayed full - and a
-						// wheel fed at that rate swings from side to side.
-						if (IsWaiting(_NextPlugAttempt[i - 1], Environment.TickCount, PlugRetryMs))
-							continue;
-						// It has no place until a controller comes or goes.
-						if (_heldAtChange[i - 1] == XInputPlaces.Generation)
-							continue;
-						// Plugging in waits up to five seconds for Windows to give the controller a place
-						// and reads the device tree twice: three to four seconds a controller, measured.
-						// On this thread that stopped every controller being polled for as long, and a
-						// wheel under a spring ran to its stop. The wait is a worker's now; the answer is
-						// taken in on a later pass. One at a time: plugging in connects the lower places
-						// first, so two at once each undo the other's work and neither arrives.
-						if (PlugUnderWay(false))
-							continue;
-						BeginPlug(i);
+					// Being plugged in on a worker. Nothing is fed until that has finished.
+					if (!plugging.IsCompleted)
 						continue;
-					}
-					// If the virtual target stopped accepting reports then unplug it, so the
-					// next update can plug it in again instead of failing on every frame.
-					if (!FeedDevice(i))
-					{
-						var now = Environment.TickCount;
-						var drops = NextFeedDrops(FeedDrops[i - 1], LastFeedDropTick[i - 1], now);
-						// The time before the count, so a reader that reads the count first never pairs a new
-						// count with an old time.
-						LastFeedDropTick[i - 1] = now;
-						FeedDrops[i - 1] = drops;
-						FeedingState[i - 1] = false;
-						// Still held by the bus when letting go fails. Asked again at once, it would be found
-						// attached and fed straight back, so it waits for the plug gate like a refused plug.
-						// Let go of, its game goes with it, so nothing that game asked for plays on while the
-						// controller is made again.
-						if (!client.UnPlug(i))
-							_NextPlugAttempt[i - 1] = unchecked(now + PlugRetryMs);
-						else
-							DropGameForce(i);
-					}
+					_plugging[own] = null;
+					var result = PlugOutcome(i, plugging);
+					VirtualErrors[own] = result;
+					// A plug held back never reached the driver, so it is not counted for or against it.
+					if (!_heldBack[own])
+						PlugFailures[own] = NextPlugFailures(PlugFailures[own], result);
+					if (result != VirtualError.None)
+						_NextPlugAttempt[own] = unchecked(Environment.TickCount + PlugRetryMs);
 				}
-				else
+				if (!WantsVirtual(game, i))
 				{
-					// A plug still under way is left to finish first, so that what it made is let go of too.
-					if (plugging != null)
-					{
-						if (!plugging.IsCompleted)
-							continue;
-						_plugging[i - 1] = null;
-						PlugOutcome(i, plugging);
-					}
-					// If feeding status unknown or enabled then...
-					if (!feedingState.HasValue || feedingState.Value || client.IsControllerConnected(i))
-					{
-						// A controller the bus would not let go of is asked again after the plug wait, not on
-						// every pass with an exception and a fault report each time.
-						if (IsWaiting(_NextPlugAttempt[i - 1], Environment.TickCount, PlugRetryMs))
-							continue;
-						var result = DisableFeeding(i);
-						VirtualErrors[i - 1] = result;
-						if (result != VirtualError.None)
-						{
-							_NextPlugAttempt[i - 1] = unchecked(Environment.TickCount + PlugRetryMs);
-							continue;
-						}
-						FeedingState[i - 1] = false;
-					}
+					DisableFeeding(i);
+					VirtualErrors[own] = VirtualError.None;
+					continue;
 				}
+				// Another driver is to make it now, whatever the last one came to.
+				var choice = o.GetVirtualDriver(own);
+				if (_choices[own] != choice)
+				{
+					_choices[own] = choice;
+					DisableFeeding(i);
+					ForgetBusHealth(own);
+				}
+				if (Pads[own] != null)
+				{
+					if (FeedDevice(i))
+						continue;
+					// It is gone: its driver was updated or removed, or took it away because the PC goes to sleep. The next
+					// plug makes it again.
+					var now = Environment.TickCount;
+					var drops = NextFeedDrops(FeedDrops[own], LastFeedDropTick[own], now);
+					if (NoteAnswer(own, Pads[own].Problem, drops == 1))
+						JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteLog(string.Format(
+							"Controller {0}: its virtual controller is gone: {1}.", i, Pads[own].Problem), System.Diagnostics.TraceLevel.Info);
+					// The time before the count, so a reader that reads the count first never pairs a new
+					// count with an old time.
+					LastFeedDropTick[own] = now;
+					FeedDrops[own] = drops;
+					// Gone once, it is made again at once. One that goes again and again waits like a refused plug.
+					if (drops > 1)
+						_NextPlugAttempt[own] = unchecked(now + PlugRetryMs);
+					DisableFeeding(i);
+				}
+				// A refusal is not asked about again for a while. Asking costs a probe of all four
+				// places and a read of the device tree, and asked on every pass it held the whole
+				// thread to a few passes a second for as long as the places stayed full - and a
+				// wheel fed at that rate swings from side to side.
+				if (IsWaiting(_NextPlugAttempt[own], Environment.TickCount, PlugRetryMs))
+					continue;
+				// It has no place until a controller comes or goes.
+				if (_heldAtChange[own] == XInputPlaces.Generation)
+					continue;
+				// Plugging in waits up to five seconds for Windows to give the controller a place
+				// and reads the device tree twice: three to four seconds a controller, measured.
+				// On this thread that stopped every controller being polled for as long, and a
+				// wheel under a spring ran to its stop. The wait is a worker's now; the answer is
+				// taken in on a later pass. One at a time: plugging in connects the lower places
+				// first, so two at once each undo the other's work and neither arrives.
+				if (PlugUnderWay(false))
+					continue;
+				BeginPlug(i);
 			}
 		}
 
@@ -266,21 +236,28 @@ namespace x360ce.App.DInput
 			return arrived;
 		}
 
-		/// <summary>Keeps the newest force each pad's game asked for.</summary>
-		/// <param name="feedbacks">What each pad's game asked for this pass, or null for nothing new; by pad index.</param>
-		/// <param name="lastLarge">The large motor each pad's game asked for last; updated.</param>
-		/// <param name="lastSmall">The small motor each pad's game asked for last; updated.</param>
-		/// <returns>A bit for each pad whose game asked for something this pass.</returns>
-		public static int KeepForces(Xbox360FeedbackReceivedEventArgs[] feedbacks, byte[] lastLarge, byte[] lastSmall)
+		/// <summary>Keeps the newest force each pad's game asked for, in <see cref="_lastLargeMotor"/> and <see cref="_lastSmallMotor"/>.</summary>
+		/// <returns>A bit for each pad whose game asked for something since the last pass.</returns>
+		internal int TakeForces()
 		{
 			var arrived = 0;
-			for (var pad = 0; pad < feedbacks.Length && pad < lastLarge.Length; pad++)
+			for (var pad = 0; pad < Pads.Length; pad++)
 			{
-				var force = feedbacks[pad];
-				if (force == null)
+				var controller = System.Threading.Volatile.Read(ref Pads[pad]);
+				PadForces forces;
+				if (controller != null && controller.TakeForces(out forces))
+				{
+					_lastLargeMotor[pad] = forces.Large;
+					_lastSmallMotor[pad] = forces.Small;
+					arrived |= 1 << pad;
+				}
+				// The Test sliders come after the game, so they are felt while a game plays. Taken and cleared in one step,
+				// so nothing they write meanwhile is lost.
+				if (System.Threading.Volatile.Read(ref _testForces[pad]) < 0)
 					continue;
-				lastLarge[pad] = force.LargeMotor;
-				lastSmall[pad] = force.SmallMotor;
+				var test = System.Threading.Interlocked.Exchange(ref _testForces[pad], -1);
+				_lastLargeMotor[pad] = (byte)(test >> 8);
+				_lastSmallMotor[pad] = (byte)test;
 				arrived |= 1 << pad;
 			}
 			return arrived;
@@ -425,85 +402,32 @@ namespace x360ce.App.DInput
 					break;
 		}
 
-		/// <summary>What each pad's game asked for since the last pass, by pad index, or null for nothing new. Reserved here and filled on every pass.</summary>
-		readonly Xbox360FeedbackReceivedEventArgs[] _feedbacks = new Xbox360FeedbackReceivedEventArgs[4];
-
-		/// <summary>Takes what each pad's game asked for since the last pass, and clears it so it is taken once.</summary>
-		/// <remarks>
-		/// The bus's notification thread and the Test sliders on the interface thread each write one reference. Each
-		/// slot is taken and cleared in one atomic step, so nothing written between the two is lost, and no lock is
-		/// shared with either writer. <see cref="DropGameForce"/> empties a pad's slot in the same step whenever its
-		/// controller is taken away, so nothing asked for before is taken after.
-		/// </remarks>
-		/// <returns>The engine's own array, filled again on the next call. Read and written only on the engine thread.</returns>
-		public Xbox360FeedbackReceivedEventArgs[] CopyAndClearFeedbacks()
-		{
-			var client = ViGEmClient.Current;
-			for (var i = 0; i < _feedbacks.Length; i++)
-				_feedbacks[i] = client == null ? null : System.Threading.Interlocked.Exchange(ref client.Feedbacks[i], null);
-			return _feedbacks;
-		}
+		/// <summary>What the Test sliders asked for since the last pass, the large motor's byte above the small motor's, or -1 for nothing new; by pad index.</summary>
+		readonly int[] _testForces = { -1, -1, -1, -1 };
 
 		/// <summary>Drops what a pad's game asked for, once its controller is taken away, so none of it plays on.</summary>
 		/// <param name="userIndex">The pad, 1 to 4.</param>
 		/// <remarks>
-		/// The rumble not yet taken is emptied in the one step the engine takes it with, so no lock is shared with its
-		/// writers; left, the next pass would take it as new. The last force stops counting towards any device's force or any
-		/// place it is passed on to, and those are told on the next pass. Every way a controller goes calls this: let go of,
-		/// let go of after a report the bus refused, taken away from another tab's place, left to the bus when a new one takes
-		/// its slot, gone with the client when the game leaves virtual emulation, and all of them before they are picked back
-		/// up after a Repair, Remove Leftover Pads or Auto-Order. Runs on the input thread, or while it is suspended. Field
-		/// writes only: nothing is made or waited for.
+		/// The last force stops counting towards any device's force or any place it is passed on to, and those are told on
+		/// the next pass. Every way a controller goes calls this, and so does picking them back up after a Repair, Remove
+		/// Leftover Pads or Auto-Order. Runs on the input thread, or while it is suspended. Field writes only: nothing is
+		/// made or waited for.
 		/// </remarks>
 		internal void DropGameForce(uint userIndex)
 		{
-			var client = ViGEmClient.Current;
-			if (client != null)
-				System.Threading.Interlocked.Exchange(ref client.Feedbacks[userIndex - 1], null);
+			System.Threading.Volatile.Write(ref _testForces[userIndex - 1], -1);
 			_lastLargeMotor[userIndex - 1] = 0;
 			_lastSmallMotor[userIndex - 1] = 0;
 			_forcesDropped |= 1 << (int)(userIndex - 1);
 		}
 
-		/// <summary>Asks for a force on one pad, as the Test sliders do: it arrives where a game's rumble arrives.</summary>
-		public void SetVibration(MapTo userIndex, byte largeMotor, byte smallMotor, byte ledNumber)
+		/// <summary>Asks for a force on one pad, as the Test sliders do: it is taken with what the pad's game asks for.</summary>
+		public void SetVibration(MapTo userIndex, byte largeMotor, byte smallMotor)
 		{
-			// Read once: the engine can let the client go at any moment.
-			var client = ViGEmClient.Current;
-			if (client == null)
-				return;
-			var e = new Xbox360FeedbackReceivedEventArgs(largeMotor, smallMotor, ledNumber);
-			System.Threading.Volatile.Write(ref client.Feedbacks[(int)userIndex - 1], e);
+			// Nothing takes it otherwise, and it would play when the next game starts.
+			if (virtualModeActive)
+				System.Threading.Volatile.Write(ref _testForces[(int)userIndex - 1], (largeMotor << 8) | smallMotor);
 		}
-
-		internal void Controller_FeedbackReceived(object sender, Xbox360FeedbackReceivedEventArgs e)
-		{
-			// Read once: the engine can let the client go at any moment.
-			var client = ViGEmClient.Current;
-			var targets = client == null ? null : client.Targets;
-			if (targets == null)
-				return;
-			var controller = (Xbox360Controller)sender;
-			for (int i = 0; i < 4; i++)
-			{
-				if (targets[i] == controller)
-				{
-					// Add force feedback value for processing.
-					System.Threading.Volatile.Write(ref client.Feedbacks[i], e);
-					break;
-				}
-			}
-		}
-
-		/// <summary>A new controller for one pad, not yet on the bus, whose vibration arrives where a game's rumble is taken.</summary>
-		Xbox360Controller NewTarget(ViGEmClient client)
-		{
-			var controller = new Xbox360Controller(client);
-			controller.FeedbackReceived += Controller_FeedbackReceived;
-			return controller;
-		}
-
-		bool?[] FeedingState = new bool?[4];
 
 		/// <summary>The plug of each controller under way on a worker, or null.</summary>
 		internal readonly System.Threading.Tasks.Task<VirtualError>[] _plugging = new System.Threading.Tasks.Task<VirtualError>[4];
@@ -520,8 +444,6 @@ namespace x360ce.App.DInput
 			var misplacedWith = _misplacedWith[userIndex - 1];
 			// Set by the worker only when it holds the plug back, so a plug that ends any other way, or faults, is counted.
 			_heldBack[userIndex - 1] = false;
-			// Set by the worker only when it takes its controller away again.
-			_takenAgain[userIndex - 1] = false;
 			var plugging = System.Threading.Tasks.Task.Run(() => EnableFeeding(userIndex, misplacedWith));
 			_plugging[userIndex - 1] = plugging;
 			return plugging;
@@ -542,10 +464,8 @@ namespace x360ce.App.DInput
 
 		/// <summary>Takes in every finished plug and forgets it. False, with nothing taken in, while one is still under way.</summary>
 		/// <remarks>
-		/// The bus is never let go of while a plug is under way. The plug would win that race: its
-		/// controller connects after every other one has been taken away, and the bus keeps it after
-		/// the program has ended - a controller nobody owns, holding one of the four places until
-		/// Windows restarts.
+		/// The controllers are never let go of while a plug is under way. The plug would win that race: its
+		/// controller connects after every other one has been taken away.
 		/// </remarks>
 		bool SettlePlugging()
 		{
@@ -576,16 +496,6 @@ namespace x360ce.App.DInput
 			SettlePlugging();
 		}
 
-		/// <summary>The kind of exception, and the bus's answer, each controller's last faulted plug threw.</summary>
-		/// <remarks>
-		/// Reserved here, so nothing is made per attempt. Read and written through
-		/// <see cref="ViGEmClient.NoteFault"/> in <see cref="PlugOutcome"/>, on the input thread, and by
-		/// <see cref="Dispose(bool)"/> when the program closes, after the input thread is stopped. Cleared by
-		/// <see cref="ForgetBusHealth"/>, on the same threads as <see cref="BusErrors"/>.
-		/// </remarks>
-		readonly Type[] PlugOutcomeFaults = new Type[4];
-		readonly VIGEM_ERROR[] PlugOutcomeFaultCodes = new VIGEM_ERROR[4];
-
 		/// <summary>What a finished plug came to, with a fault written to the log when it is news.</summary>
 		/// <param name="userIndex">The pad, 1 to 4.</param>
 		/// <param name="plugging">The finished plug.</param>
@@ -593,26 +503,14 @@ namespace x360ce.App.DInput
 		/// Every place a finished plug is let go of reads it through here. A faulted task nobody reads
 		/// is raised again by the finalizer as an unobserved exception, and that reached the person as
 		/// a crash report about a controller that was simply switched off.
-		///
-		/// A fault is written once per change for each controller, by the rule plugging in and letting go
-		/// use. The plug gate tries again every few seconds, and the same fault written each time would bury
-		/// the log. A plug that did not fault clears the record, so a fault after it is written again.
-		///
-		/// A plug that took its controller away, off the bus again from another tab's place or left to the bus when a
-		/// new one took its slot, takes what its game asked for with it. That is dropped here, on the input thread or
-		/// while it is suspended, and not by the worker.
 		/// </remarks>
 		public VirtualError PlugOutcome(uint userIndex, System.Threading.Tasks.Task<VirtualError> plugging)
 		{
-			if (_takenAgain[userIndex - 1])
-				DropGameForce(userIndex);
 			if (!plugging.IsFaulted)
-			{
-				ViGEmClient.NoteFault(PlugOutcomeFaults, PlugOutcomeFaultCodes, userIndex, null);
 				return plugging.Result;
-			}
+			var own = (int)userIndex - 1;
 			var fault = plugging.Exception.GetBaseException();
-			if (ViGEmClient.NoteFault(PlugOutcomeFaults, PlugOutcomeFaultCodes, userIndex, fault))
+			if (NoteAnswer(own, fault.Message, PlugFailures[own] == 0))
 				JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteException(fault);
 			return VirtualError.Other;
 		}
@@ -622,67 +520,61 @@ namespace x360ce.App.DInput
 		/// <summary>How long a refused controller waits before asking for a place again.</summary>
 		public const int PlugRetryMs = 2000;
 
-		/// <summary>The last failure the bus answered each controller with, from a plug or a refused report.</summary>
+		/// <summary>Why each controller could not be made or went away the last time, in the words of Windows, or null.</summary>
 		/// <remarks>
-		/// VIGEM_ERROR_NONE until one fails. Written by the plug worker and by the input thread, never both at
-		/// once for one controller: reports are sent only while no plug of that controller is under way.
-		/// Cleared by <see cref="ForgetBusHealth"/>, on the input thread when a game leaves virtual emulation
-		/// and on the thread that calls <see cref="ResumeAfterDeviceRemoval"/> before the input thread
-		/// resumes. Read without a lock by the Issues tab's <see cref="Issues.VirtualDriverNotWorkingIssue"/>,
-		/// which names it.
+		/// Written by the plug worker and by the input thread, never both at once for one controller. Cleared by
+		/// <see cref="ForgetBusHealth()"/>. Read without a lock by the Issues tab's
+		/// <see cref="Issues.VirtualDriverNotWorkingIssue"/>, which names it.
 		/// </remarks>
-		public readonly VIGEM_ERROR[] BusErrors =
-		{
-			VIGEM_ERROR.VIGEM_ERROR_NONE, VIGEM_ERROR.VIGEM_ERROR_NONE,
-			VIGEM_ERROR.VIGEM_ERROR_NONE, VIGEM_ERROR.VIGEM_ERROR_NONE,
-		};
+		public readonly string[] DriverAnswers = new string[4];
 
-		/// <summary>The kind of exception, and the bus's answer, each controller's last failed send or refused report written to the log gave.</summary>
-		/// <remarks>
-		/// Read and written through <see cref="ViGEmClient.NoteFault(Type[], VIGEM_ERROR[], uint, Exception)"/>,
-		/// so a failure is written when it differs from the last one for that controller, never on every try.
-		/// Reserved here, so nothing is made per pass. Written by the input thread only, and cleared there by a
-		/// report the bus takes. Cleared by <see cref="ForgetBusHealth"/>, on the same threads as <see cref="BusErrors"/>.
-		/// </remarks>
-		readonly Type[] FeedFaults = new Type[4];
-		readonly VIGEM_ERROR[] FeedFaultCodes = new VIGEM_ERROR[4];
+		/// <summary>Keeps why a controller could not be made or went away.</summary>
+		/// <param name="own">The pad, 0 to 3.</param>
+		/// <param name="isFirst">Whether it was fine until now.</param>
+		/// <returns>
+		/// True when that is news. A driver that goes on refusing does so every few seconds, and a line each time would
+		/// bury the log.
+		/// </returns>
+		bool NoteAnswer(int own, string answer, bool isFirst)
+		{
+			var isNews = isFirst || DriverAnswers[own] != answer;
+			DriverAnswers[own] = answer;
+			return isNews;
+		}
 
 		/// <summary>Plugs of each controller in a row that failed while its own XInput place was free.</summary>
 		/// <remarks>
 		/// Written by the input thread when a plug is taken in; see <see cref="NextPlugFailures"/>. Cleared by
-		/// <see cref="ForgetBusHealth"/>, on the same threads as <see cref="BusErrors"/>. Read without a lock
-		/// by the Issues tab.
+		/// <see cref="ForgetBusHealth()"/>. Read without a lock by the Issues tab.
 		/// </remarks>
 		public readonly int[] PlugFailures = new int[4];
 
-		/// <summary>Reports to each controller the bus refused in a row, each within <see cref="FeedDropWindowMs"/> of the one before.</summary>
+		/// <summary>How many times in a row each controller went away, each within <see cref="FeedDropWindowMs"/> of the one before.</summary>
 		/// <remarks>
 		/// Written by the input thread after <see cref="LastFeedDropTick"/>, so a reader that reads this first
-		/// never pairs a new count with an old time. Cleared by <see cref="ForgetBusHealth"/>, on the same
-		/// threads as <see cref="BusErrors"/>. Read without a lock by the Issues tab.
+		/// never pairs a new count with an old time. Cleared by <see cref="ForgetBusHealth()"/>. Read without a lock by
+		/// the Issues tab.
 		/// </remarks>
 		public readonly int[] FeedDrops = new int[4];
 
-		/// <summary><see cref="Environment.TickCount"/> at each controller's last refused report.</summary>
+		/// <summary><see cref="Environment.TickCount"/> when each controller last went away.</summary>
 		/// <remarks>Written by the input thread only, before <see cref="FeedDrops"/>. Read without a lock by the Issues tab, after the count.</remarks>
 		public readonly int[] LastFeedDropTick = new int[4];
 
-		/// <summary>How close together refused reports must come to count as one run.</summary>
+		/// <summary>How close together a controller must go away to count as one run.</summary>
 		/// <remarks>
-		/// A refused report unplugs the controller, and a worker plugs it in again in three to four
-		/// seconds. A bus that keeps refusing therefore refuses about every five seconds while the pad
-		/// is in use. Thirty seconds holds several of those cycles, so a short pause in play does not
-		/// break the run. A single drop an hour after the last one, which is what a driver update
-		/// does, starts a new run of one.
+		/// A worker plugs it in again in up to four seconds, so a driver that keeps dropping it does so about every five.
+		/// Thirty seconds holds several of those cycles. A single drop an hour after the last one, which is what a driver
+		/// update does, starts a new run of one.
 		/// </remarks>
 		public const int FeedDropWindowMs = 30000;
 
 		/// <summary>Plugs failed in a row in a free place, after one more plug has finished.</summary>
 		/// <remarks>
-		/// Only an attempt the bus took part in counts. A refusal (Other) and a controller the bus
-		/// accepted but Windows never built (PlaceNotGiven) are the bus failing. A controller that
-		/// arrived, even in the wrong place, is the bus working. A taken place or a missing client never
-		/// reached the bus, so they leave the count as it was.
+		/// Only an attempt the driver took part in counts. A refusal (Other, OtherVersion) and a controller the driver
+		/// accepted but Windows never built (PlaceNotGiven) are the driver failing. A controller that
+		/// arrived, even in the wrong place, is the driver working. A taken place or a missing driver never
+		/// got that far, so they leave the count as it was.
 		/// </remarks>
 		public static int NextPlugFailures(int failures, VirtualError result)
 		{
@@ -692,6 +584,7 @@ namespace x360ce.App.DInput
 				case VirtualError.PlaceWrong:
 					return 0;
 				case VirtualError.Other:
+				case VirtualError.OtherVersion:
 				case VirtualError.PlaceNotGiven:
 					return failures + 1;
 				default:
@@ -699,13 +592,13 @@ namespace x360ce.App.DInput
 			}
 		}
 
-		/// <summary>The run of refused reports after one more, given when the one before it came.</summary>
+		/// <summary>How many times in a row a controller has gone away after one more, given when the last one was.</summary>
 		public static int NextFeedDrops(int drops, int lastDropTick, int now)
 		{
 			return drops > 0 && IsRecent(lastDropTick, now, FeedDropWindowMs) ? drops + 1 : 1;
 		}
 
-		/// <summary>Forgets what the bus did to each controller, so what it does next is judged afresh.</summary>
+		/// <summary>Forgets what the drivers did to each controller, so what they do next is judged afresh.</summary>
 		/// <remarks>
 		/// That includes a controller held back for the places it was put elsewhere with or given none. Every hold the
 		/// Issues tab reads then comes from an attempt made since, and Repair, which the Issues tab offers for one Windows
@@ -714,19 +607,18 @@ namespace x360ce.App.DInput
 		internal void ForgetBusHealth()
 		{
 			for (var i = 0; i < 4; i++)
-			{
-				BusErrors[i] = VIGEM_ERROR.VIGEM_ERROR_NONE;
-				FeedFaults[i] = null;
-				PlugOutcomeFaults[i] = null;
-				PlugFailures[i] = 0;
-				FeedDrops[i] = 0;
-				_misplacedWith[i] = -1;
-				_heldAtChange[i] = -1;
-			}
-			// The client outlives a Repair, and so would its record of each failed plug and unplug.
-			var client = ViGEmClient.Current;
-			if (client != null)
-				client.ForgetFaults();
+				ForgetBusHealth(i);
+		}
+
+		/// <summary>The same for one pad, 0 to 3.</summary>
+		void ForgetBusHealth(int own)
+		{
+			DriverAnswers[own] = null;
+			PlugFailures[own] = 0;
+			FeedDrops[own] = 0;
+			_misplacedWith[own] = -1;
+			_heldAtChange[own] = -1;
+			_NextPlugAttempt[own] = Environment.TickCount;
 		}
 
 		/// <summary>Lets go of every controller, so Windows is able to remove one.</summary>
@@ -747,7 +639,7 @@ namespace x360ce.App.DInput
 		/// a limit. Past it nothing is let go of, the input thread goes on, and the person is told XInput is not
 		/// answering.
 		/// </remarks>
-		/// <param name="limit">How long the pass under way, and then a plug under way, have to finish.</param>
+		/// <param name="limit">How long the pass under way, then a plug under way, and then the controllers have to finish.</param>
 		/// <param name="xinputLimit">How long to wait for the XInput library to be free.</param>
 		/// <returns>False when the pass, a plug or XInput did not finish in time, and nothing was let go of.</returns>
 		public bool ReleaseForDeviceRemoval(TimeSpan limit, TimeSpan xinputLimit)
@@ -789,18 +681,13 @@ namespace x360ce.App.DInput
 				ExitXInputLock();
 			}
 			_releaseRefused = false;
-			var client = Nefarius.ViGEm.Client.ViGEmClient.Current;
-			if (client != null && client.Targets != null)
-				for (uint i = 1; i <= 4; i++)
-					// Asked for unconditionally: letting go of one that is already gone is the outcome wanted,
-					// and is no longer reported as a fault.
-					client.UnPlug(i);
-				// Nothing of ours holds a place now, so no note of one should outlive this.
-				XInputPlaces.Forget();
-				XInputPlaces.Invalidate();
-			// The ones the bus would not let go of before are asked once more, so Windows can take them as well.
-			if (client != null)
-				client.UnPlugKept();
+			for (uint i = 1; i <= 4; i++)
+				DisableFeeding(i);
+			// Nothing of ours holds a place now, so no note of one should outlive this.
+			XInputPlaces.Forget();
+			XInputPlaces.Invalidate();
+			// Windows removes a driver only once nothing is connected to it.
+			VirtualPad.WaitForClosing(limit);
 			return true;
 		}
 
@@ -832,12 +719,6 @@ namespace x360ce.App.DInput
 		/// <summary>Picks the controllers back up after a removal.</summary>
 		public void ResumeAfterDeviceRemoval()
 		{
-			// Forgotten rather than assumed, so the next pass plugs in whatever is wanted now.
-			for (var i = 0; i < FeedingState.Length; i++)
-			{
-				FeedingState[i] = null;
-				_NextPlugAttempt[i] = Environment.TickCount;
-			}
 			// The games went with their controllers, as when one is taken away: nothing each asked for counts any more,
 			// including a rumble a game or the Test sliders asked for just before they went or while they were away. The
 			// first pass then tells every device a game drove, and sends any stop that did not get through, and the next
@@ -845,55 +726,45 @@ namespace x360ce.App.DInput
 			for (uint pad = 1; pad <= 4; pad++)
 				DropGameForce(pad);
 			_passRetry = 0;
-			// A bus just repaired, or controllers just removed, are judged on what happens from now on.
+			// A driver just repaired, or controllers just removed, are judged on what happens from now on.
 			// Written here while the input thread is still suspended, as the lines above are.
 			ForgetBusHealth();
 			UpdateDevicesEnabled = true;
 			Suspended = false;
 		}
 
-		Gamepad[] oldGamepadStates = new Gamepad[4];
+		/// <summary>The state each pad's controller was sent last.</summary>
+		readonly Gamepad[] oldGamepadStates = new Gamepad[4];
+
+		/// <summary>Whether each pad's controller has the state in <see cref="oldGamepadStates"/>.</summary>
+		/// <remarks>
+		/// False for a new one, so its first state is always sent: what it holds until then is its driver's affair. False as
+		/// well when the thread starts again, because Windows drops what a thread that ended had sent and nobody had taken.
+		/// </remarks>
+		readonly bool[] _isFed = new bool[4];
 
 		/// <summary>Whether the guide button is held, by pad index. Reserved up front: one flag per pad, not one shared by all four.</summary>
 		readonly bool[] IsGuideDown = new bool[4];
 
 		/// <summary>Send the combined state to the virtual controller.</summary>
-		/// <returns>False when the bus refused the report or it could not be sent; the caller lets the controller go.</returns>
+		/// <returns>False when the controller is gone; the caller lets go of it.</returns>
 		public bool FeedDevice(uint i)
 		{
-			// Get old and new game pad values.
-			var n = CombinedXiStates[i - 1].Gamepad;
-			// Compare with old state.
-			var o = oldGamepadStates[i - 1];
-			var changed =
-				n.Buttons != o.Buttons ||
-				n.LeftThumbX != o.LeftThumbX ||
-				n.LeftThumbY != o.LeftThumbY ||
-				n.LeftTrigger != o.LeftTrigger ||
-				n.RightThumbX != o.RightThumbX ||
-				n.RightThumbY != o.RightThumbY ||
-				n.RightTrigger != o.RightTrigger;
-			// A report is sent only when there is something new to say, which also keeps the bus from
+			var own = (int)i - 1;
+			var pad = Pads[own];
+			if (!pad.IsAttached)
+				return false;
+			var n = CombinedXiStates[own].Gamepad;
+			// A state is sent only when there is something new to say, which also keeps the driver from
 			// being asked a thousand times a second a controller for nothing.
-			if (!changed)
+			if (_isFed[own] && AreSame(ref n, ref oldGamepadStates[own]))
 				return true;
-			VIGEM_ERROR answer;
-			try
-			{
-				answer = ViGEmClient.Current.Targets[i - 1].SendReport(ToReport(n));
-			}
-			catch (Exception ex)
-			{
-				// A send that cannot be made is a refusal with no answer. It is written once while the same
-				// kind repeats, and the controller is let go of like any refusal, so the plug wait paces the
-				// next try and the other controllers are still fed on this pass.
-				if (ViGEmClient.NoteFault(FeedFaults, FeedFaultCodes, i, ex))
-					JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteException(ex);
-				return false;
-			}
-			if (!ReportTaken(BusErrors, FeedFaults, FeedFaultCodes, i, answer))
-				return false;
-			// Only the input thread sends reports, so the guide button each pad tracks needs no lock.
+			var result = pad.Send(ref n);
+			_isFed[own] = result == SendResult.Sent;
+			// Not taken yet: the next pass sends the state there is then.
+			if (result != SendResult.Sent)
+				return result == SendResult.Later;
+			// Only the input thread sends states, so the guide button each pad tracks needs no lock.
 			var isGuidePressed = (n.Buttons & GamepadButtonFlags.Guide) != 0;
 			var pressed = GuideChanged(IsGuideDown, i, isGuidePressed);
 			if (pressed.HasValue)
@@ -912,58 +783,16 @@ namespace x360ce.App.DInput
 			return true;
 		}
 
-		/// <summary>The report the bus takes for an XInput state.</summary>
-		/// <remarks>
-		/// The bus reads the buttons on the same bits as XInput, the guide button included, so the buttons
-		/// are copied whole. A struct, built on the stack: nothing is made for the collector.
-		/// </remarks>
-		public static XUSB_REPORT ToReport(Gamepad state)
+		/// <summary>Whether two states are the same.</summary>
+		internal static bool AreSame(ref Gamepad a, ref Gamepad b)
 		{
-			return new XUSB_REPORT
-			{
-				wButtons = unchecked((ushort)state.Buttons),
-				bLeftTrigger = state.LeftTrigger,
-				bRightTrigger = state.RightTrigger,
-				sThumbLX = state.LeftThumbX,
-				sThumbLY = state.LeftThumbY,
-				sThumbRX = state.RightThumbX,
-				sThumbRY = state.RightThumbY,
-			};
-		}
-
-		/// <summary>Takes in what the bus answered a report, and says whether the report was taken.</summary>
-		/// <param name="busErrors">The last failure the bus answered each controller with, by pad index. A refusal is written here, and a report taken leaves it.</param>
-		/// <param name="faults">The kind of each controller's last failure written to the log, or null; by pad index.</param>
-		/// <param name="faultCodes">The answer of each controller's last failure written to the log; by pad index.</param>
-		/// <param name="userIndex">The pad, 1 to 4.</param>
-		/// <param name="answer">What the bus answered.</param>
-		/// <returns>True when the bus took the report.</returns>
-		/// <remarks>
-		/// Read on every changed report, so it compares numbers and writes one only when it is set. A refusal
-		/// goes to the log by <see cref="ViGEmClient.NoteFault(Type[], VIGEM_ERROR[], uint, Type, VIGEM_ERROR)"/>'s
-		/// rule: a bus that goes on refusing does so every few seconds while the controller is made again, and a
-		/// line each time would bury the log. A report taken clears the log's record, so a refusal after it is
-		/// written again, while the Issues tab keeps naming the last one. The caller lets the controller go, and
-		/// the plug wait decides when it is made again. A controller that went away is logged as information;
-		/// any other refusal is a warning.
-		/// </remarks>
-		public static bool ReportTaken(VIGEM_ERROR[] busErrors, Type[] faults, VIGEM_ERROR[] faultCodes, uint userIndex, VIGEM_ERROR answer)
-		{
-			var meaning = BusAnswers.Of(answer);
-			if (meaning == BusAnswer.Fine)
-			{
-				if (faults[userIndex - 1] != null)
-					ViGEmClient.NoteFault(faults, faultCodes, userIndex, null);
-				return true;
-			}
-			busErrors[userIndex - 1] = answer;
-			if (ViGEmClient.NoteFault(faults, faultCodes, userIndex, typeof(ViGEmException), answer))
-				JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteLog(
-					"Virtual controller " + userIndex + ": the bus refused its report: " + BusAnswers.Name(answer) + ".",
-					meaning == BusAnswer.Gone
-						? System.Diagnostics.TraceLevel.Info
-						: System.Diagnostics.TraceLevel.Warning);
-			return false;
+			return a.Buttons == b.Buttons
+				&& a.LeftThumbX == b.LeftThumbX
+				&& a.LeftThumbY == b.LeftThumbY
+				&& a.LeftTrigger == b.LeftTrigger
+				&& a.RightThumbX == b.RightThumbX
+				&& a.RightThumbY == b.RightThumbY
+				&& a.RightTrigger == b.RightTrigger;
 		}
 
 		/// <summary>Whether the guide button freshly changed for one pad, updating that pad's held flag to match.</summary>
@@ -1036,15 +865,6 @@ namespace x360ce.App.DInput
 
 		private static Regex rxKeys = new Regex("{(?<key>[0-9a-zA-Z]+)}");
 
-		public static VirtualError CheckInstallVirtualDriver()
-		{
-			// If driver is installed already then return.
-			if (ViGEmClient.isVBusExists(false))
-				return VirtualError.None;
-			Program.RunElevated(AdminCommand.InstallViGEmBus);
-			return VirtualError.None;
-		}
-
 		/// <summary>The controller each pad owns, so it can be forgotten by name when the pad goes.</summary>
 		readonly string[] OurHardware = new string[4];
 
@@ -1078,19 +898,23 @@ namespace x360ce.App.DInput
 		/// the log once, as it is made.
 		/// </remarks>
 		/// <param name="taken">Which places XInput reports a controller in.</param>
-		/// <param name="products">The product number in each place, 0 where XInput did not say.</param>
+		/// <param name="identities">Which controller is in each place.</param>
 		/// <param name="ourHardware">The hardware of every controller this program made that is on the machine, as <see cref="XInputPlaces.HardwareOf"/> names it.</param>
-		internal void CheckOurPlaces(bool[] taken, ushort[] products, ICollection<string> ourHardware)
+		internal void CheckOurPlaces(bool[] taken, PlaceIdentity[] identities, ICollection<string> ourHardware)
 		{
-			var client = ViGEmClient.Current;
-			if (client == null || PlugUnderWay(true))
+			if (PlugUnderWay(true))
 				return;
 			var onBus = new bool[4];
+			var versions = new ushort[4];
 			for (var i = 0; i < onBus.Length; i++)
-				onBus[i] = client.IsControllerConnected((uint)i + 1);
+			{
+				var pad = System.Threading.Volatile.Read(ref Pads[i]);
+				onBus[i] = pad != null && pad.IsAttached;
+				versions[i] = pad == null ? (ushort)0 : pad.Version;
+			}
 			var places = (int[])XiPlaceForPad.Clone();
 			var hardware = (string[])OurHardware.Clone();
-			CheckPlaces(places, hardware, onBus, taken, products, ourHardware);
+			CheckPlaces(places, hardware, versions, onBus, taken, identities, ourHardware);
 			for (var i = 0; i < places.Length; i++)
 			{
 				var was = XiPlaceForPad[i];
@@ -1099,7 +923,7 @@ namespace x360ce.App.DInput
 				if (places[i] != was)
 				{
 					var found = was < 0 ? "had no place noted"
-						: taken[was] ? string.Format("was noted in XInput {0}, which holds a controller with product number {1:X4}", was + 1, products[was])
+						: taken[was] ? string.Format("was noted in XInput {0}, which holds a controller with product number {1:X4}", was + 1, identities[was].Product)
 						: string.Format("was noted in XInput {0}, which XInput reports empty", was + 1);
 					JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteLog(string.Format("Controller {0}'s virtual controller {1}. {2}",
 						i + 1, found, places[i] >= 0 ? string.Format("It is in XInput {0}.", places[i] + 1) : "Where it is is not known."),
@@ -1114,34 +938,40 @@ namespace x360ce.App.DInput
 			}
 		}
 
-		/// <summary>Corrects the noted places of the pads against the product number XInput reports for each place.</summary>
+		/// <summary>Corrects the noted places of the pads against the controller XInput reports in each place.</summary>
 		/// <remarks>
-		/// A note pointing at a place XInput reports empty, or one reporting another product than <see cref="VirtualProduct"/>,
-		/// is wrong, and goes. Then one pad on the bus without a place, and one place reporting our product that no pad is
+		/// A pad whose controller has a version number of its own is in the place that shows the number.
+		///
+		/// A note pointing at a place XInput reports empty, or one that shows another controller, is wrong, and goes. Then one
+		/// pad on the bus without a place, and one place reporting <see cref="VirtualProduct"/> that no pad is
 		/// noted in, are each other, but only while every place reporting our product is ours: a real Xbox 360 Controller, or
-		/// a virtual one another program made, reports the same number, and could be the one left over. A place whose product
-		/// XInput did not say keeps its note. Last, one controller of ours no pad is matched to, and one pad on the bus
-		/// matched to none, are each other.
+		/// a virtual one another program made, reports the same number, and could be the one left over. A place whose
+		/// controller XInput did not name keeps its note. Last, one controller of ours no pad is matched to, and one pad on the
+		/// bus matched to none, are each other.
 		/// </remarks>
 		/// <param name="places">The place noted for each pad, -1 for none, corrected where it stands.</param>
 		/// <param name="hardware">The controller each pad is matched to, null for none, filled in where it stands.</param>
+		/// <param name="versions">The version number XInput shows for each pad's controller, 0 for one it has none for.</param>
 		/// <param name="onBus">Whether the bus holds each pad's controller.</param>
 		/// <param name="taken">Which places XInput reports a controller in.</param>
-		/// <param name="products">The product number in each place, 0 where XInput did not say.</param>
+		/// <param name="identities">Which controller is in each place.</param>
 		/// <param name="ourHardware">The hardware of every controller this program made that is on the machine.</param>
-		public static void CheckPlaces(int[] places, string[] hardware, bool[] onBus, bool[] taken, ushort[] products, ICollection<string> ourHardware)
+		public static void CheckPlaces(int[] places, string[] hardware, ushort[] versions, bool[] onBus, bool[] taken, PlaceIdentity[] identities, ICollection<string> ourHardware)
 		{
 			for (var i = 0; i < places.Length; i++)
 			{
-				var place = places[i];
-				if (place >= 0 && place < taken.Length && (!taken[place] || !MayBeOurs(products[place])))
+				var place = versions[i] == 0 ? -1 : Array.FindIndex(identities, x => x.Version == versions[i]);
+				if (place >= 0)
+					places[i] = place;
+				else if (places[i] >= 0 && (!taken[places[i]] || !MayBeOurs(identities[places[i]], versions[i])))
 					places[i] = -1;
 			}
 			var ours = Enumerable.Range(0, places.Length).Where(i => onBus[i]).ToArray();
-			var ourKind = Enumerable.Range(0, taken.Length).Where(p => taken[p] && products[p] == VirtualProduct).ToArray();
-			var unplaced = ours.Where(i => places[i] < 0).ToArray();
+			var alike = ours.Where(i => versions[i] == 0).ToArray();
+			var ourKind = Enumerable.Range(0, taken.Length).Where(p => taken[p] && identities[p].Product == VirtualProduct).ToArray();
+			var unplaced = alike.Where(i => places[i] < 0).ToArray();
 			var spare = ourKind.Where(p => !places.Contains(p)).ToArray();
-			if (unplaced.Length == 1 && spare.Length == 1 && ourKind.Length == ours.Length)
+			if (unplaced.Length == 1 && spare.Length == 1 && ourKind.Length == alike.Length)
 				places[unplaced[0]] = spare[0];
 			var unmatched = ourHardware.Where(x => !hardware.Contains(x, StringComparer.OrdinalIgnoreCase)).ToArray();
 			var unnamed = ours.Where(i => hardware[i] == null).ToArray();
@@ -1153,31 +983,33 @@ namespace x360ce.App.DInput
 		/// <remarks>For reads outside any wait of their own: the place table's, and the last look after a wait for a change.</remarks>
 		public static bool[] OccupiedPlaces()
 		{
-			return OccupiedPlaces((ushort[])null);
+			return OccupiedPlaces((PlaceIdentity[])null);
 		}
 
-		/// <summary>The same, and fills <paramref name="products"/> with the product number of the controller in each place, 0 where there is none or it is not known.</summary>
-		public static bool[] OccupiedPlaces(ushort[] products)
+		/// <summary>The same, and fills <paramref name="identities"/> with the controller in each place.</summary>
+		public static bool[] OccupiedPlaces(PlaceIdentity[] identities)
 		{
 			// Not asked while the loop is suspended: controllers are being put in order, the library has been let go of, and a
 			// read would load it again and open every controller.
 			var helper = Global.DHelper;
 			if (helper != null && helper.Suspended)
 				return null;
-			return OccupiedPlaces(TimeSpan.FromMilliseconds(XiAnswerMs), products);
+			return OccupiedPlaces(TimeSpan.FromMilliseconds(XiAnswerMs), identities);
 		}
 
-		/// <summary>The product number XInput reports for a virtual controller this program makes, which is an Xbox 360 Controller.</summary>
+		/// <summary>The product number XInput reports for a controller ViGEmBus makes, which is an Xbox 360 Controller.</summary>
 		/// <remarks>
 		/// A real wired Xbox 360 Controller, and a virtual one another program made, report it too. So a place that reports
-		/// another number holds a controller that is not ours, while one that reports this number may or may not.
+		/// another number holds none this program made with ViGEmBus, while one that reports this number may or may not. One
+		/// made with x360ce’s own driver is known by its version number.
 		/// </remarks>
 		public const ushort VirtualProduct = 0x028E;
 
-		/// <summary>Whether the controller in a place may be one this program made: it reports <see cref="VirtualProduct"/>, or XInput did not say.</summary>
-		static bool MayBeOurs(ushort product)
+		/// <summary>Whether the controller in a place may be one this program made, or XInput did not say.</summary>
+		/// <param name="version">The version number our controller shows, or 0 for one that only shows <see cref="VirtualProduct"/>.</param>
+		internal static bool MayBeOurs(PlaceIdentity identity, ushort version)
 		{
-			return product == 0 || product == VirtualProduct;
+			return identity.Product == 0 || (version != 0 ? identity.Version == version : identity.Product == VirtualProduct);
 		}
 
 		/// <summary>Which places Windows reports a controller in, or null when XInput did not answer within <paramref name="limit"/>.</summary>
@@ -1194,11 +1026,11 @@ namespace x360ce.App.DInput
 			return OccupiedPlaces(limit, null);
 		}
 
-		/// <summary>The same, and fills <paramref name="products"/> with the product number of the controller in each place, 0 where there is none or it is not known.</summary>
-		public static bool[] OccupiedPlaces(TimeSpan limit, ushort[] products)
+		/// <summary>The same, and fills <paramref name="identities"/> with the controller in each place.</summary>
+		public static bool[] OccupiedPlaces(TimeSpan limit, PlaceIdentity[] identities)
 		{
 			var places = new bool[4];
-			if (SystemXInput.ReadPlaces(places, products, limit > TimeSpan.Zero ? limit : TimeSpan.Zero))
+			if (SystemXInput.ReadPlaces(places, identities, limit > TimeSpan.Zero ? limit : TimeSpan.Zero))
 			{
 				_placesNotAnswering = false;
 				return places;
@@ -1240,23 +1072,25 @@ namespace x360ce.App.DInput
 		/// second each can therefore miss, one after another, a place that has arrived.
 		///
 		/// Only a place whose controller may be ours counts. XInput can show a real controller late, in the same few seconds,
-		/// and that place filling is not where ours went.
+		/// and that place filling is not where ours went. A controller with a version number of its own is where XInput shows
+		/// the number, whatever else arrives or goes meanwhile.
 		/// </remarks>
+		/// <param name="version">The version number XInput shows for the controller, or 0 when it has none of its own.</param>
 		/// <param name="answered">Whether XInput answered any read in the wait, so a place that never came is told from one nobody could see.</param>
-		internal static int WaitForPlace(bool[] before, out bool answered)
+		internal static int WaitForPlace(bool[] before, ushort version, out bool answered)
 		{
 			answered = false;
-			var products = new ushort[4];
+			var identities = new PlaceIdentity[4];
 			var until = DateTime.UtcNow + PlugWindow;
 			while (DateTime.UtcNow < until)
 			{
 				// A read XInput does not answer is waited out like a place not yet given, until the time is up.
-				var now = OccupiedPlaces(until - DateTime.UtcNow, products);
+				var now = OccupiedPlaces(until - DateTime.UtcNow, identities);
 				if (now != null)
 				{
 					answered = true;
 					for (var i = 0; i < 4; i++)
-						if (!before[i] && now[i] && MayBeOurs(products[i]))
+						if (now[i] && (version != 0 ? identities[i].Version == version : !before[i] && MayBeOurs(identities[i], 0)))
 							return i;
 				}
 				System.Threading.Thread.Sleep(50);
@@ -1264,47 +1098,43 @@ namespace x360ce.App.DInput
 			return -1;
 		}
 
-		/// <summary>The bus client to work with for the rest of one call, or null when there is none.</summary>
-		/// <remarks>
-		/// Plugging in runs on a worker for seconds, and the client is let go of on the input thread
-		/// whenever the game leaves virtual mode or the program closes. Read once, the reference is
-		/// ours for the call whatever happens to the shared one; read at each step, it was null by
-		/// the time the controller was connected, and the worker died on it.
-		/// </remarks>
-		static ViGEmClient BusClient(bool createIfMissing)
-		{
-			if (!ViGEmClient.isVBusExists(createIfMissing))
-				return null;
-			var client = ViGEmClient.Current;
-			return client == null || client.Disposing || client.IsDisposed ? null : client;
-		}
+		/// <summary>How long Windows is given to empty a place this program's own controller has just left.</summary>
+		const int LeavingMs = 500;
 
+		/// <summary>Makes a pad's virtual controller, and keeps it only when it arrives in its own place. Takes seconds, so a worker runs it.</summary>
 		/// <param name="misplacedWith">The places taken, one bit each, when this controller was last put somewhere else or given no place, or -1. While they are the same, nothing is made.</param>
 		public VirtualError EnableFeeding(uint userIndex, int misplacedWith = -1)
 		{
 			if (userIndex < 1 || userIndex > 4)
 				return VirtualError.Index;
-			var client = BusClient(true);
-			if (client == null)
-				return VirtualError.Missing;
-			if (!client.isControllerExists(userIndex))
-				return VirtualError.Other;
 			var own = (int)userIndex - 1;
-			// Put somewhere else or given no place last time: held back until a controller has come or gone. Asked before
-			// whether the bus still holds it, since one the bus would not let go of reads as connected while in another tab's
-			// place. One the bus would not let go of is not held back: it goes on to be kept below, and the pad says so.
+			var driver = VirtualDrivers.For(_choices[own]);
+			if (driver == null)
+				return VirtualError.Missing;
 			// Read before the places, so a change while they are read is not missed.
 			var change = XInputPlaces.Generation;
-			bool[] before = null;
+			// One of this program's own that was let go of a moment ago can still stand in the place.
+			VirtualPad.WaitForClosing(PlugWindow);
+			// XInput is silent for seconds while Windows builds a controller that has just arrived, so this look is given
+			// the plug window, as the wait for the new controller's place is.
+			var before = OccupiedPlaces(PlugWindow);
+			if (before != null && before[own])
+			{
+				System.Threading.Thread.Sleep(LeavingMs);
+				before = OccupiedPlaces(PlugWindow);
+			}
+			// Not known while XInput does not answer. Nothing is made, and the next gated attempt asks again. It says nothing
+			// about the places, so a hold stays for that attempt.
+			if (before == null)
+				return VirtualError.NotAnswering;
+			// The places as they were before anything was made, which a pad held back waits to see change.
+			var mask = PlacesMask(before);
+			// Put somewhere else or given no place last time: held back until a controller has come or gone.
 			if (misplacedWith >= 0)
 			{
-				// XInput not answering says nothing about the places, so the hold stays for the next attempt.
-				before = OccupiedPlaces(PlugWindow);
-				if (before == null)
-					return VirtualError.NotAnswering;
-				if (PlacesMask(before) == misplacedWith && !client.RemovalRefused(userIndex))
+				if (mask == misplacedWith)
 				{
-					// Said as it was when the controller was taken away, and not counted as a plug the bus failed.
+					// Said as it was when the controller was taken away, and not counted as a plug the driver failed.
 					_heldBack[own] = true;
 					_heldAtChange[own] = change;
 					return _heldAs[own];
@@ -1312,69 +1142,36 @@ namespace x360ce.App.DInput
 				// A controller has come or gone since: the hold is over, and whatever this attempt comes to says why.
 				_misplacedWith[own] = -1;
 			}
-			if (client.IsControllerConnected(userIndex))
-			{
-				// On the bus already, so there is nothing to plug in.
-				if (!client.RemovalRefused(userIndex))
-				{
-					_misplacedWith[own] = -1;
-					return VirtualError.None;
-				}
-				// On the bus only because the bus would not let it go. One such controller is kept for each pad; while
-				// this pad has one, no other is made for it, and this one stays in its slot, not fed.
-				if (client.HasKept(userIndex))
-					return VirtualError.RemovalRefused;
-				// Found attached, it would be fed, refused and asked to go again for as long as the game runs. A new
-				// controller takes its slot and is plugged in below: at most once per pad while the bus holds the one it
-				// replaced, on the thread that plugs, never on the input thread.
-				client.Replace(userIndex, NewTarget(client));
-				// Its game's rumbles, its stop among them, no longer reach the engine, so what that game asked for goes
-				// too, dropped when this plug is taken in, whatever the plug comes to.
-				_takenAgain[own] = true;
-			}
 			// Controller N is XInput N and nothing else. Made while its place was taken, it landed in the
 			// next tab's place and pushed that one along too, so one real controller in the way broke
 			// every tab instead of one. It waits for its own place instead, and asking again is a look at
 			// the four places, answered before the device tree is read, not a controller made and taken away.
-			// XInput is silent for seconds while Windows builds a controller that has just arrived, so this look is given
-			// the plug window, as the wait for the new controller's place is.
-			if (before == null)
-				before = OccupiedPlaces(PlugWindow);
-			// Not known while XInput does not answer. Nothing is made, and the next gated attempt asks again.
-			if (before == null)
-				return VirtualError.NotAnswering;
-			// Most likely held by this pad's own kept controller, which only Repair or a restart takes away.
 			if (before[own])
 			{
 				_heldAtChange[own] = change;
-				return client.HasKept(userIndex) ? VirtualError.RemovalRefused : VirtualError.PlaceTaken;
+				return VirtualError.PlaceTaken;
 			}
-			// The places as they were before anything was made, which a pad held back waits to see change.
-			var mask = PlacesMask(before);
 			// The places as this plug fills them, so a temporary controller's place is not taken for this one's.
 			var placed = (bool[])before.Clone();
-			var fillers = new List<Xbox360Controller>();
+			var fillers = new List<IVirtualPad>();
 			var fillerPlaces = new List<int>();
 			var fillersMade = System.Diagnostics.Stopwatch.StartNew();
+			IVirtualPad pad = null;
 			try
 			{
+				VirtualError error;
 				// Windows gives a new controller the lowest free place, so with a place below its own free this one would
 				// land there. Each such place is held first by a temporary controller, lowest first, and once this one has
 				// arrived they go; the places stay as they are. A temporary one put in this one's own place or above it
 				// means Windows is not giving out the lowest free place, and this one could not reach its own either.
 				while (FirstFreeBelow(placed, own) >= 0)
 				{
-					try
-					{
-						fillers.Add(client.PlugTemporary());
-					}
-					catch (ViGEmException ex)
-					{
-						BusErrors[own] = ex.Code;
-						return VirtualError.Other;
-					}
+					var filler = Plug(driver, 0, own, out error);
+					if (filler == null)
+						return error;
+					fillers.Add(filler);
 					bool fillerAnswered;
-					var filled = WaitForPlace(placed, out fillerAnswered);
+					var filled = WaitForPlace(placed, filler.Version, out fillerAnswered);
 					if (filled >= 0)
 						fillerPlaces.Add(filled);
 					if (filled < 0 || filled >= own)
@@ -1384,38 +1181,27 @@ namespace x360ce.App.DInput
 					}
 					placed[filled] = true;
 				}
-				// Which controllers are on the bus before we ask for one. The one that is there afterwards and
+				// Which controllers are there before we ask for one. The one that is there afterwards and
 				// was not before is ours, which is the only way of knowing that does not rest on reading a
 				// number off a name and hoping it means what it looks like.
 				var padsBefore = XInputPlaces.VirtualHardwareNow();
-				VIGEM_ERROR plugError;
-				if (!client.PlugIn(userIndex, out plugError))
-				{
-					// What the bus said, so the Issues tab can name it. A refusal without an answer leaves the
-					// last one standing rather than wiping it.
-					if (plugError != VIGEM_ERROR.VIGEM_ERROR_NONE)
-						BusErrors[own] = plugError;
-					return VirtualError.Other;
-				}
-				// Where it went, rather than where it was asked to go. The bus says yes when it accepts a
+				pad = Plug(driver, (int)userIndex, own, out error);
+				if (pad == null)
+					return error;
+				// Where it went, rather than where it was asked to go. The driver says yes when it accepts a
 				// controller, which is not the same as Windows having given it the place we need.
 				bool answered;
-				var place = WaitForPlace(placed, out answered);
+				var place = WaitForPlace(placed, pad.Version, out answered);
 				// Kept only in its own place. Windows cannot be asked for one, and anywhere else it holds
 				// another tab's place. The places it saw are kept, so it is not tried again until they change.
 				if (place != own)
 				{
-					// Once the bus lets it go, what its game asked for there goes too, dropped when this plug is taken in.
-					// Only ever set here, never cleared, so a controller replaced above still has its game's force dropped.
-					_takenAgain[own] |= client.UnPlug(userIndex);
-					// XInput said nothing for the whole wait, so where it went is not known and the bus is not to blame: said as
+					// XInput said nothing for the whole wait, so where it went is not known and the driver is not to blame: said as
 					// XInput not answering. Held back all the same: made again at once, it would be made and taken away for as
 					// long as Windows keeps XInput silent over each new controller. Each held attempt says what this one found.
 					var heldAs = !answered ? VirtualError.NotAnswering : place < 0 ? VirtualError.PlaceNotGiven : VirtualError.PlaceWrong;
 					return HoldBack(own, mask, place, heldAs);
 				}
-				// In its own place, so Windows has started it and its state is the driver's own until it is put at rest.
-				client.Targets[own].SetToRest();
 				// The temporary controllers have done their work, and go before anything slower.
 				TakeAwayFillers(userIndex, fillers, fillerPlaces, fillersMade);
 				// Written down now, while it is certain. Nothing reports where a controller was put,
@@ -1426,12 +1212,30 @@ namespace x360ce.App.DInput
 				// more than one means somebody else made theirs in the same moment - neither can be claimed.
 				RememberOurPlace(userIndex, place, appeared.Count == 1 ? appeared.First() : null);
 				_misplacedWith[own] = -1;
+				// The input thread's from here on.
+				System.Threading.Volatile.Write(ref Pads[own], pad);
+				pad = null;
 				return VirtualError.None;
 			}
 			finally
 			{
 				TakeAwayFillers(userIndex, fillers, fillerPlaces, fillersMade);
+				if (pad != null)
+					pad.Dispose();
 			}
+		}
+
+		/// <summary>Asks a driver for a controller, and keeps its answer when it makes none.</summary>
+		/// <param name="number">The pad the controller is for, 1 to 4, or 0 for a temporary one.</param>
+		/// <param name="own">The pad that is being plugged in, 0 to 3.</param>
+		IVirtualPad Plug(IVirtualDriver driver, int number, int own, out VirtualError error)
+		{
+			string answer;
+			var pad = driver.Plug(number, out error, out answer);
+			if (pad == null && NoteAnswer(own, answer, PlugFailures[own] == 0))
+				JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteLog(string.Format(
+					"Controller {0}: {1} made no virtual controller: {2}.", own + 1, driver.Name, answer), System.Diagnostics.TraceLevel.Warning);
+			return pad;
 		}
 
 		/// <summary>The lowest free place below a pad's own, or -1 when every place below it is taken.</summary>
@@ -1483,21 +1287,12 @@ namespace x360ce.App.DInput
 		/// <param name="places">Where Windows put each one that was seen, counting from zero; emptied here.</param>
 		/// <param name="made">Started as the first was asked for.</param>
 		/// <remarks>Runs on the plug worker. A game running meanwhile sees a controller come and go in each of those places.</remarks>
-		void TakeAwayFillers(uint userIndex, List<Xbox360Controller> fillers, List<int> places, System.Diagnostics.Stopwatch made)
+		void TakeAwayFillers(uint userIndex, List<IVirtualPad> fillers, List<int> places, System.Diagnostics.Stopwatch made)
 		{
 			if (fillers.Count == 0)
 				return;
 			foreach (var filler in fillers)
-			{
-				try
-				{
-					ViGEmClient.UnplugTemporary(filler);
-				}
-				catch (ViGEmException ex)
-				{
-					JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteException(ex);
-				}
-			}
+				filler.Dispose();
 			var text = string.Format("Controller {0}: {1} temporary controller{2} held {3} for {4} ms, for its virtual "
 				+ "controller to arrive in XInput {0}, and {5} taken away.", userIndex, fillers.Count, fillers.Count == 1 ? "" : "s",
 				places.Count == 0 ? "no place" : "XInput " + string.Join(" and ", places.Select(x => (x + 1).ToString()).ToArray()),
@@ -1519,54 +1314,43 @@ namespace x360ce.App.DInput
 		{
 			if (userIndex < 1 || userIndex > 4)
 				return VirtualError.Index;
-			var client = BusClient(true);
-			if (client == null)
+			var own = (int)userIndex - 1;
+			_choices[own] = SettingsManager.Options.GetVirtualDriver(own);
+			var driver = VirtualDrivers.For(_choices[own]);
+			if (driver == null)
 				return VirtualError.Missing;
-			if (!client.isControllerExists(userIndex))
-				return VirtualError.Other;
-			// Let go of when the order began, so one still on the bus is one the bus would not let go of.
-			if (client.IsControllerConnected(userIndex))
-				return VirtualError.RemovalRefused;
-			VIGEM_ERROR plugError;
-			if (client.PlugIn(userIndex, out plugError))
-				return VirtualError.None;
-			if (plugError != VIGEM_ERROR.VIGEM_ERROR_NONE)
-				BusErrors[userIndex - 1] = plugError;
-			return VirtualError.Other;
+			VirtualError error;
+			Pads[own] = Plug(driver, (int)userIndex, own, out error);
+			return error;
 		}
 
-		public VirtualError DisableFeeding(uint userIndex)
+		/// <summary>Takes a pad's virtual controller away, if it has one, and everything noted about it.</summary>
+		/// <remarks>
+		/// Runs on the input thread, or while it is suspended. Waits for nothing: the controller goes a moment later, see
+		/// <see cref="VirtualPad.WaitForClosing"/>.
+		/// </remarks>
+		public void DisableFeeding(uint userIndex)
 		{
-			bool success;
-			if (userIndex < 1 || userIndex > 4)
-				return VirtualError.Index;
-			var client = BusClient(false);
-			if (client == null)
-				return VirtualError.Missing;
-			if (!client.isControllerExists(userIndex))
-				return VirtualError.None;
-			if (!client.IsControllerConnected(userIndex))
-				return VirtualError.None;
-			success = client.UnPlug(userIndex);
-			if (success)
-			{
-				// The place it held is nobody's now. Left behind, it would go on being counted against
-				// this program, and whatever takes the place next would be named as ours.
-				XiPlaceForPad[userIndex - 1] = -1;
-				// And forget where it was. The note was kept for the life of the program, so a controller taken
-				// away went on claiming its place; the next one given that place claimed it as well, and two
-				// controllers holding one place is not a thing that can be true. Everything after it followed:
-				// the place a real controller held could no longer be worked out, because one more place was
-				// spoken for than there were controllers to hold them.
-				XInputPlaces.Forget(OurHardware[userIndex - 1]);
-				OurHardware[userIndex - 1] = null;
-				XInputPlaces.Invalidate();
-				// Its game is gone with it.
-				DropGameForce(userIndex);
-			}
-			return success
-				? VirtualError.None
-				: VirtualError.Other;
+			var own = userIndex - 1;
+			var pad = Pads[own];
+			if (pad == null)
+				return;
+			System.Threading.Volatile.Write(ref Pads[own], null);
+			pad.Dispose();
+			_isFed[own] = false;
+			// The place it held is nobody's now. Left behind, it would go on being counted against
+			// this program, and whatever takes the place next would be named as ours.
+			XiPlaceForPad[own] = -1;
+			// And forget where it was. The note was kept for the life of the program, so a controller taken
+			// away went on claiming its place; the next one given that place claimed it as well, and two
+			// controllers holding one place is not a thing that can be true. Everything after it followed:
+			// the place a real controller held could no longer be worked out, because one more place was
+			// spoken for than there were controllers to hold them.
+			XInputPlaces.Forget(OurHardware[own]);
+			OurHardware[own] = null;
+			XInputPlaces.Invalidate();
+			// Its game is gone with it.
+			DropGameForce(userIndex);
 		}
 
 	}

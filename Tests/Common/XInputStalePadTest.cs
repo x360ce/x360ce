@@ -4,6 +4,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.IO;
 using System.Linq;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.Tests
 {
@@ -103,7 +104,7 @@ namespace x360ce.Tests
 			var plan = XInputReorderPlan.For(new[]
 			{
 				new XInputReorderPlan.Entry { HardwareId = "real", Name = "Xbox Controller", IsVirtual = false, Place = 1 },
-				new XInputReorderPlan.Entry { HardwareId = "ours", Name = "Our Pad", IsVirtual = true, IsOurs = true, Place = 0 },
+				new XInputReorderPlan.Entry { HardwareId = "ours", Name = "Our Pad", IsVirtual = true, IsOurs = true, Driver = VirtualDrivers.ViGEmBus, Place = 0 },
 			});
 			Assert.IsNull(plan.Refusal, "An order this program can carry out was refused: " + plan.Refusal);
 			Assert.IsTrue(plan.Steps.Count > 0, "Nothing would be done to change the order.");

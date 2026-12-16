@@ -1,20 +1,15 @@
 ﻿// @under-test: App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs, App.v4/Common/DInput/DInputHelper.Step2.UpdateDiStates.cs, App.v4/Common/DInput/DeviceRouting.cs
 // @area: force-feedback   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Targets;
-using Nefarius.ViGEm.Client.Targets.Xbox360;
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using System.Runtime.Serialization;
 using x360ce.App;
 using x360ce.App.DInput;
 using x360ce.Engine;
 using x360ce.Engine.Data;
-using static x360ce.Tests.ForceFeedbackFixtures;
 
 namespace x360ce.Tests
 {
@@ -47,61 +42,61 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("force-feedback"), TestCategory("critical")]
-		[Description("What a game or the Test sliders ask for is taken once, in one step, with no lock")]
-		public void A_force_is_taken_and_cleared_in_one_step()
+		[Description("What a game or the Test sliders ask for is taken once, with no lock, and the Test sliders ask only while virtual emulation is on")]
+		public void A_force_is_taken_once()
 		{
-			var oldClient = ViGEmClient.Current;
-			var client = (ViGEmClient)FormatterServices.GetUninitializedObject(typeof(ViGEmClient));
-			GC.SuppressFinalize(client);
-			client.Feedbacks = new Xbox360FeedbackReceivedEventArgs[4];
-			var helper = new DInputHelper();
-			try
-			{
-				ViGEmClient.Current = client;
-				helper.SetVibration(MapTo.Controller3, 200, 100, 0);
-				var taken = helper.CopyAndClearFeedbacks();
-				Assert.AreEqual(200, taken[2].LargeMotor, "The Test sliders' force does not reach the engine.");
-				Assert.IsNull(client.Feedbacks[2], "A force is taken again on the next pass.");
-				// The bus's thread: a rumble from the controller in place 2 lands in slot 1 and is taken once.
-				var pad = (Xbox360Controller)FormatterServices.GetUninitializedObject(typeof(Xbox360Controller));
-				GC.SuppressFinalize(pad);
-				client.Targets = new Xbox360Controller[4];
-				client.Targets[1] = pad;
-				var received = typeof(DInputHelper).GetMethod(nameof(DInputHelper.Controller_FeedbackReceived), BindingFlags.NonPublic | BindingFlags.Instance);
-				var rumble = Rumble(90, 30);
-				received.Invoke(helper, new object[] { pad, rumble });
-				Assert.AreSame(rumble, helper.CopyAndClearFeedbacks()[1], "A game's rumble does not reach the engine.");
-				Assert.IsNull(helper.CopyAndClearFeedbacks()[1], "A game's rumble is taken twice.");
-				ViGEmClient.Current = null;
-				helper.SetVibration(MapTo.Controller3, 200, 100, 0);
-				Assert.IsNull(helper.CopyAndClearFeedbacks()[2], "A force appeared with no bus client to ask for it.");
-				received.Invoke(helper, new object[] { pad, rumble });
-			}
-			finally
-			{
-				ViGEmClient.Current = oldClient;
-			}
-			var step5 = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs"));
-			StringAssert.Contains(Body(step5, "public Xbox360FeedbackReceivedEventArgs[] CopyAndClearFeedbacks()"),
-				"Interlocked.Exchange(ref client.Feedbacks[i], null)",
+			var helper = new DInputHelper { virtualModeActive = true };
+			helper.SetVibration(MapTo.Controller3, 200, 100);
+			Assert.AreEqual(1 << 2, helper.TakeForces(), "The Test sliders’ force does not reach the engine.");
+			Assert.AreEqual(200, helper._lastLargeMotor[2], "The Test sliders’ force does not reach the engine.");
+			Assert.AreEqual(100, helper._lastSmallMotor[2], "The Test sliders’ force does not reach the engine.");
+			Assert.AreEqual(0, helper.TakeForces(), "A force is taken again on the next pass.");
+			// Controller 2's game rumbles.
+			var pad = new FakePad { Number = 2 };
+			helper.Pads[1] = pad;
+			pad.Rumble(90, 30);
+			Assert.AreEqual(1 << 1, helper.TakeForces(), "A game’s rumble does not reach the engine.");
+			Assert.AreEqual(90, helper._lastLargeMotor[1], "A game’s rumble does not reach the engine.");
+			Assert.AreEqual(0, helper.TakeForces(), "A game’s rumble is taken twice.");
+			// Both in one pass: what a person tries out is what they feel.
+			pad.Rumble(90, 30);
+			helper.SetVibration(MapTo.Controller2, 10, 20);
+			Assert.AreEqual(1 << 1, helper.TakeForces());
+			Assert.AreEqual(10, helper._lastLargeMotor[1], "The Test sliders are not felt while a game plays.");
+			// Asked for outside virtual emulation, and then a game starts.
+			helper.virtualModeActive = false;
+			helper.SetVibration(MapTo.Controller3, 50, 60);
+			helper.virtualModeActive = true;
+			Assert.AreEqual(0, helper.TakeForces(), "A force asked for outside virtual emulation plays when the next game starts.");
+			var take = Body(File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs")), "internal int TakeForces()");
+			StringAssert.Contains(take, "Interlocked.Exchange(ref _testForces[pad], -1)",
 				"A force written between the take and the clear is cleared unread, and the controller keeps the one before it.");
-			Assert.IsFalse(step5.Contains("FeedbackLock"), "The engine takes a lock on every pass for what its writers store in one step.");
-			Assert.AreEqual(1, Ui.Count(Body(step5, "public void SetVibration("), "ViGEmClient.Current"),
-				"The Test sliders read the bus client twice, and the engine can let it go between the two reads.");
-			Assert.AreEqual(1, Ui.Count(Body(step5, "void " + nameof(DInputHelper.Controller_FeedbackReceived) + "("), "ViGEmClient.Current"),
-				"A game's rumble reads the bus client more than once, and the engine can let it go in between.");
+			Assert.IsFalse(take.Contains("lock ("), "The engine takes a lock on every pass for what its writers store in one step.");
+		}
+
+		/// <summary>A helper with a controller for each pad.</summary>
+		static DInputHelper WithPads(out FakePad[] pads)
+		{
+			var helper = new DInputHelper();
+			pads = new FakePad[4];
+			for (var i = 0; i < pads.Length; i++)
+				helper.Pads[i] = pads[i] = new FakePad { Number = i + 1 };
+			return helper;
 		}
 
 		[TestMethod, TestCategory("force-feedback"), TestCategory("critical")]
 		[Description("Each pad keeps the last force its game asked for, and says which pads asked this pass")]
 		public void Each_pad_keeps_its_last_force()
 		{
-			var large = new byte[4];
-			var small = new byte[4];
-			Assert.AreEqual((1 << 0) | (1 << 2), DInputHelper.KeepForces(new[] { Rumble(200, 10), null, Rumble(40, 90), null }, large, small));
-			Assert.AreEqual(1 << 1, DInputHelper.KeepForces(new[] { null, Rumble(5, 6), null, null }, large, small));
-			CollectionAssert.AreEqual(new byte[] { 200, 5, 40, 0 }, large, "A pad with nothing new lost what it asked for last.");
-			CollectionAssert.AreEqual(new byte[] { 10, 6, 90, 0 }, small, "A pad with nothing new lost what it asked for last.");
+			FakePad[] pads;
+			var helper = WithPads(out pads);
+			pads[0].Rumble(200, 10);
+			pads[2].Rumble(40, 90);
+			Assert.AreEqual((1 << 0) | (1 << 2), helper.TakeForces());
+			pads[1].Rumble(5, 6);
+			Assert.AreEqual(1 << 1, helper.TakeForces());
+			CollectionAssert.AreEqual(new byte[] { 200, 5, 40, 0 }, helper._lastLargeMotor, "A pad with nothing new lost what it asked for last.");
+			CollectionAssert.AreEqual(new byte[] { 10, 6, 90, 0 }, helper._lastSmallMotor, "A pad with nothing new lost what it asked for last.");
 		}
 
 		[TestMethod, TestCategory("force-feedback"), TestCategory("critical")]
@@ -134,16 +129,15 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("force-feedback"), TestCategory("performance")]
-		[Description("Keeping and merging forces hands nothing to the collector")]
+		[Description("Taking and merging forces hands nothing to the collector")]
 		public void Merging_hands_nothing_to_the_collector()
 		{
 			var full = new PadSetting { ForceOverall = "100", LeftMotorStrength = "100", RightMotorStrength = "100" };
-			var feedbacks = new Xbox360FeedbackReceivedEventArgs[4];
+			FakePad[] controllers;
+			var helper = WithPads(out controllers);
 			var pads = new[] { 0, 2 };
 			var places = new[] { 0, 0, -1, -1 };
 			var settings = new[] { new PassThroughSource(full, 0, null), new PassThroughSource(full, 0, null), null, null };
-			var lastLarge = new byte[4];
-			var lastSmall = new byte[4];
 			var large = new byte[4];
 			var small = new byte[4];
 			const int calls = 20000;
@@ -152,9 +146,10 @@ namespace x360ce.Tests
 			{
 				for (var i = 0; i < calls; i++)
 				{
-					var arrived = DInputHelper.KeepForces(feedbacks, lastLarge, lastSmall) | 1;
-					DInputHelper.MergeForces(pads, arrived, lastLarge, lastSmall, out l, out s);
-					DInputHelper.MergePassedForces(places, settings, arrived, lastLarge, lastSmall, large, small);
+					controllers[0].Rumble((byte)i, 10);
+					var arrived = helper.TakeForces();
+					DInputHelper.MergeForces(pads, arrived, helper._lastLargeMotor, helper._lastSmallMotor, out l, out s);
+					DInputHelper.MergePassedForces(places, settings, arrived, helper._lastLargeMotor, helper._lastSmallMotor, large, small);
 				}
 			});
 			Assert.IsTrue(allocated < calls,
@@ -167,18 +162,17 @@ namespace x360ce.Tests
 		{
 			var dir = Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput");
 			var step2 = File.ReadAllText(Path.Combine(dir, "DInputHelper.Step2.UpdateDiStates.cs"));
-			StringAssert.Contains(step2, "var arrived = KeepForces(feedbacks, _lastLargeMotor, _lastSmallMotor) | _forcesDropped;",
+			StringAssert.Contains(step2, "var arrived = TakeForces() | _forcesDropped;",
 				"The engine does not keep what each pad's game asked for last.");
 			StringAssert.Contains(step2, "PassForcesThrough(routing, arrived);");
 			StringAssert.Contains(step2, "MergeForces(route.ForcePads, arrived, _lastLargeMotor, _lastSmallMotor, out large, out small)",
 				"A device takes its force from one tab only.");
-			Assert.IsFalse(step2.Contains("feedbacks[route.ForcePads[0]]"), "A device takes its force from one tab only.");
-			// Kept first, then passed on, then merged for each device, all from the same bits.
-			var keep = step2.IndexOf("var arrived = KeepForces(");
+			// Taken first, then passed on, then merged for each device, all from the same bits.
+			var keep = step2.IndexOf("var arrived = TakeForces()");
 			var pass = step2.IndexOf("PassForcesThrough(routing, arrived);");
 			var merge = step2.IndexOf("MergeForces(route.ForcePads, arrived,");
 			Assert.IsTrue(keep > 0 && pass > keep && merge > pass,
-				"The force is passed on or merged before what each pad's game asked for is kept.");
+				"The force is passed on or merged before what each pad’s game asked for is taken.");
 			var step5 = File.ReadAllText(Path.Combine(dir, "DInputHelper.Step5.VirtualDevices.cs"));
 			StringAssert.Contains(step5, "MergePassedForces(_passPlaces, _passSources, arrived, _lastLargeMotor, _lastSmallMotor, _passLarge, _passSmall)",
 				"Two pads passing to one place are still sent one after the other.");
@@ -478,18 +472,8 @@ namespace x360ce.Tests
 			lastLarge[0] = 200;
 			helper.PassForcesThrough(routing, 1 << 0);
 			Assert.AreEqual(200 << 8, last[place], "The game's force was not passed on.");
-			// No bus client, so letting go unplugs nothing.
-			var client = ViGEmClient.Current;
-			ViGEmClient.Current = null;
-			try
-			{
-				Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
-				helper.ResumeAfterDeviceRemoval();
-			}
-			finally
-			{
-				ViGEmClient.Current = client;
-			}
+			Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
+			helper.ResumeAfterDeviceRemoval();
 			Assert.AreEqual(0, last[place], "Letting go of the controllers did not stop the force.");
 			// The next read of the places publishes a new table, and the pass works the places out again.
 			var version = XInputPlaces.Version;

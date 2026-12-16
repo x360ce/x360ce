@@ -1,12 +1,11 @@
-﻿// @under-test: App.v4/Common/DInput/DInputHelper.Step3.UpdateXiStates.cs, App.v4/Common/DInput/DInputHelper.Step4.CombineXiStates.cs, App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs, App.v4/ViGEm/Client/Targets/Xbox360Controller.cs
+﻿// @under-test: App.v4/Common/DInput/DInputHelper.Step3.UpdateXiStates.cs, App.v4/Common/DInput/DInputHelper.Step4.CombineXiStates.cs, App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs
 // @area: devices   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SharpDX.DirectInput;
 using SharpDX.XInput;
 using System;
-using System.IO;
-using x360ce.App;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 using x360ce.Engine;
 using x360ce.Engine.Data;
 using static x360ce.Tests.DeviceRoutingFixtures;
@@ -16,8 +15,8 @@ namespace x360ce.Tests
 	/// <summary>A controller none of whose devices is online gives and shows nothing: no stick, trigger, button or D-Pad.</summary>
 	/// <remarks>
 	/// A device that was never read has no state to convert, and one that was read and then went offline is not read
-	/// again, so either gives its controller a state at rest. A virtual controller made for it is at rest too: Windows
-	/// reads a state of the driver's own from a new one until the bus takes a report that differs from rest.
+	/// again, so either gives its controller a state at rest. A virtual controller made for it is at rest too: what a new
+	/// one shows until it is sent its first state is its driver’s affair, and ViGEmBus shows sticks pushed.
 	/// </remarks>
 	[TestClass]
 	public class ControllerAtRestTest
@@ -91,60 +90,65 @@ namespace x360ce.Tests
 			Assert.AreEqual(ushort.MaxValue, wheel.SourceState.Axis[0], "The device lost the reading it showed last.");
 		}
 
-		/// <summary>A source file of the program, as text.</summary>
-		static string Source(params string[] path)
+		/// <summary>An engine whose Controller 1 has this virtual controller, and devices that hold this state.</summary>
+		static DInputHelper Feeding(FakePad pad, Gamepad state)
 		{
-			var parts = new string[path.Length + 1];
-			parts[0] = Ui.RepoRoot.FullName;
-			Array.Copy(path, 0, parts, 1, path.Length);
-			return File.ReadAllText(Path.Combine(parts));
+			var helper = new DInputHelper();
+			helper.Pads[0] = pad;
+			helper.CombinedXiStates[0].Gamepad = state;
+			return helper;
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A virtual controller is put at rest once Windows has started it in its own place, and not when it landed somewhere else")]
-		public void A_new_virtual_controller_is_put_at_rest_once_it_has_its_place()
+		[Description("A new virtual controller is sent its first state even when that is at rest, and a state that stays the same only once")]
+		public void A_new_virtual_controller_gets_its_first_state_at_rest_too()
 		{
-			var rested = new System.Collections.Generic.Dictionary<int, int>();
-			foreach (var given in new[] { 0, StandInXInputFixtures.GivenPlace })
-			{
-				var pad = RefusedRemovalTest.FakePad.Make(Nefarius.ViGEm.Client.VIGEM_ERROR.VIGEM_ERROR_NONE);
-				var result = VirtualError.Other;
-				RefusedRemovalTest.Faults(() => StandInXInputFixtures.WithStandInXInput(() =>
-				{
-					System.Threading.Volatile.Write(ref StandInXInputFixtures.GivenTo, given);
-					MisplacedPlugTest.OnStandInBus(RefusedRemovalTest.Client(), pad, () => result = new DInputHelper().EnableFeeding(1));
-				}));
-				rested[given] = pad.RestsAsked;
-				Assert.AreEqual(given == 0 ? VirtualError.None : VirtualError.PlaceWrong, result, "The stand-in controller was not put where the test says.");
-			}
-			Assert.AreEqual(1, rested[0], "A controller in its own place is left with the driver's own state, which Windows reads as sticks pushed.");
-			Assert.AreEqual(0, rested[StandInXInputFixtures.GivenPlace], "A controller in the wrong place is put at rest, which is taken away again.");
+			var pad = new FakePad { Number = 1 };
+			var helper = Feeding(pad, new Gamepad());
+			Assert.IsTrue(helper.FeedDevice(1));
+			Assert.AreEqual(1, pad.Sends, "A controller at rest keeps what its driver made it with, and Windows can read that as sticks pushed.");
+			AssertAtRest(pad.Last, "A new controller");
+			Assert.IsTrue(helper.FeedDevice(1));
+			Assert.AreEqual(1, pad.Sends, "A state that stays the same is sent on every pass.");
+			helper.CombinedXiStates[0].Gamepad.LeftThumbX = 1000;
+			Assert.IsTrue(helper.FeedDevice(1));
+			Assert.AreEqual(2, pad.Sends, "A state that changed is not sent.");
+			Assert.AreEqual(1000, pad.Last.LeftThumbX);
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A rest report alone is taken for no news, so a report off rest goes first and the rest after it")]
-		public void Rest_is_a_report_off_rest_and_then_the_rest()
+		[Description("While the driver can’t take a state yet, the next pass sends the state there is then, also when that is the one sent before")]
+		public void A_state_the_driver_could_not_take_yet_is_followed_by_the_newest()
 		{
-			var text = Source("App.v4", "ViGEm", "Client", "Targets", "Xbox360Controller.cs");
-			var method = text.IndexOf("public virtual void SetToRest()", StringComparison.Ordinal);
-			Assert.IsTrue(method >= 0, "SetToRest is gone.");
-			var off = text.IndexOf("SendReport(new XUSB_REPORT { sThumbLX = 1 });", method, StringComparison.Ordinal);
-			var rest = text.IndexOf("SendReport(new XUSB_REPORT());", method, StringComparison.Ordinal);
-			Assert.IsTrue(off > method && rest > off,
-				"A rest report alone is taken for no news and changes nothing: a report off rest has to come first.");
+			var pad = new FakePad { Number = 1 };
+			var helper = Feeding(pad, new Gamepad { LeftThumbX = 1000 });
+			Assert.IsTrue(helper.FeedDevice(1));
+			// A button pressed and let go of while the driver is busy: the press may still be on its way to Windows, so letting
+			// go has to follow it, or the button stays pressed.
+			pad.Answer = SendResult.Later;
+			helper.CombinedXiStates[0].Gamepad.Buttons = GamepadButtonFlags.A;
+			Assert.IsTrue(helper.FeedDevice(1), "A driver that is busy is taken for a controller that is gone.");
+			pad.Answer = SendResult.Sent;
+			helper.CombinedXiStates[0].Gamepad.Buttons = GamepadButtonFlags.None;
+			Assert.IsTrue(helper.FeedDevice(1));
+			Assert.AreEqual(3, pad.Sends, "A button let go of while the driver was busy stays pressed.");
+			Assert.AreEqual(GamepadButtonFlags.None, pad.Last.Buttons);
+			Assert.IsTrue(helper.FeedDevice(1));
+			Assert.AreEqual(3, pad.Sends, "A state the driver took is sent again.");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A controller made again is fed from rest: what was last sent to the one before is forgotten when it is plugged in")]
-		public void A_controller_made_again_forgets_what_the_last_one_was_sent()
+		[Description("A controller made again is sent the state there is, though it is the one its predecessor was sent last")]
+		public void A_controller_made_again_is_sent_the_state_there_is()
 		{
-			var text = Source("App.v4", "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs");
-			var plugged = text.IndexOf("PlugFailures[i - 1] = NextPlugFailures(", StringComparison.Ordinal);
-			Assert.IsTrue(plugged >= 0, "The plug's outcome is no longer where this test looks for it.");
-			var forgotten = text.IndexOf("oldGamepadStates[i - 1] = default(Gamepad);", plugged, StringComparison.Ordinal);
-			var feeding = text.IndexOf("FeedingState[i - 1] = true;", plugged, StringComparison.Ordinal);
-			Assert.IsTrue(forgotten > plugged && forgotten < feeding,
-				"A controller plugged in again is fed only what differs from what the last one was sent, so a state it never got stays unsent.");
+			var helper = Feeding(new FakePad { Number = 1 }, new Gamepad { LeftThumbX = 1000 });
+			Assert.IsTrue(helper.FeedDevice(1));
+			helper.DisableFeeding(1);
+			var again = new FakePad { Number = 1 };
+			helper.Pads[0] = again;
+			Assert.IsTrue(helper.FeedDevice(1));
+			Assert.AreEqual(1, again.Sends, "A controller made again stays at rest until something moves.");
+			Assert.AreEqual(1000, again.Last.LeftThumbX);
 		}
 	}
 }

@@ -274,10 +274,7 @@ namespace x360ce.App
 				var holder = (xiOn && !xiOurs) || busError == VirtualError.PlaceTaken
 					? x360ce.App.DInput.XInputPlaces.HolderOf(i)
 					: null;
-				// One of ours stays in another tab's place only when the driver would not remove it, and its own tab says so.
-				var keptHolds = holder == x360ce.App.DInput.XInputPlaces.HolderVirtual && errors != null
-					&& Array.IndexOf(errors, VirtualError.RemovalRefused) >= 0;
-				var hint = ControllerStateHint(i + 1, diOn, xiOn, xiOurs, checking, ours, enabled, busError, holder, keptHolds, offReason, unticked);
+				var hint = ControllerStateHint(i + 1, diOn, xiOn, xiOurs, checking, ours, enabled, busError, holder, offReason, unticked);
 				if (page.ToolTipText != hint)
 					page.ToolTipText = hint;
 			}
@@ -342,12 +339,11 @@ namespace x360ce.App
 		/// </remarks>
 		/// <param name="ourPlace">Which XInput place this tab's controller is in, or -1 for none.</param>
 		/// <param name="enabled">Whether the emulated controllers are switched on at all.</param>
-		/// <param name="busError">What the virtual bus last said about this tab's controller.</param>
+		/// <param name="busError">What the last plug of this tab's controller came to.</param>
 		/// <param name="holder">What holds this tab's place when it is not ours, as <see cref="x360ce.App.DInput.XInputPlaces.HolderOf(int)"/> names it, or null when that is not known.</param>
-		/// <param name="keptHolds">Whether one of this program's own holding the place is a controller the driver would not remove.</param>
 		/// <param name="offReason">Why the tab has no emulated controller, as <see cref="EmulationOffReason"/> says it, when <paramref name="enabled"/> is false; null for the master switch.</param>
 		/// <param name="unticked">Whether devices are mapped here but every one is unticked, so the engine reads none of them.</param>
-		public static string ControllerStateHint(int place, bool diOn, bool xiOn, bool xiOurs, bool checking, int ourPlace = -1, bool enabled = true, VirtualError busError = VirtualError.None, string holder = null, bool keptHolds = false, string offReason = null, bool unticked = false)
+		public static string ControllerStateHint(int place, bool diOn, bool xiOn, bool xiOurs, bool checking, int ourPlace = -1, bool enabled = true, VirtualError busError = VirtualError.None, string holder = null, string offReason = null, bool unticked = false)
 		{
 			string state;
 			// The place a tab was given is not always the place of the same number: Windows hands them out
@@ -360,20 +356,14 @@ namespace x360ce.App
 				: string.Empty;
 			// Named from the last reading of the machine. Not known is said as not known rather than as a
 			// real controller, so nobody goes looking for a pad that is not there.
-			// One the driver would not remove is named as its own tab names it: moving it asks the driver to remove it,
-			// and a virtual controller cannot be unplugged.
-			var kept = keptHolds && holder == x360ce.App.DInput.XInputPlaces.HolderVirtual;
-			var heldBy = kept
-				? UiLanguage.T("MainForm.HolderRemovalRefused", "a virtual controller the driver would not remove")
-				: x360ce.App.DInput.XInputPlaces.HolderWords(holder);
+			var heldBy = x360ce.App.DInput.XInputPlaces.HolderWords(holder);
 			// Auto-Order refuses a leftover and there is nothing to unplug, so removing it is the one way
-			// to free the place; Repair is the one way for a controller the driver would not remove.
+			// to free the place.
 			var onlyWay = holder == x360ce.App.DInput.XInputPlaces.HolderLeftover
 				? UiLanguage.T("MainForm.RemoveLeftoverOnDevicesPage", "Remove it with [Remove Leftover Pads] on the Devices page.")
-				: kept ? UiLanguage.T("MainForm.RepairDriverOrRestart", "Repair the driver on the Issues tab, or restart x360ce.") : null;
-			// The bus's reason names what holds the place, or the controller the driver would not remove, and what
-			// to do about it, so the state line says neither again.
-			var taken = busError == VirtualError.PlaceTaken || busError == VirtualError.RemovalRefused;
+				: null;
+			// The plug's reason names what holds the place and what to do about it, so the state line says neither again.
+			var taken = busError == VirtualError.PlaceTaken;
 			if (!enabled)
 				// Off on purpose, so the missing controller is the thing that was asked for.
 				state = offReason ?? EmulationSwitchedOff;
@@ -422,9 +412,9 @@ namespace x360ce.App
 						"or on the Devices page. There is no virtual controller.")
 					: UiLanguage.T("MainForm.NoDeviceNoVirtual", "No mapped device and no virtual controller.");
 			var text = string.Format(UiLanguage.T("MainForm.ControllerHint", "Controller {0}: {1}{2}"), place, elsewhere, state);
-			// What the bus said, when it said anything. Without this the missing half is named and the
-			// reason for it is not, which leaves nowhere to go. A place taken by a leftover, or by a controller the
-			// driver would not remove, is PlaceTaken's reason with that one's own way out in place of Auto-Order.
+			// What the last plug came to, when it failed. Without this the missing half is named and the
+			// reason for it is not, which leaves nowhere to go. A place taken by a leftover
+			// is PlaceTaken's reason with that one's own way out in place of Auto-Order.
 			if (busError != VirtualError.None)
 				text += "\r\n" + (busError == VirtualError.PlaceTaken && onlyWay != null
 					? string.Format(UiLanguage.T("MainForm.PlaceHeldUntilFree", "XInput {0} is held by {1}, so Controller {0} makes no virtual " +
@@ -2173,14 +2163,6 @@ namespace x360ce.App
 		#endregion
 
 
-		public void ChangeCurrentGameEmulationType(EmulationType type)
-		{
-			var game = SettingsManager.CurrentGame;
-			if (game == null)
-				return;
-			game.EmulationType = (int)type;
-		}
-
 		private void MainForm_Shown(object sender, EventArgs e)
 		{
 			Program.StartupTrace.Mark("MainForm: shown");
@@ -2491,13 +2473,6 @@ namespace x360ce.App
 				}
 				// If another DInput errors
 			}
-			// Windows offers four places for a virtual controller. When all four are taken -
-			// usually by controllers left behind by runs that ended badly - there is nowhere to
-			// put a new one. The Issues tab already says so and offers to clear them, so this is
-			// a state of the machine rather than a fault, and reporting it buries real reports.
-			var vex = e.Exception as Nefarius.ViGEm.Client.ViGEmException;
-			if (vex != null && vex.Code == Nefarius.ViGEm.Client.VIGEM_ERROR.VIGEM_ERROR_NO_FREE_SLOT)
-				e.Cancel = true;
 			var fex = e.Exception as FileNotFoundException;
 			// If serializer warning then...
 			if (fex != null && fex.HResult == unchecked((int)0x80070002) && fex.FileName.Contains(".XmlSerializers"))

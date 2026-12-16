@@ -1,9 +1,12 @@
-﻿## [4.35.4.0] - 2026-12-15
+﻿## [4.35.7.0] - 2026-12-16
 
 - Fixed: The Issues and Direct Input tabs show their changes at once.
-- Fixed: The virtual controller driver can be repaired and uninstalled again.
-- Changed: The virtual controller driver no longer installs an updater.
+- Fixed: ViGEmBus can be repaired and uninstalled again.
+- Changed: Virtual controllers no longer need Microsoft’s C++ runtime.
+- Changed: ViGEmBus no longer installs an updater.
 - Changed: Check boxes and the default button’s outline are easier to see.
+- Added: x360ce’s own driver for virtual controllers, recommended instead of ViGEmBus.
+- Added: Choose the driver for each virtual controller.
 
 ## [4.34.14.0] - 2026-12-11
 

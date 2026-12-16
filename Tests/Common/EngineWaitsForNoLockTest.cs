@@ -1,14 +1,12 @@
-﻿// @under-test: App.v4/Common/SettingsManager.cs, App.v4/Common/DInput/DInputHelper.cs, App.v4/Common/DInput/DInputHelper.Step2.UpdateDiStates.cs, App.v4/Common/DInput/DInputHelper.Step3.UpdateXiStates.cs, App.v4/Common/DInput/XInputPlaces.cs, App.v4/ViGEm/Client/ViGEmClient.x360ce.cs, App.v4/Common/DInput/DInputHelper.XInputLibrarry.cs, App.v4/Common/DInput/DInputHelper.Step6.RetrieveXiStates.cs, App.v4/MainForm.cs
+﻿// @under-test: App.v4/Common/SettingsManager.cs, App.v4/Common/DInput/DInputHelper.cs, App.v4/Common/DInput/DInputHelper.Step2.UpdateDiStates.cs, App.v4/Common/DInput/DInputHelper.Step3.UpdateXiStates.cs, App.v4/Common/DInput/XInputPlaces.cs, App.v4/Common/DInput/DInputHelper.XInputLibrarry.cs, App.v4/Common/DInput/DInputHelper.Step6.RetrieveXiStates.cs, App.v4/MainForm.cs
 // @area: engine   @layer: unit
 using JocysCom.ClassLibrary.ComponentModel;
 using JocysCom.ClassLibrary.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
 using SharpDX.XInput;
 using System;
 using System.IO;
 using System.Reflection;
-using System.Runtime.Serialization;
 using x360ce.App;
 using x360ce.App.DInput;
 using x360ce.Engine;
@@ -127,135 +125,6 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("engine"), TestCategory("critical")]
-		[Description("A bus client in place is answered without the lock the interface takes")]
-		public void The_bus_client_in_place_is_answered_without_a_lock()
-		{
-			var old = ViGEmClient.Current;
-			// A client with nothing native behind it. With one in place the check never reaches the bus.
-			var client = (ViGEmClient)FormatterServices.GetUninitializedObject(typeof(ViGEmClient));
-			GC.SuppressFinalize(client);
-			try
-			{
-				ViGEmClient.Current = client;
-				var answer = false;
-				Assert.IsTrue(HeldLock.Finishes(() => answer = ViGEmClient.isVBusExists(true), Limit, ViGEmClient.ClientLock),
-					"Every pass in virtual mode waits for the lock the Uninstall button takes.");
-				Assert.IsTrue(answer, "A client in place is not answered as there.");
-				const int passes = 20000;
-				var allocated = Allocations.FewestBytes(5, () =>
-				{
-					for (var i = 0; i < passes; i++)
-						ViGEmClient.isVBusExists(true);
-				});
-				Assert.IsTrue(allocated < passes, passes + " checks handed the collector " + allocated + " bytes.");
-			}
-			finally
-			{
-				ViGEmClient.Current = old;
-			}
-			var source = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "ViGEm", "Client", "ViGEmClient.x360ce.cs"));
-			var dispose = source.Substring(source.IndexOf("public static void DisposeCurrent()"));
-			var nulled = dispose.IndexOf("Current = null;");
-			Assert.IsTrue(nulled >= 0 && nulled < dispose.IndexOf(".Dispose();"),
-				"The client is let go of while still published, so a check without the lock can hand it out mid-dispose.");
-		}
-
-		[TestMethod, TestCategory("engine"), TestCategory("critical")]
-		[Description("A pass in virtual mode with no client takes no lock while a refusal is still recent")]
-		public void The_refusal_gate_is_answered_without_a_lock()
-		{
-			var errorField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._LastConnectError), BindingFlags.NonPublic | BindingFlags.Static);
-			var tickField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._LastConnectTick), BindingFlags.NonPublic | BindingFlags.Static);
-			var oldClient = ViGEmClient.Current;
-			var oldError = errorField.GetValue(null);
-			var oldTick = tickField.GetValue(null);
-			try
-			{
-				ViGEmClient.Current = null;
-				errorField.SetValue(null, VIGEM_ERROR.VIGEM_ERROR_BUS_NOT_FOUND);
-				tickField.SetValue(null, Environment.TickCount);
-				var answer = true;
-				Assert.IsTrue(HeldLock.Finishes(() => answer = ViGEmClient.isVBusExists(true), Limit, ViGEmClient.ClientLock),
-					"A pass with no client waits for the lock the Install and Uninstall buttons take while the gate is closed.");
-				Assert.IsFalse(answer, "A closed gate is not answered as open.");
-			}
-			finally
-			{
-				errorField.SetValue(null, oldError);
-				tickField.SetValue(null, oldTick);
-				ViGEmClient.Current = oldClient;
-			}
-		}
-
-		[TestMethod, TestCategory("engine"), TestCategory("critical")]
-		[Description("A pass in virtual mode with no client takes no lock while a library load failure is still recent")]
-		public void The_load_failure_gate_is_answered_without_a_lock()
-		{
-			var errorField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._LastConnectError), BindingFlags.NonPublic | BindingFlags.Static);
-			var connectTickField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._LastConnectTick), BindingFlags.NonPublic | BindingFlags.Static);
-			var failedField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._LastLoadFailed), BindingFlags.NonPublic | BindingFlags.Static);
-			var loadTickField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._LastLoadFailTick), BindingFlags.NonPublic | BindingFlags.Static);
-			var oldClient = ViGEmClient.Current;
-			var oldError = errorField.GetValue(null);
-			var oldConnectTick = connectTickField.GetValue(null);
-			var oldFailed = failedField.GetValue(null);
-			var oldLoadTick = loadTickField.GetValue(null);
-			try
-			{
-				ViGEmClient.Current = null;
-				// The connect gate stays open, so only the load-failure gate can be answering this.
-				errorField.SetValue(null, VIGEM_ERROR.VIGEM_ERROR_NONE);
-				connectTickField.SetValue(null, oldConnectTick);
-				failedField.SetValue(null, true);
-				loadTickField.SetValue(null, Environment.TickCount);
-				var answer = true;
-				Assert.IsTrue(HeldLock.Finishes(() => answer = ViGEmClient.isVBusExists(true), Limit, ViGEmClient.ClientLock),
-					"A pass with no client waits for the lock the Install and Uninstall buttons take while a load failure is recent.");
-				Assert.IsFalse(answer, "A closed load gate is not answered as open.");
-			}
-			finally
-			{
-				errorField.SetValue(null, oldError);
-				connectTickField.SetValue(null, oldConnectTick);
-				failedField.SetValue(null, oldFailed);
-				loadTickField.SetValue(null, oldLoadTick);
-				ViGEmClient.Current = oldClient;
-			}
-		}
-
-		[TestMethod, TestCategory("engine"), TestCategory("critical")]
-		[Description("A pass in virtual mode with no client takes no lock while the Visual C++ runtime is known to be missing")]
-		public void The_missing_runtime_is_answered_without_a_lock()
-		{
-			var errorField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._LastConnectError), BindingFlags.NonPublic | BindingFlags.Static);
-			var failedField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._LastLoadFailed), BindingFlags.NonPublic | BindingFlags.Static);
-			var runtimeField = typeof(ViGEmClient).GetField(nameof(ViGEmClient._Runtime), BindingFlags.NonPublic | BindingFlags.Static);
-			var oldClient = ViGEmClient.Current;
-			var oldError = errorField.GetValue(null);
-			var oldFailed = failedField.GetValue(null);
-			var oldRuntime = runtimeField.GetValue(null);
-			try
-			{
-				ViGEmClient.Current = null;
-				// The connect and load gates stay open, so only the runtime's answer can be answering this.
-				errorField.SetValue(null, VIGEM_ERROR.VIGEM_ERROR_NONE);
-				failedField.SetValue(null, false);
-				runtimeField.SetValue(null, StaticField(typeof(ViGEmClient), nameof(ViGEmClient.RuntimeMissing)));
-				var answer = true;
-				Assert.IsTrue(HeldLock.Finishes(() => answer = ViGEmClient.isVBusExists(true), Limit, ViGEmClient.ClientLock),
-					"A pass with no client waits for the lock the Install and Uninstall buttons take while the runtime is missing.");
-				Assert.IsFalse(answer, "A missing runtime is answered as a bus.");
-			}
-			finally
-			{
-				errorField.SetValue(null, oldError);
-				failedField.SetValue(null, oldFailed);
-				runtimeField.SetValue(null, oldRuntime);
-				ViGEmClient.Current = oldClient;
-			}
-		}
-
-		[TestMethod, TestCategory("engine"), TestCategory("critical")]
 		[Description("Loading, letting go of and reading XInput never wait for the lock a read holds")]
 		public void XInput_is_never_waited_for()
 		{
@@ -344,9 +213,10 @@ namespace x360ce.Tests
 					SettingsManager.CurrentGameLock, ListLock(SettingsManager.UserGames.Items),
 					ListLock(SettingsManager.UserSettings.Items), ListLock(SettingsManager.UserDevices.Items), ListLock(SettingsManager.PadSettings.Items),
 					SettingsManager.UserDevices.SyncRoot, MapsLock(ps), StaticField(typeof(XInputPlaces), nameof(XInputPlaces.SyncRoot)),
-					// XInput and the bus, which the interface and the workers read, load, let go of and connect under these.
+					// XInput, which the interface and the workers read, load and let go of under these, and the lock a worker
+					// holds while it changes a driver.
 					SharpDX.XInput.Controller.XInputLock, StaticField(typeof(SharpDX.XInput.Controller), nameof(Controller.loadLock)),
-					StaticField(typeof(SystemXInput), nameof(SystemXInput.LoadLock)), ViGEmClient.ClientLock,
+					StaticField(typeof(SystemXInput), nameof(SystemXInput.LoadLock)), VirtualDriverInstaller.OneChange,
 					// The helper's own: the reorder worker takes the first to know the pass under way has finished, and the
 					// window starts a device list read under the second.
 					InstanceField(helper, nameof(DInputHelper.PassLock)), InstanceField(helper, nameof(DInputHelper._deviceListStartLock))),

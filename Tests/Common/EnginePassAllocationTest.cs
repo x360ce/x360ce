@@ -3,14 +3,10 @@
 using JocysCom.ClassLibrary;
 using JocysCom.ClassLibrary.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Targets;
-using Nefarius.ViGEm.Client.Targets.Xbox360;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using x360ce.App;
@@ -27,9 +23,9 @@ namespace x360ce.Tests
 	/// routing carries the rows, their devices, mappings and D-Pads, and each device reads into its own states. The
 	/// wait is the loop's own pacer, with its wake handle set, so it goes through the same wait call and returns at once.
 	///
-	/// The games here use no emulation, so the pass never reaches the bus, apart from one in virtual mode while a
-	/// controller is plugged in, which stops at Step 5's plug gate. Step 5's other parts that can run without a bus
-	/// are measured by BusRefusalTest, GuideButtonTest and EngineWaitsForNoLockTest.
+	/// The games here use no emulation, so the pass never reaches a driver, apart from one in virtual mode: there one
+	/// stand-in controller is fed and rumbles while another is plugged in, which stops the rest at Step 5's plug gate.
+	/// What the real controllers cost is measured by RealVirtualPadTest, and the guide button by GuideButtonTest.
 	/// </remarks>
 	[TestClass]
 	public class EnginePassAllocationTest
@@ -45,7 +41,6 @@ namespace x360ce.Tests
 		Func<DeviceInfo[]> _oldReadMachine;
 		bool _oldGetXInputStates;
 		bool _oldXInputEnabled;
-		ViGEmClient _oldClient;
 		readonly List<UserSetting> _rows = new List<UserSetting>();
 		readonly List<PadSetting> _settings = new List<PadSetting>();
 		readonly List<UserDevice> _devices = new List<UserDevice>();
@@ -87,11 +82,9 @@ namespace x360ce.Tests
 			_oldReadMachine = XInputPlaces.ReadMachine;
 			_oldGetXInputStates = SettingsManager.Options.GetXInputStates;
 			_oldXInputEnabled = SettingsManager.Options.XInputEnabled;
-			_oldClient = ViGEmClient.Current;
 			XInputPlaces.ReadMachine = () => new DeviceInfo[0];
 			// The window is not there to say whether it shows the XInput states, so the pass is told it does not.
 			SettingsManager.Options.GetXInputStates = false;
-			ViGEmClient.Current = null;
 			XInputPlaces.Invalidate();
 			XInputPlaces.ReadIfStale();
 			DeviceRouting.Watch();
@@ -119,7 +112,6 @@ namespace x360ce.Tests
 			SettingsManager.Options.GetXInputStates = _oldGetXInputStates;
 			SettingsManager.Options.XInputEnabled = _oldXInputEnabled;
 			XInputPlaces.ReadMachine = _oldReadMachine;
-			ViGEmClient.Current = _oldClient;
 			// No hub thread runs, so this lets go of the devices a test gave the hub.
 			_helper.RawInput.Stop();
 			_pacer.Dispose();
@@ -383,11 +375,13 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("engine"), TestCategory("performance")]
-		[Description("While one controller is plugged in, a pass for the others, one of them left in the wrong place, hands the collector nothing and asks XInput nothing")]
+		[Description("While one controller is plugged in, a pass that feeds another and takes its force, with a third left in the wrong place, hands the collector nothing and asks XInput nothing")]
 		public void While_a_controller_is_plugged_in()
 		{
 			var ud = Device();
-			Map(ud, MapTo.Controller1, Stored(Typical()));
+			var ps = Stored(Typical());
+			Map(ud, MapTo.Controller1, ps);
+			Map(ud, MapTo.Controller4, ps);
 			var game = new UserGame
 			{
 				FileName = Game.FileName,
@@ -395,22 +389,29 @@ namespace x360ce.Tests
 				EmulationType = (int)EmulationType.Virtual,
 				EnableMask = Game.EnableMask,
 			};
-			// A bus client with nothing native behind it and no controller made, so the pass reaches the plug gate and never
-			// the bus. It is never finalised, because there is nothing to let go of.
-			var client = (ViGEmClient)FormatterServices.GetUninitializedObject(typeof(ViGEmClient));
-			GC.SuppressFinalize(client);
-			client.Targets = new Xbox360Controller[4];
-			client.Feedbacks = new Xbox360FeedbackReceivedEventArgs[4];
-			ViGEmClient.Current = client;
 			SettingsManager.Options.XInputEnabled = true;
-			// Controller 1 is being plugged in on a worker that has not finished. Controllers 2 and 4 want one too, and
-			// Controller 3 was put in the wrong place last time, with other places taken than now.
+			// Controller 1 is being plugged in on a worker that has not finished. Controller 2 wants one too, and
+			// Controller 3 was put in the wrong place last time, with other places taken than now. Controller 4 has its own,
+			// whose stick moves and whose game asks for another force before every pass.
+			var pad = new FakePad { Number = 4 };
+			_helper.Pads[3] = pad;
 			var plugging = HelperField<Task<VirtualError>[]>(_helper, nameof(DInputHelper._plugging));
 			var underWay = new TaskCompletionSource<VirtualError>().Task;
 			plugging[0] = underWay;
 			_helper.VirtualErrors[2] = VirtualError.PlaceWrong;
 			HelperField<int[]>(_helper, nameof(DInputHelper._misplacedWith))[2] = 0xF;
 			SettingsManager.UpdateCurrentGame(game);
+			// The first pass reads the device, and so makes the plugin’s side of it.
+			_pass(null, IntPtr.Zero);
+			var plugin = _helper.GetPluginDevice(ud.InstanceGuid);
+			var steer = (Action<int, int>)Delegate.CreateDelegate(typeof(Action<int, int>), plugin, "Steer");
+			var turn = 0;
+			_beside = () =>
+			{
+				turn++;
+				steer((turn & 1) * 20000, 30000);
+				pad.Rumble((byte)turn, 50);
+			};
 			// XInput answers no controller without a library, so a pass that looks at the places costs what it makes and
 			// never reaches the system's XInput.
 			var attempted = typeof(SystemXInput).GetField(nameof(SystemXInput._Attempted), BindingFlags.NonPublic | BindingFlags.Static);
@@ -430,7 +431,9 @@ namespace x360ce.Tests
 			}
 			Assert.AreSame(underWay, plugging[0], "The plug under way was taken in, so the passes were not measured while it ran.");
 			Assert.IsNull(plugging[1], "A second plug began while the first was under way.");
-			AssertMeasured(ud, 1);
+			Assert.IsTrue(pad.Sends > Passes, "Controller 4 was sent " + pad.Sends + " states, so feeding it was not measured.");
+			Assert.AreEqual((byte)turn, _helper._lastLargeMotor[3], "Controller 4's force was not taken, so taking it was not measured.");
+			AssertMeasured(ud, 2);
 		}
 	}
 }

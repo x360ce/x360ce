@@ -107,18 +107,11 @@ namespace x360ce.App.Issues
 		/// <param name="uri">Microsoft's permalink to the installer.</param>
 		/// <param name="infoPage">Page offered when the download fails.</param>
 		/// <returns>The installer's exit code; -1 when administrator permission was refused; null when the download failed.</returns>
-		/// <remarks>
-		/// Waits for the installer, so it runs only from an issue's fix, which is on a worker thread. The
-		/// virtual bus keeps its first answer about the runtime, so after an install that succeeded it is
-		/// told to ask again.
-		/// </remarks>
+		/// <remarks>Waits for the installer, so it runs only from an issue's fix, which is on a worker thread.</remarks>
 		public static int? Install(Uri uri, Uri infoPage)
 		{
 			var localPath = System.IO.Path.Combine(x360ce.Engine.EngineHelper.AppDataPath, "Temp", uri.Segments.Last());
-			var exitCode = IssueHelper.DownloadAndInstall(uri, localPath, infoPage, true, InstallArguments);
-			if (Succeeded(exitCode))
-				Nefarius.ViGEm.Client.ViGEmClient.ForgetRuntimeInstalled();
-			return exitCode;
+			return IssueHelper.DownloadAndInstall(uri, localPath, infoPage, true, InstallArguments);
 		}
 
 		/// <summary>Installed runtime version, or null when not installed.</summary>

@@ -2,7 +2,7 @@
 
 `HID Hide` hides original controllers from games, so that only virtual controllers are visible. Install it only if the original controller stops the virtual controller working properly in a game: the game sees two controllers, or every press arrives twice.
 
-`HID Hide` is made by Nefarius, who also makes the virtual controller driver. It is a program of its own, installed and removed in Windows like any other. Its releases: <https://github.com/nefarius/HidHide/releases>.
+`HID Hide` is made by Nefarius, who also made the `ViGEmBus` driver. It is a program of its own, installed and removed in Windows like any other. Its releases: <https://github.com/nefarius/HidHide/releases>.
 
 ## Installing and updating HID Hide
 

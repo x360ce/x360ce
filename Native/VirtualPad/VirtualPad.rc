@@ -1,0 +1,33 @@
+//
+// What Windows shows on the Details page of the driver. Virus scanners also distrust a driver that does not say whose it is.
+//
+#pragma code_page(65001)
+#include <winver.h>
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION DRIVER_VERSION
+PRODUCTVERSION DRIVER_VERSION
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DRV
+FILESUBTYPE VFT2_DRV_SYSTEM
+BEGIN
+	BLOCK "StringFileInfo"
+	BEGIN
+		BLOCK "040904B0" // American English, Unicode.
+		BEGIN
+			VALUE "CompanyName", "Jocys.com"
+			VALUE "ProductName", "X360 Controller Emulator"
+			VALUE "ProductVersion", DRIVER_VERSION_TEXT
+			VALUE "FileDescription", "x360ce Virtual Controller Driver"
+			VALUE "FileVersion", DRIVER_VERSION_TEXT
+			VALUE "InternalName", "x360ceVirtualPad"
+			VALUE "OriginalFilename", "x360ceVirtualPad.dll"
+			VALUE "LegalCopyright", "Copyright © Jocys.com 2026"
+		END
+	END
+	BLOCK "VarFileInfo"
+	BEGIN
+		VALUE "Translation", 0x0409, 0x04B0
+	END
+END

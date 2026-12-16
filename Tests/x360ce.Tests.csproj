@@ -50,6 +50,8 @@
 		<!-- Untyped JSON for the MCP tests, in-box. -->
 		<Reference Include="System.IO.Compression" />
 		<Reference Include="System.IO.Compression.FileSystem" />
+		<!-- Reads who signed the driver files the program carries (VirtualDriversTest). -->
+		<Reference Include="System.Security" />
 		<!-- ASMX's own reflector writes the WSDL the data classes make (EntityFormatTest). -->
 		<Reference Include="System.Web.Services" />
 		<!-- The programs reach the settings database through SoapHttpClientProtocol; so do the tests. -->

@@ -17,7 +17,7 @@ namespace x360ce.App.UiTree
 			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.InternetOptionsTabPage)] = new Text("Internet",
 				"Whether settings are shared with the online database, and the account used.");
 			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.VirtualDeviceTabPage)] = new Text("Virtual Device",
-				"The driver that presents the emulated controllers to Windows.");
+				"The drivers that present the emulated controllers to Windows, and which one each controller uses.");
 			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.HidHideTabPage)] = new Text("HID Hide",
 				"Hides the real controller from games, so only the emulated one is seen.");
 			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.HidGuardianTabPage)] = new Text("HID Guardian (obsolete)",
@@ -93,19 +93,33 @@ namespace x360ce.App.UiTree
 			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.DeveloperToolsButton)] = new Text("Developer Tools...",
 				"Opens a window of aids for working on the program.");
 
-			// Virtual device page.
-			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.VirtualDeviceGroupBox)] = new Text("Virtual controller driver",
-				"The driver that presents the emulated controllers to Windows.");
+			// Virtual device page: the same group for each driver, then the controllers.
+			d[nameof(OptionsDriverUserControl)] = new Text(null,
+				"Installs, updates, repairs and removes one driver.");
+			d[nameof(OptionsDriverUserControl) + "." + nameof(OptionsDriverUserControl.DriverGroupBox)] = new Text(null,
+				"A driver that presents the emulated controllers to Windows. One of the two is enough.");
+			d[nameof(OptionsDriverUserControl) + "." + nameof(OptionsDriverUserControl.DriverTextBox)] = new Text("Driver version",
+				"Which version of this driver is installed, and which one comes with this program.");
+			d[nameof(OptionsDriverUserControl) + "." + nameof(OptionsDriverUserControl.DriverRefreshButton)] = new Text("Refresh",
+				"Checks the driver again.");
+			d[nameof(OptionsDriverUserControl) + "." + nameof(OptionsDriverUserControl.DriverInstallButton)] = new Text("Install",
+				"Installs this driver. Once it is installed, the button updates or repairs it. Needs Administrator.");
+			d[nameof(OptionsDriverUserControl) + "." + nameof(OptionsDriverUserControl.DriverUninstallButton)] = new Text("Uninstall",
+				"Removes this driver. Needs Administrator.");
+			d[nameof(OptionsDriverUserControl) + "." + nameof(OptionsDriverUserControl.DriverLinkLabel)] = new Text("Driver download page",
+				"Opens the page this driver comes from.");
+			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.VirtualControllersGroupBox)] = new Text(null,
+				"How often the emulated controllers are refreshed, and which driver makes each of them.");
 			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.PollingRateComboBox)] = new Text("Polling rate",
 				"How often the emulated controllers are refreshed.");
-			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.ViGEmBusTextBox)] = new Text("Driver version",
-				"Which version of the virtual controller driver is installed.");
-			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.ViGEmBusInstallButton)] = new Text("Install",
-				"Installs the virtual controller driver. Needs Administrator.");
-			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.ViGEmBusUninstallButton)] = new Text("Uninstall",
-				"Removes the virtual controller driver. Needs Administrator.");
-			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.ViGEmBusRefreshButton)] = new Text("Refresh",
-				"Checks the driver again.");
+			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.VirtualDriver1ComboBox)] = new Text("Driver for Controller 1",
+				"Which driver makes the virtual controller of Controller 1. Automatic takes the x360ce driver when it is installed, and ViGEmBus otherwise.");
+			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.VirtualDriver2ComboBox)] = new Text("Driver for Controller 2",
+				"Which driver makes the virtual controller of Controller 2. Automatic takes the x360ce driver when it is installed, and ViGEmBus otherwise.");
+			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.VirtualDriver3ComboBox)] = new Text("Driver for Controller 3",
+				"Which driver makes the virtual controller of Controller 3. Automatic takes the x360ce driver when it is installed, and ViGEmBus otherwise.");
+			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.VirtualDriver4ComboBox)] = new Text("Driver for Controller 4",
+				"Which driver makes the virtual controller of Controller 4. Automatic takes the x360ce driver when it is installed, and ViGEmBus otherwise.");
 			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.AllowRemoteControllersGroupBox)] = new Text("Allow Remote Controllers",
 				"Lets another computer on the network work these controllers.");
 			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.RemoteEnabledCheckBox)] = new Text("Enabled",

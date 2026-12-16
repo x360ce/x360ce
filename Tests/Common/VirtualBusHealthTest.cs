@@ -1,10 +1,9 @@
-﻿// @under-test: App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs, App.v4/Common/DInput/DInputHelper.Step6.RetrieveXiStates.cs, App.v4/Issues/VirtualDriverNotWorkingIssue.cs, App.v4/Issues/VirtualDeviceDriverIssue.cs, App.v4/Issues/UnfinishedVirtualPadsIssue.cs, App.v4/Common/DInput/VirtualDriverInstaller.cs, App.v4/Controls/OptionsUserControl.cs, App.v4/ViGEm/Client/ViGEmClient.x360ce.cs
+﻿// @under-test: App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs, App.v4/Common/DInput/DInputHelper.Step6.RetrieveXiStates.cs, App.v4/Issues/VirtualDriverNotWorkingIssue.cs, App.v4/Issues/VirtualDeviceDriverIssue.cs, App.v4/Issues/UnfinishedVirtualPadsIssue.cs, App.v4/Common/DInput/VirtualDriverInstaller.cs, App.v4/Controls/OptionsDriverUserControl.cs
 // @area: diagnostics   @layer: unit
-using JocysCom.ClassLibrary.Controls.IssuesControl;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using x360ce.App;
 using x360ce.App.DInput;
 using x360ce.App.Issues;
@@ -14,34 +13,35 @@ using static x360ce.Tests.VirtualBusHealthFixtures;
 
 namespace x360ce.Tests
 {
-	/// <summary>What the engine records of the bus's own answers: plug and feed-drop counts, recency windows, and the plug gate.</summary>
+	/// <summary>What the engine records of a driver’s own answers: plug and feed-drop counts, recency windows, and the plug gate.</summary>
 	/// <remarks>
-	/// A bus that is installed but refuses its work leaves pads that games never detect. The engine
-	/// records what the bus refuses: connections, plugs and reports. These tests judge the counting and
-	/// timing rules on their own, without a bus, so every branch can be driven, and that the bus is
-	/// repaired from one shared place and never dialled from an issue check.
+	/// A driver that is installed but refuses its work leaves pads that games never detect. The engine
+	/// records what it refuses: plugs, and controllers that go away. These tests judge the counting and
+	/// timing rules on their own, without a driver, so every branch can be driven, and that a driver is
+	/// changed from one shared place and never asked for a controller by an issue check.
 	/// </remarks>
 	[TestClass]
 	public class VirtualBusHealthTest
 	{
 		[TestMethod, TestCategory("diagnostics"), TestCategory("critical")]
-		[Description("Only plugs the bus took part in count, and one that arrives anywhere clears the count")]
-		public void Plug_failures_count_only_what_the_bus_did()
+		[Description("Only plugs the driver took part in count, and one that arrives anywhere clears the count")]
+		public void Plug_failures_count_only_what_the_driver_did()
 		{
 			Assert.AreEqual(1, DInputHelper.NextPlugFailures(0, VirtualError.Other));
+			Assert.AreEqual(1, DInputHelper.NextPlugFailures(0, VirtualError.OtherVersion));
 			Assert.AreEqual(3, DInputHelper.NextPlugFailures(2, VirtualError.PlaceNotGiven),
-				"A controller the bus accepted and Windows never built is the bus failing.");
+				"A controller the driver accepted and Windows never built is the driver failing.");
 			Assert.AreEqual(2, DInputHelper.NextPlugFailures(2, VirtualError.PlaceTaken),
-				"A taken place never reached the bus, so it says nothing about it.");
+				"A taken place never reached the driver, so it says nothing about it.");
 			Assert.AreEqual(2, DInputHelper.NextPlugFailures(2, VirtualError.Missing),
-				"No bus client is the connection's fault, which is judged on its own.");
+				"No driver is the Virtual Device Driver issue, which offers to install one.");
 			Assert.AreEqual(0, DInputHelper.NextPlugFailures(2, VirtualError.None));
 			Assert.AreEqual(0, DInputHelper.NextPlugFailures(2, VirtualError.PlaceWrong),
-				"A controller that arrived, even in the wrong place, shows the bus works.");
+				"A controller that arrived, even in the wrong place, shows the driver works.");
 		}
 
 		[TestMethod, TestCategory("diagnostics"), TestCategory("critical")]
-		[Description("Refused reports close together make one run; one long after starts a new run")]
+		[Description("Drops close together make one run; one long after starts a new run")]
 		public void Feed_drops_close_together_make_one_run()
 		{
 			Assert.AreEqual(1, DInputHelper.NextFeedDrops(0, 0, Now));
@@ -77,10 +77,8 @@ namespace x360ce.Tests
 			var app = Path.Combine(Ui.RepoRoot.FullName, "App.v4");
 			var uses = new[]
 			{
-				new[] { Path.Combine("ViGEm", "Client", "ViGEmClient.x360ce.cs"), "DInputHelper.IsRecent(_LastConnectTick, Environment.TickCount, ConnectRetryMs)" },
 				new[] { Path.Combine("Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs"), "IsRecent(lastDropTick, now, FeedDropWindowMs)" },
-				new[] { Path.Combine("Issues", "VirtualDriverNotWorkingIssue.cs"), "DInputHelper.IsRecent(health.ConnectTick, health.Now, ConnectErrorFreshMs)" },
-				new[] { Path.Combine("Issues", "VirtualDriverNotWorkingIssue.cs"), "DInputHelper.IsRecent(pad.LastFeedDropTick, health.Now, DInputHelper.FeedDropWindowMs)" },
+				new[] { Path.Combine("Issues", "VirtualDriverNotWorkingIssue.cs"), "DInputHelper.IsRecent(pad.LastFeedDropTick, now, DInputHelper.FeedDropWindowMs)" },
 			};
 			foreach (var use in uses)
 			{
@@ -121,33 +119,35 @@ namespace x360ce.Tests
 			Assert.IsFalse(Waiting(-500 + DInputHelper.PlugRetryMs, DInputHelper.PlugRetryMs));
 			// A retry time left from a refusal 25 days ago, the last time the game used virtual controllers.
 			Assert.IsFalse(Waiting(LongAgo, Now), "A retry time from 25 days ago still held the controller back.");
-			// The gate needs a bus to run, so its source is read instead.
+			// The gate is inside the engine step, so its source is read instead.
 			var step5 = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName,
 				"App.v4", "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs"));
-			StringAssert.Contains(step5, "IsWaiting(_NextPlugAttempt[i - 1], Environment.TickCount, PlugRetryMs)",
+			StringAssert.Contains(step5, "IsWaiting(_NextPlugAttempt[own], Environment.TickCount, PlugRetryMs)",
 				"The plug gate compares its retry time some other way.");
 		}
 
 		[TestMethod, TestCategory("diagnostics"), TestCategory("critical")]
-		[Description("The bus is repaired from one place, so every issue and page that offers it lets go first")]
-		public void Repair_is_run_from_one_place()
+		[Description("A driver is installed, repaired and removed from one place, so every issue and page that offers it lets go first")]
+		public void A_driver_is_changed_from_one_place()
 		{
-			// Repairing while this program still holds its controllers open leaves Windows needing a
-			// restart. The flow that lets go first lives once; an issue or a page that ran the repair
+			// Changing a driver while this program still holds its controllers open leaves Windows needing a
+			// restart. The flow that lets go first lives once; an issue or a page that ran the change
 			// itself would skip it.
 			var app = Path.Combine(Ui.RepoRoot.FullName, "App.v4");
 			var direct = new[] { "Issues", "Controls" }
 				.SelectMany(x => Directory.GetFiles(Path.Combine(app, x), "*.cs", SearchOption.AllDirectories))
-				.Where(x => File.ReadAllText(x).Contains("AdminCommand.RepairViGEmBus"))
+				.Where(x => Regex.IsMatch(File.ReadAllText(x), @"RunElevated\([^)]*VirtualDriver|[dD]river\.(Install|Uninstall)\("))
 				.Select(Path.GetFileName)
 				.ToArray();
 			Assert.AreEqual(0, direct.Length,
-				"These run the repair themselves instead of VirtualDriverInstaller.RepairViGEmBusElevated: "
+				"These change a driver themselves instead of through VirtualDriverInstaller.ChangeElevated: "
 				+ string.Join(", ", direct));
-			var installer = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName,
-				"App.v4", "Common", "DInput", "VirtualDriverInstaller.cs"));
-			StringAssert.Contains(installer, "public static void RepairViGEmBusElevated()",
-				"The shared repair flow is gone.");
+			var installer = File.ReadAllText(Path.Combine(app, "Common", "DInput", "VirtualDriverInstaller.cs"));
+			var change = Ui.Between(installer, "static bool ChangeAlone(", "\n\t\t}");
+			var letGo = change.IndexOf("helper.ReleaseForDeviceRemoval(");
+			var run = change.IndexOf("Program.RunElevated(command, driver.Name)");
+			Assert.IsTrue(letGo > 0 && run > letGo && change.IndexOf("helper.ResumeAfterDeviceRemoval()") > run,
+				"The shared flow no longer lets go of the controllers before a driver is changed, and picks them up after.");
 		}
 
 		[TestMethod, TestCategory("diagnostics"), TestCategory("critical")]
@@ -165,21 +165,15 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("diagnostics"), TestCategory("critical")]
-		[Description("No issue check connects to the bus or waits for the input thread's bus lock")]
-		public void Issue_checks_never_connect_to_the_bus()
+		[Description("No issue check asks a driver for a controller")]
+		public void Issue_checks_never_plug_a_controller_in()
 		{
-			// Connecting from the issue thread made a client there and held the lock the input thread
-			// takes on every pass. Installed or not is a question for the driver; whether connecting
-			// failed is a question for what the input thread recorded.
+			// Whether a driver is there and runs is a question for Windows; whether it makes controllers is a
+			// question for what the input thread recorded. A controller an issue check made would take a place
+			// from a tab, and a game would see it come and go.
 			var issues = Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Issues");
 			foreach (var file in Directory.GetFiles(issues, "*.cs"))
-			{
-				var text = File.ReadAllText(file);
-				var name = Path.GetFileName(file);
-				Assert.IsFalse(text.Contains("isVBusExists("), name + " connects to the bus to check it.");
-				Assert.IsFalse(text.Contains("ClientLock"), name + " takes the bus client's lock.");
-				Assert.IsFalse(text.Contains("new ViGEmClient("), name + " makes its own bus client.");
-			}
+				Assert.IsFalse(File.ReadAllText(file).Contains(".Plug("), Path.GetFileName(file) + " plugs a controller in to check the driver.");
 		}
 	}
 }

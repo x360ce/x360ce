@@ -1,8 +1,8 @@
 {
 	"Name":"X360 Controller Emulator",
 	"Role":"Program",
-	"Version":"4.35.4.0",
-	"Built":"2026-12-15",
+	"Version":"4.35.7.0",
+	"Built":"2026-12-16",
 	"Items":[
 		{
 			"Name":"Controls",
@@ -525,6 +525,51 @@
 									"Id":"ReturnTrackBar",
 									"Min":0,
 									"Max":2000
+								}
+							]
+						}
+					]
+				},
+				{
+					"Name":"OptionsDriverUserControl",
+					"Description":"Installs, updates, repairs and removes one driver.",
+					"Role":"Control",
+					"Items":[
+						{
+							"Name":"Virtual Device Emulation by x360ce (Recommended)",
+							"Description":"A driver that presents the emulated controllers to Windows. One of the two is enough.",
+							"Role":"Section",
+							"Id":"DriverGroupBox",
+							"Items":[
+								{
+									"Name":"Driver version",
+									"Description":"Which version of this driver is installed, and which one comes with this program.",
+									"Role":"Value",
+									"Id":"DriverTextBox"
+								},
+								{
+									"Name":"Refresh",
+									"Description":"Checks the driver again.",
+									"Role":"Button",
+									"Id":"DriverRefreshButton"
+								},
+								{
+									"Name":"Install",
+									"Description":"Installs this driver. Once it is installed, the button updates or repairs it. Needs Administrator.",
+									"Role":"Button",
+									"Id":"DriverInstallButton"
+								},
+								{
+									"Name":"Uninstall",
+									"Description":"Removes this driver. Needs Administrator.",
+									"Role":"Button",
+									"Id":"DriverUninstallButton"
+								},
+								{
+									"Name":"Driver download page",
+									"Description":"Opens the page this driver comes from.",
+									"Role":"Link",
+									"Id":"DriverLinkLabel"
 								}
 							]
 						}
@@ -3237,10 +3282,64 @@
 														},
 														{
 															"Name":"Virtual Device",
-															"Description":"The driver that presents the emulated controllers to Windows.",
+															"Description":"The drivers that present the emulated controllers to Windows, and which one each controller uses.",
 															"Role":"Tab",
 															"Id":"VirtualDeviceTabPage",
 															"Items":[
+																{
+																	"Name":"Virtual Device Emulation by x360ce (Recommended)",
+																	"Description":"Installs, updates, repairs and removes one driver.",
+																	"Role":"Group",
+																	"Id":"X360ceDriverPanel",
+																	"Type":"OptionsDriverUserControl",
+																	"SameAs":"OptionsDriverUserControl"
+																},
+																{
+																	"Name":"Virtual Device Emulation by Nefarius (Optional)",
+																	"Description":"Installs, updates, repairs and removes one driver.",
+																	"Role":"Group",
+																	"Id":"ViGEmBusDriverPanel",
+																	"Type":"OptionsDriverUserControl",
+																	"SameAs":"OptionsDriverUserControl"
+																},
+																{
+																	"Name":"Virtual Controllers",
+																	"Description":"How often the emulated controllers are refreshed, and which driver makes each of them.",
+																	"Role":"Section",
+																	"Id":"VirtualControllersGroupBox",
+																	"Items":[
+																		{
+																			"Name":"Polling rate",
+																			"Description":"Virtual Controller update frequency.",
+																			"Role":"List",
+																			"Id":"PollingRateComboBox"
+																		},
+																		{
+																			"Name":"Driver for Controller 1",
+																			"Description":"Driver that makes the virtual controller of Controller 1.",
+																			"Role":"List",
+																			"Id":"VirtualDriver1ComboBox"
+																		},
+																		{
+																			"Name":"Driver for Controller 2",
+																			"Description":"Driver that makes the virtual controller of Controller 2.",
+																			"Role":"List",
+																			"Id":"VirtualDriver2ComboBox"
+																		},
+																		{
+																			"Name":"Driver for Controller 3",
+																			"Description":"Driver that makes the virtual controller of Controller 3.",
+																			"Role":"List",
+																			"Id":"VirtualDriver3ComboBox"
+																		},
+																		{
+																			"Name":"Driver for Controller 4",
+																			"Description":"Driver that makes the virtual controller of Controller 4.",
+																			"Role":"List",
+																			"Id":"VirtualDriver4ComboBox"
+																		}
+																	]
+																},
 																{
 																	"Name":"Allow Remote Controllers",
 																	"Description":"Lets another computer on the network work these controllers.",
@@ -3291,50 +3390,6 @@
 																			"Description":"Accepts controllers from another computer.",
 																			"Role":"CheckBox",
 																			"Id":"RemoteEnabledCheckBox"
-																		}
-																	]
-																},
-																{
-																	"Name":"Virtual controller driver",
-																	"Description":"The driver that presents the emulated controllers to Windows.",
-																	"Role":"Section",
-																	"Id":"VirtualDeviceGroupBox",
-																	"Items":[
-																		{
-																			"Name":"Polling rate",
-																			"Description":"Virtual Controller update frequency.",
-																			"Role":"List",
-																			"Id":"PollingRateComboBox"
-																		},
-																		{
-																			"Name":"Driver version",
-																			"Description":"Which version of the virtual controller driver is installed.",
-																			"Role":"Text",
-																			"Id":"ViGEmBusTextBox"
-																		},
-																		{
-																			"Name":"Refresh",
-																			"Description":"Checks the driver again.",
-																			"Role":"Button",
-																			"Id":"ViGEmBusRefreshButton"
-																		},
-																		{
-																			"Name":"Install",
-																			"Description":"Installs the virtual controller driver. Needs Administrator.",
-																			"Role":"Button",
-																			"Id":"ViGEmBusInstallButton"
-																		},
-																		{
-																			"Name":"Uninstall",
-																			"Description":"Removes the virtual controller driver. Needs Administrator.",
-																			"Role":"Button",
-																			"Id":"ViGEmBusUninstallButton"
-																		},
-																		{
-																			"Name":"Driver author",
-																			"Description":"Opens the page the virtual controller driver comes from.",
-																			"Role":"Link",
-																			"Id":"AboutViGEmLinkLabel"
 																		}
 																	]
 																}

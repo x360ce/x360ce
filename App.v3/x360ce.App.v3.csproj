@@ -375,7 +375,7 @@
     <NativeLibraryProject Include="..\Native\dinput8\dinput8.vcxproj" />
     <NativeLibraryProject Include="..\Native\x360ce\x360ce.vcxproj" />
     <!-- A change to the native sources makes Visual Studio build this project again, and so the libraries. -->
-    <UpToDateCheckInput Include="..\Native\**\*.cpp;..\Native\**\*.c;..\Native\**\*.h;..\Native\**\*.def;..\Native\**\*.rc;..\Native\**\*.vcxproj" Exclude="..\Native\**\obj*\**;..\Native\**\bin*\**" Set="Native" />
+    <UpToDateCheckInput Include="..\Native\**\*.cpp;..\Native\**\*.c;..\Native\**\*.h;..\Native\**\*.def;..\Native\**\*.rc;..\Native\**\*.vcxproj" Exclude="..\Native\**\obj*\**;..\Native\**\bin*\**;..\Native\VirtualPad\**" Set="Native" />
   </ItemGroup>
   <PropertyGroup>
     <SolutionGlobalProperties>CurrentSolutionConfigurationContents;SolutionDir;SolutionExt;SolutionFileName;SolutionName;SolutionPath</SolutionGlobalProperties>

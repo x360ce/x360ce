@@ -627,7 +627,7 @@ namespace x360ce.Tests
 		{
 			WithWindow(AiAccess.Configure, form =>
 			{
-				var install = new Button { Name = nameof(OptionsUserControl.ViGEmBusInstallButton) };
+				var install = new Button { Name = nameof(OptionsDriverUserControl.DriverInstallButton) };
 				var configure = new CheckBox { Name = nameof(OptionsUserControl.HidHideConfigureAutomaticallyCheckBox) };
 				var level = new ComboBox { Name = nameof(AiAccessUserControl.AiAccessComboBox) };
 				level.Items.AddRange(Enum.GetNames(typeof(AiAccess)));
@@ -986,10 +986,11 @@ namespace x360ce.Tests
 			return values;
 		}
 
-		/// <summary>The Options page has a designer field of that name, of one of those kinds.</summary>
+		/// <summary>The Options page, or the group it has for each driver, has a designer field of that name, of one of those kinds.</summary>
 		public static void AssertField(string name, params Type[] kinds)
 		{
-			var field = typeof(x360ce.App.Controls.OptionsUserControl).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance);
+			var field = new[] { typeof(OptionsUserControl), typeof(OptionsDriverUserControl) }
+				.Select(x => x.GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)).FirstOrDefault(x => x != null);
 			Assert.IsNotNull(field, name + " is not a control of the Options page.");
 			CollectionAssert.Contains(kinds, field.FieldType, name + " is not the kind of element the guard expects.");
 		}

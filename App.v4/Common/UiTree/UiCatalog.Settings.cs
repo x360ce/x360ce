@@ -66,8 +66,6 @@ namespace x360ce.App.UiTree
 				"Creates an account on the online database.");
 			d[nameof(OptionsInternetUserControl) + "." + nameof(OptionsInternetUserControl.ResetButton)] = new Text("Reset...",
 				"Sends a password reset to the address above.");
-			d[nameof(OptionsUserControl) + "." + nameof(OptionsUserControl.AboutViGEmLinkLabel)] = new Text("Driver author",
-				"Opens the page the virtual controller driver comes from.");
 
 			AddRemainingCommands(d);
 		}

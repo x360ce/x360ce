@@ -176,6 +176,12 @@
     <Compile Include="Common\Vendor.cs" />
     <Compile Include="Common\ControlHelper.cs" />
     <Compile Include="Common\WinVerify.cs" />
+    <Compile Include="Controls\OptionsDriverUserControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\OptionsDriverUserControl.Designer.cs">
+      <DependentUpon>OptionsDriverUserControl.cs</DependentUpon>
+    </Compile>
     <Compile Include="Controls\OptionsInternetUserControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -480,18 +486,14 @@
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
     <Compile Include="Service\RemoteService.cs" />
-    <Compile Include="ViGEm\Client\Enums\BusAnswer.cs" />
-    <Compile Include="ViGEm\Client\Enums\VIGEM_TARGET_TYPE.cs" />
-    <Compile Include="ViGEm\Client\Enums\XUSB_REPORT.cs" />
-    <Compile Include="ViGEm\Client\ViGEmException.cs" />
-    <Compile Include="ViGEm\Client\Targets\Xbox360Controller.cs" />
-    <Compile Include="ViGEm\Client\Targets\Xbox360\Xbox360FeedbackReceivedEventArgs.cs" />
-    <Compile Include="ViGEm\Client\ViGEmClient.cs" />
-    <Compile Include="ViGEm\Client\ViGEmClient.Native.cs" />
-    <Compile Include="ViGEm\Client\ViGEmClient.x360ce.cs" />
-    <Compile Include="ViGEm\Client\ViGEmTarget.cs" />
-    <Compile Include="ViGEm\Client\Enums\VIGEM_ERROR.cs" />
     <Compile Include="ViGEm\HidGuardianHelper.cs" />
+    <Compile Include="VirtualPads\IVirtualDriver.cs" />
+    <Compile Include="VirtualPads\ViGEmBusDriver.cs" />
+    <Compile Include="VirtualPads\ViGEmBusPad.cs" />
+    <Compile Include="VirtualPads\VirtualDrivers.cs" />
+    <Compile Include="VirtualPads\VirtualPad.cs" />
+    <Compile Include="VirtualPads\X360ceDriver.cs" />
+    <Compile Include="VirtualPads\X360cePad.cs" />
     <EmbeddedResource Include="Controls\AboutControl.resx">
       <DependentUpon>AboutControl.cs</DependentUpon>
       <SubType>Designer</SubType>
@@ -668,6 +670,10 @@
     <EmbeddedResource Include="Resources\x360ce.TelemetryGameMods.xml" />
     <EmbeddedResource Include="Resources\x360ce.TelemetryGameFiles.xml" />
     <EmbeddedResource Include="Resources\ViGEmBus.zip" />
+    <!-- The driver for virtual controllers, finished and signed. Its source is in Native\VirtualPad. -->
+    <EmbeddedResource Include="Resources\VirtualPad\x360ceVirtualPad.cat" />
+    <EmbeddedResource Include="Resources\VirtualPad\x360ceVirtualPad.dll" />
+    <EmbeddedResource Include="Resources\VirtualPad\x360ceVirtualPad.inf" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="MainForm.resx">
@@ -677,8 +683,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Resources\DXTweak\DXTweak2.exe" />
-    <EmbeddedResource Include="Resources\ViGEmClient\x64\ViGEmClient.dll" />
-    <EmbeddedResource Include="Resources\ViGEmClient\x86\ViGEmClient.dll" />
     <EmbeddedResource Include="Documents\License.txt" />
     <EmbeddedResource Include="Resources\SharpDX\SharpDX.DirectInput.dll" />
     <EmbeddedResource Include="Resources\SharpDX\SharpDX.dll" />
@@ -745,6 +749,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="..\Resources\Licenses\ViGEmBus_1_16_112\LICENSE">
       <Link>Resources\Licenses\ViGEmBus_1_16_112\LICENSE</Link>
+    </EmbeddedResource>
+    <EmbeddedResource Include="..\Native\VirtualPad\WinUHid.LICENSE.txt">
+      <Link>Native\VirtualPad\WinUHid.LICENSE.txt</Link>
     </EmbeddedResource>
     <EmbeddedResource Include="..\Resources\Licenses\ViGEm\LICENSE">
       <Link>Resources\Licenses\ViGEm\LICENSE</Link>

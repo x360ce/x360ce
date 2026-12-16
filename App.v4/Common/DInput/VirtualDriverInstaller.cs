@@ -9,6 +9,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.App.DInput
 {
@@ -65,11 +66,11 @@ namespace x360ce.App.DInput
 			// ones are, and the same removal takes them away.
 			var ids = ControllerFamilyIds(true);
 			var key = string.Join("|", ids) + "#" + string.Join("|", ControllerFamilyIds(false))
-				+ "#" + string.Join(",", OurSerials().OrderBy(x => x).Select(x => x.ToString()).ToArray());
+				+ "#" + string.Join(",", ViGEmBusDriver.Serials);
 			lock (LeftoverLock)
 				if (key == LastLeftoverKey)
 					return LastLeftovers;
-			var leftovers = LeftoversOf(DeviceDetector.GetDevices(ids, true, false), OurSerials());
+			var leftovers = LeftoversOf(DeviceDetector.GetDevices(ids, true, false), ViGEmBusDriver.Serials);
 			lock (LeftoverLock)
 			{
 				LastLeftoverKey = key;
@@ -111,10 +112,7 @@ namespace x360ce.App.DInput
 		static IEnumerable<IGrouping<string, DeviceInfo>> LeftoverGroups(DeviceInfo[] all, Dictionary<string, DeviceInfo> byId, ICollection<uint> serials)
 		{
 			return all
-				.Where(x => IsVirtualPad(x, byId))
-				// Not the ones this program is using right now. Offering to remove those would break
-				// the very thing somebody pressing the button is trying to repair.
-				.Where(x => !IsOneOfOurs(x, byId, serials))
+				.Where(x => IsLeftover(x, byId, serials))
 				// One entry per controller, not per device. A controller is a small family - the thing
 				// itself and a face for each way of reading it - so counting devices reported one left
 				// behind as three, and named the same controller three times over.
@@ -129,6 +127,22 @@ namespace x360ce.App.DInput
 					|| VirtualDriverInstaller.CarriesInputGroup(x.HardwareIds)
 						? XInputPlaces.HardwareOf(x, byId)
 						: x.DeviceId, StringComparer.OrdinalIgnoreCase);
+		}
+
+		/// <summary>Whether a device belongs to a virtual controller that nobody will take away any more.</summary>
+		/// <remarks>
+		/// One that ViGEmBus made counts unless this program holds it: offering to remove that would break the very thing
+		/// somebody pressing the button is trying to repair. x360ce’s own driver leaves none behind. It takes a controller
+		/// away when the program that asked for it ends, however it ends, so one that is there is in use.
+		/// </remarks>
+		static bool IsLeftover(DeviceInfo device, Dictionary<string, DeviceInfo> byId, ICollection<uint> serials)
+		{
+			string controllerId;
+			bool isCutOff;
+			var driver = DriverOf(device, byId, out controllerId, out isCutOff);
+			return driver == null
+				? isCutOff && XInputPlaces.IsXInputCapable(device)
+				: driver == VirtualDrivers.ViGEmBus && !IsHeld(controllerId, serials);
 		}
 
 		/// <summary>How many devices above this one are known, walking up until a parent is missing or seen twice.</summary>
@@ -167,56 +181,86 @@ namespace x360ce.App.DInput
 		/// would miss one this program abandoned during the run, and would call one it created later
 		/// somebody else's.
 		///
-		/// The bus knows each controller by a number, and Windows puts that same number at the end of
-		/// the controller's name, after a backslash on the current bus and an ampersand on older ones.
-		/// So the numbers of the controllers this program is holding are asked for directly and
-		/// matched against the name.
+		/// Each driver names a controller by a number, and knows which numbers this program was given.
 		/// That is a clear reference to its own, rather than a guess from timing.
-		///
-		/// Only the device the bus made - the one whose parent is the bus - is matched by its number.
-		/// Its faces reach it by walking up. A face whose chain breaks before reaching it, as a pad
-		/// left behind by a run that ended badly does, is never ours, whatever its own name ends in.
-		///
-		/// If the numbers cannot be read, nothing is claimed. Being wrong that way mentions a
-		/// controller that need not be mentioned; being wrong the other way offers to remove the one
-		/// in use.
 		/// </remarks>
 		public static bool IsOneOfOurs(DeviceInfo device, Dictionary<string, DeviceInfo> byId)
 		{
-			return IsOneOfOurs(device, byId, OurSerials());
+			string controllerId;
+			bool isCutOff;
+			var driver = DriverOf(device, byId, out controllerId, out isCutOff);
+			return driver != null && driver.IsOurs(controllerId);
 		}
 
-		/// <summary>The same question against a given list of bus numbers, so it can be asked without a bus.</summary>
+		/// <summary>Has Windows forget every controller a driver has made. Only for the copy of this program that runs as Administrator.</summary>
+		internal static void RemoveControllersOf(IVirtualDriver driver)
+		{
+			var all = ReadControllerTree(true);
+			var byId = IndexById(all);
+			// Each before its parent, as removing a device does not take its children with it.
+			foreach (var device in all.Where(x => DriverOf(x, byId) == driver).OrderByDescending(x => AncestorCount(x, byId)))
+			{
+				bool restart;
+				DeviceDetector.RemoveDevice(device.DeviceId, 1, out restart);
+			}
+		}
+
+		/// <summary>The same question about a controller of ViGEmBus, against a given list of its numbers, so it can be asked without a driver.</summary>
 		public static bool IsOneOfOurs(DeviceInfo device, Dictionary<string, DeviceInfo> byId, ICollection<uint> serials)
 		{
-			if (device == null || byId == null || string.IsNullOrEmpty(device.DeviceId))
-				return false;
-			if (serials == null || serials.Count == 0)
-				return false;
-			// A controller is not one device but a small family: the one the bus creates and the two
-			// beneath it that Windows adds. Only the one the bus made carries the number, so a face walks
-			// up to it and it alone is read. The name of any other device in the family ends in something
-			// that is not a bus number - a pad left behind has a face ending in "&01" - and reading those
-			// would claim somebody else's controller whenever this program holds that number. A chain that
-			// breaks before it reaches the device the bus made has lost its number, and is never ours.
+			string controllerId;
+			bool isCutOff;
+			return DriverOf(device, byId, out controllerId, out isCutOff) == VirtualDrivers.ViGEmBus
+				&& IsHeld(controllerId, serials);
+		}
+
+		static bool IsHeld(string controllerId, ICollection<uint> serials)
+		{
+			return serials != null && serials.Contains(TrailingNumber(controllerId));
+		}
+
+		/// <summary>The driver that made a controller, or null when none did. Asked of the controller or any of its faces.</summary>
+		/// <param name="byId">Every known device, from <see cref="IndexById"/>.</param>
+		public static IVirtualDriver DriverOf(DeviceInfo device, Dictionary<string, DeviceInfo> byId)
+		{
+			string controllerId;
+			bool isCutOff;
+			return DriverOf(device, byId, out controllerId, out isCutOff);
+		}
+
+		/// <summary>The driver that made a controller, found by walking up from the controller or one of its faces, or null when none did.</summary>
+		/// <remarks>
+		/// A controller is not one device but a small family: the one the driver makes, and the ones beneath it that Windows
+		/// adds. Only the first carries the driver’s number, so only its name is handed back. The name of any other device in
+		/// the family ends in something else - a pad left behind has a face ending in "&amp;01" - and reading that would
+		/// claim somebody else’s controller.
+		/// </remarks>
+		/// <param name="byId">Every known device, from <see cref="IndexById"/>.</param>
+		/// <param name="controllerId">The name of the device right below the driver’s own, or null.</param>
+		/// <param name="isCutOff">Whether the walk ended at a device that is not there, or where it had been before: it did not reach the top, and no driver either.</param>
+		static IVirtualDriver DriverOf(DeviceInfo device, Dictionary<string, DeviceInfo> byId, out string controllerId, out bool isCutOff)
+		{
+			controllerId = null;
+			isCutOff = false;
+			// A driver’s own device is not one of its controllers.
+			if (device == null || byId == null || VirtualDrivers.BusOf(device) != null)
+				return null;
 			var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			var current = device;
-			while (true)
+			while (!string.IsNullOrEmpty(device.ParentDeviceId))
 			{
-				// The bus that makes every controller is not one of them. Its own name ends in a number
-				// too, and reading that would claim every controller on the bus for whoever holds that number.
-				if (IsViGEmBus(current))
-					return false;
-				var parentId = current.ParentDeviceId;
-				if (string.IsNullOrEmpty(parentId) || !seen.Add(parentId))
-					return false;
 				DeviceInfo parent;
-				if (!byId.TryGetValue(parentId, out parent))
-					return false;
-				if (IsViGEmBus(parent))
-					return serials.Contains(TrailingNumber(current.DeviceId));
-				current = parent;
+				isCutOff = !byId.TryGetValue(device.ParentDeviceId, out parent) || !seen.Add(device.ParentDeviceId);
+				if (isCutOff)
+					return null;
+				var driver = VirtualDrivers.BusOf(parent);
+				if (driver != null)
+				{
+					controllerId = device.DeviceId;
+					return driver;
+				}
+				device = parent;
 			}
+			return null;
 		}
 
 		/// <summary>The number Windows put at the end of a device's name, or zero.</summary>
@@ -239,39 +283,6 @@ namespace x360ce.App.DInput
 			return uint.TryParse(deviceId.Substring(at + 1), out value) ? value : 0;
 		}
 
-		/// <summary>The bus numbers of the controllers this program is holding, or has held.</summary>
-		/// <remarks>
-		/// Both, because a controller is ours before the bus reports it connected and stays ours while
-		/// Windows is still removing it after we let go. Asking only what is connected right now names
-		/// our own controller a stranger's leftover for as long as those moments last, which is exactly
-		/// when the list is read: switching emulation on or off is what makes the list be read again.
-		/// </remarks>
-		private static List<uint> OurSerials()
-		{
-			var serials = new List<uint>(Nefarius.ViGEm.Client.ViGEmClient.UsedSerials);
-			try
-			{
-				var client = Nefarius.ViGEm.Client.ViGEmClient.Current;
-				var targets = client == null ? null : client.Targets;
-				if (targets == null)
-					return serials;
-				for (uint i = 1; i <= targets.Length; i++)
-				{
-					var target = targets[i - 1];
-					if (target == null || !client.IsControllerConnected(i))
-						continue;
-					var serial = target.Serial;
-					if (serial != 0)
-						serials.Add(serial);
-				}
-			}
-			catch (Exception)
-			{
-				// The ones already recorded are still ours; only what the bus was asked is unknown.
-			}
-			return serials;
-		}
-
 		/// <summary>Devices arranged for walking upwards, since a walk asks for a parent by name.</summary>
 		public static Dictionary<string, DeviceInfo> IndexById(IEnumerable<DeviceInfo> devices)
 		{
@@ -290,7 +301,7 @@ namespace x360ce.App.DInput
 		/// <param name="device">Device to judge.</param>
 		/// <param name="byId">Every known device, from <see cref="IndexById"/>.</param>
 		/// <remarks>
-		/// A pad the bus is still holding descends from the bus, and walking up to it says so. A pad left
+		/// A pad its driver is still holding descends from the driver, and walking up to it says so. A pad left
 		/// behind by a run that ended badly does not: the node its chain points at has gone, so the walk
 		/// arrives nowhere. That broken chain is itself the answer, because real hardware hangs off a real
 		/// bus and always reaches the top of the tree.
@@ -302,40 +313,10 @@ namespace x360ce.App.DInput
 		/// </remarks>
 		public static bool IsVirtualPad(DeviceInfo device, Dictionary<string, DeviceInfo> byId)
 		{
-			if (device == null || byId == null)
-				return false;
-			// Read from the identifier as well as the hardware list. A pad created moments ago has an
-			// empty hardware list, and reading only that let three freshly leaked pads through while
-			// catching the older ones. The identifier carries the marker from the moment the device
-			// exists, so it is the dependable half.
-			var couldBeOurs = CarriesInputGroup(device.HardwareIds) || CarriesInputGroup(device.DeviceId);
-			// The bus is what makes the pads; it is not one of them. Answering otherwise would put the
-			// virtual driver itself on a list whose whole purpose is to be deleted, and taking the bus
-			// away removes the ability to emulate anything at all.
-			if (IsViGEmBus(device))
-				return false;
-			var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			var current = device;
-			while (true)
-			{
-				var parentId = current.ParentDeviceId;
-				// The top of the tree, reached through devices that all exist: real hardware.
-				if (string.IsNullOrEmpty(parentId))
-					return false;
-				DeviceInfo parent;
-				if (!byId.TryGetValue(parentId, out parent))
-					// The chain ends at a device that is not there. For one of our pads that means it
-					// was left behind; for anything else it means nothing, and it is left alone.
-					return couldBeOurs;
-				// Descended from the bus, so the bus made it, so it is ours.
-				if (IsViGEmBus(parent))
-					return true;
-				// A chain that returns somewhere it has already been is not a chain. Stop, rather than
-				// walk it forever and take the window down with it.
-				if (!seen.Add(parentId))
-					return couldBeOurs;
-				current = parent;
-			}
+			string controllerId;
+			bool isCutOff;
+			return DriverOf(device, byId, out controllerId, out isCutOff) != null
+				|| isCutOff && XInputPlaces.IsXInputCapable(device);
 		}
 
 		/// <summary>
@@ -448,7 +429,7 @@ namespace x360ce.App.DInput
 
 		public static DeviceInfo[] GetUnfinishedVirtualPads()
 		{
-			var held = string.Join(",", OurSerials().OrderBy(x => x).Select(x => x.ToString()).ToArray());
+			var held = string.Join(",", ViGEmBusDriver.Serials);
 			if (held == LastJudgedSerials)
 				return LastUnfinished;
 			LastJudgedSerials = held;
@@ -504,6 +485,13 @@ namespace x360ce.App.DInput
 		/// </remarks>
 		static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(10);
 
+		/// <summary>Held by whatever lets go of the controllers to change a driver or a device, until it has picked them up again.</summary>
+		/// <remarks>
+		/// With two at once, the first to finish would pick them up in the middle of the other. Taken by workers only, never
+		/// by the interface or the input thread.
+		/// </remarks>
+		internal static readonly object OneChange = new object();
+
 		/// <summary>
 		/// Removes the leftover controllers, through an Administrator copy of this program when this
 		/// one is not, and says what happened in words. Never on the interface thread: Windows asks
@@ -513,6 +501,12 @@ namespace x360ce.App.DInput
 		/// <param name="expected">How many were there before, for the report.</param>
 		/// <param name="succeeded">Whether anything was removed, or nothing was there to remove.</param>
 		public static string RemoveLeftoverPadsElevated(int expected, out bool succeeded)
+		{
+			lock (OneChange)
+				return RemoveLeftoverPadsAlone(expected, out succeeded);
+		}
+
+		static string RemoveLeftoverPadsAlone(int expected, out bool succeeded)
 		{
 			// Let go of the controllers first. Windows refuses to remove a device anything still holds
 			// open, and this program holds all four places open while it reads their states; without
@@ -574,7 +568,7 @@ namespace x360ce.App.DInput
 			error = null;
 			var removed = 0;
 			// Read now, with the records, as the leftovers are read; see LeftoverFamiliesOf for why every device goes.
-			foreach (var family in LeftoverFamiliesOf(ReadControllerTree(true), OurSerials()))
+			foreach (var family in LeftoverFamiliesOf(ReadControllerTree(true), ViGEmBusDriver.Serials))
 			{
 				var whole = true;
 				foreach (var device in family)
@@ -607,10 +601,11 @@ namespace x360ce.App.DInput
 		/// It arrives as the signed setup its authors publish, rather than as loose driver files. From
 		/// version 1.17 they stopped shipping the files, and the setup is what carries the signature.
 		///
-		/// That setup has a number of its own, 1.22.0, their last. The one before it holds the same driver and
-		/// installs an updater as well, which asks a domain they have given up, so it is not the one supplied.
+		/// This is the number of that setup, the one its authors and Windows’ list of installed programs give. The driver
+		/// in it has a number of its own, 1.21.442. The setup before it holds the same driver and installs an updater
+		/// as well, which asks a domain they have given up, so it is not the one supplied.
 		/// </remarks>
-		public static readonly Version ModernViGEmBusVersion = new Version(1, 21, 442, 0);
+		public static readonly Version ModernViGEmBusVersion = new Version(1, 22, 0);
 
 		/// <summary>The driver supplied for Windows before 10.</summary>
 		/// <remarks>
@@ -640,7 +635,7 @@ namespace x360ce.App.DInput
 		public static string GetModernSetupPath()
 		{
 			return System.IO.Path.Combine(GetViGEmBusPath(),
-				"Win10Setup", "ViGEmBus_1.22.0_x64_x86_arm64.exe");
+				"Win10Setup", "ViGEmBus_" + ModernViGEmBusVersion + "_x64_x86_arm64.exe");
 		}
 
 		/// <summary>Setup class of HID devices. HID Guardian registers as its upper filter.</summary>
@@ -673,11 +668,34 @@ namespace x360ce.App.DInput
 			return products.ToArray();
 		}
 
-		/// <summary>Installed ViGEmBus driver version, or null when the bus is not present.</summary>
+		[DllImport("msi.dll", CharSet = CharSet.Unicode)]
+		static extern uint MsiGetProductInfoW(string product, string attribute, [Out] char[] value, ref uint length);
+
+		/// <summary>The version of an installed package, as Windows’ list of installed programs gives it, or null.</summary>
+		/// <param name="product">The product code of the package.</param>
+		internal static Version GetPackageVersion(string product)
+		{
+			var value = new char[64];
+			var length = (uint)value.Length;
+			Version version;
+			return MsiGetProductInfoW(product, "VersionString", value, ref length) == 0
+				&& Version.TryParse(new string(value, 0, (int)length), out version)
+				? version
+				: null;
+		}
+
+		/// <summary>Installed ViGEmBus version, or null when the bus is not present.</summary>
+		/// <remarks>
+		/// On Windows 10 and later the number of its package, as <see cref="EmbeddedViGEmBusVersion"/> is there, so that
+		/// the two can be compared. The driver’s own number on older Windows, and for a driver without a package.
+		/// </remarks>
 		public static Version GetInstalledViGEmBusVersion()
 		{
 			var info = GetViGemBusDriverInfo();
-			return info.DriverVersion == 0 ? null : info.GetVersion();
+			if (info.DriverVersion == 0)
+				return null;
+			var package = TakesModernViGEmBus ? GetViGEmBusProducts().Select(GetPackageVersion).Max() : null;
+			return package ?? info.GetVersion();
 		}
 
 		/// <summary>True when the HID Guardian device is present.</summary>
@@ -842,58 +860,49 @@ namespace x360ce.App.DInput
 		}
 
 		/// <summary>
-		/// Removes the virtual bus and puts it back, which is what recovers one that has stopped
-		/// working.
+		/// Removes a driver and puts it back, which is what recovers one that has stopped working.
 		/// </summary>
 		/// <param name="restartNeeded">True when Windows finishes removing the old one at its next restart, so none was put back.</param>
-		/// <returns>True when a working bus is present afterwards.</returns>
+		/// <returns>True when the driver is present afterwards.</returns>
 		/// <remarks>
 		/// Must be executed in administrative mode.
 		///
-		/// A bus can reach a state where it still answers, still reports itself healthy, and still
+		/// A driver can reach a state where it still answers, still reports itself healthy, and still
 		/// accepts a controller being plugged in, yet never brings that controller up. Nothing about
 		/// it looks wrong from outside, so there is nothing to detect and nothing to repair in place.
-		/// Taking it away and putting it back is what clears it. The repair its own setup offers does
+		/// Taking it away and putting it back is what clears it. The repair the setup of ViGEmBus offers does
 		/// neither: it only puts its files back.
 		/// </remarks>
-		public static bool RepairViGEmBus(out bool restartNeeded, ProcessWindowStyle style = ProcessWindowStyle.Hidden)
+		public static bool Repair(IVirtualDriver driver, out bool restartNeeded)
 		{
 			// Put back only once the old one has gone, or there would be two until Windows restarts.
-			return UninstallViGEmBus(out restartNeeded, style) && InstallViGEmBus(style);
+			return driver.Uninstall(out restartNeeded) && driver.Install();
 		}
 
 		/// <summary>
-		/// Repairs the virtual bus through an Administrator copy of this program. Never on the interface thread.
+		/// Installs, repairs or removes a driver through an Administrator copy of this program, letting go of every
+		/// controller first, and picking them back up afterwards. Never on the interface thread.
 		/// </summary>
-		/// <remarks>
-		/// What the repair achieved is not reported here: on Windows 10 and later the driver’s own setup
-		/// puts it back, and a person can close that. The checks that follow read the bus afresh.
-		/// </remarks>
-		public static void RepairViGEmBusElevated()
-		{
-			ChangeViGEmBusElevated(AdminCommand.RepairViGEmBus);
-		}
-
-		/// <summary>
-		/// Removes the virtual bus through an Administrator copy of this program. Never on the interface thread.
-		/// </summary>
-		/// <returns>True when Windows finishes removing it at its next restart.</returns>
-		public static bool UninstallViGEmBusElevated()
-		{
-			return ChangeViGEmBusElevated(AdminCommand.UninstallViGEmBus);
-		}
-
-		/// <summary>
-		/// Changes the virtual bus through an Administrator copy of this program, letting go of every
-		/// controller and of the bus first, and picking them back up afterwards.
-		/// </summary>
+		/// <param name="command">InstallVirtualDriver, RepairVirtualDriver or UninstallVirtualDriver.</param>
 		/// <remarks>
 		/// Windows cannot take away a device a program holds open, and finishes at its next restart instead.
-		/// This program holds its controllers open, and the bus itself for as long as it is connected to it.
-		/// So all of them are let go of, and picked up again whatever happened.
+		/// This program holds its controllers open, and their driver for as long as it has one.
+		/// So all of them are let go of, and picked up again whatever happened. Each is then made by the driver its
+		/// tab uses now, which an install can have changed.
+		///
+		/// What it came to is not reported here. On Windows 10 and later the setup of ViGEmBus installs that driver, and a
+		/// person can close it. So ask the driver afterwards.
+		///
+		/// Never on the interface thread: it waits for Windows, and for any other change that is under way.
 		/// </remarks>
-		/// <returns>True when Windows finishes removing the bus at its next restart.</returns>
-		static bool ChangeViGEmBusElevated(AdminCommand command)
+		/// <returns>True when Windows finishes removing the driver at its next restart.</returns>
+		public static bool ChangeElevated(AdminCommand command, IVirtualDriver driver)
+		{
+			lock (OneChange)
+				return ChangeAlone(command, driver);
+		}
+
+		static bool ChangeAlone(AdminCommand command, IVirtualDriver driver)
 		{
 			var helper = Global.DHelper;
 			try
@@ -902,9 +911,7 @@ namespace x360ce.App.DInput
 				// been told, or the pass under way not finishing.
 				if (helper != null && !helper.ReleaseForDeviceRemoval(StopLimit, ReleaseLimit))
 					return false;
-				// Only now that the input thread has stopped, as its next pass would connect again.
-				Nefarius.ViGEm.Client.ViGEmClient.DisposeCurrent();
-				Program.RunElevated(command);
+				Program.RunElevated(command, driver.Name);
 				var restart = Program.LastAdminResult == Program.AdminResult.RestartNeeded;
 				// Kept for the Issues tab, which says so until Windows restarts.
 				if (restart)

@@ -5,6 +5,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Collections.Generic;
 using System.Linq;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.Tests
 {
@@ -250,6 +251,37 @@ namespace x360ce.Tests
 				finished = true;
 			});
 			Assert.IsTrue(task.Wait(2000) && finished, "The walk did not come back. A loop in the tree hangs the program.");
+		}
+
+		[TestMethod, TestCategory("devices"), TestCategory("critical")]
+		[Description("A controller of x360ce’s own driver is a virtual one of that driver with all its faces, one piece of hardware, and never a leftover")]
+		public void A_controller_of_our_own_driver_is_never_a_leftover()
+		{
+			// As Windows names them: the driver’s device, two controllers with their numbers at the end, and a face under each.
+			// Unlike those of ViGEmBus, the controllers carry the XInput marker themselves.
+			const string marker = @"HID\VID_045E&PID_02FF&IG_00";
+			const string faceIds = @"HID\HID_DEVICE_SYSTEM_VHF;" + marker;
+			var root = Device(@"HTREE\ROOT\0", null, null);
+			var driver = Device(@"ROOT\X360CEVIRTUALPAD\0000", root.DeviceId, @"Root\x360ceVirtualPad");
+			var first = Device(marker + @"\1&1F76BAA0&0&x360cePad01", driver.DeviceId, "HID_DEVICE_SYSTEM_VHF;" + marker);
+			var firstFace = Device(marker + @"\2&2CFC134&0&0000", first.DeviceId, faceIds);
+			var second = Device(marker + @"\1&1F76BAA0&0&x360cePad02", driver.DeviceId, "HID_DEVICE_SYSTEM_VHF;" + marker);
+			var secondFace = Device(marker + @"\2&FE9EF71&0&0000", second.DeviceId, faceIds);
+			var all = new[] { root, driver, first, firstFace, second, secondFace };
+			var world = World(all);
+			foreach (var device in new[] { first, firstFace, second, secondFace })
+			{
+				Assert.IsTrue(VirtualDriverInstaller.IsVirtualPad(device, world), "Taken for a controller somebody holds: " + device.DeviceId);
+				Assert.AreSame(VirtualDrivers.X360ce, VirtualDriverInstaller.DriverOf(device, world), "Another driver is said to have made it: " + device.DeviceId);
+			}
+			Assert.IsFalse(VirtualDriverInstaller.IsVirtualPad(driver, world), "The driver is taken for one of its controllers.");
+			Assert.AreEqual(first.DeviceId, XInputPlaces.HardwareOf(firstFace, world), "A face is not gathered under its controller.");
+			Assert.AreEqual(first.DeviceId, XInputPlaces.HardwareOf(first, world), "A controller is gathered under its driver, with all the others.");
+			Assert.AreEqual(second.DeviceId, XInputPlaces.HardwareOf(secondFace, world));
+			// Nobody here holds them, so another program does: they go when it ends, however it ends.
+			Assert.AreEqual(0, VirtualDriverInstaller.LeftoversOf(all, new List<uint>()).Length, "The program offers to remove a controller that is in use.");
+			// Only the numbers this program’s controllers have had are its own.
+			Assert.IsFalse(new X360ceDriver().IsOurs(first.DeviceId), "A controller of another program is taken for this one’s.");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]

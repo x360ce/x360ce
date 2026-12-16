@@ -49,6 +49,9 @@ namespace x360ce.Tests
 				};
 				try
 				{
+					// The program’s message loop keeps this context. Here the first Application.DoEvents would take it away, and
+					// what follows an await would change a page from another thread while the test looks at it.
+					WindowsFormsSynchronizationContext.AutoInstall = false;
 					SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
 					// Each interface thread claims the helper for itself. The helper keeps the first
 					// binding it is given, so without this a second test's Invoke waits on the first
@@ -66,6 +69,9 @@ namespace x360ce.Tests
 			// Generous: the page hosts a rich text box that loads its help document on construction.
 			if (!thread.Join(TimeSpan.FromSeconds(60)))
 				Assert.Fail("The interface thread did not finish. It was here:" + Environment.NewLine + StackOf(thread));
+			// What this PC cannot show is no failure.
+			if (failure is AssertInconclusiveException)
+				throw new AssertInconclusiveException(failure.Message, failure);
 			// The whole chain, because the failure that matters is usually the innermost one:
 			// a list change that fails inside the grid arrives wrapped twice.
 			if (failure != null)

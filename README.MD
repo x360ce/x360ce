@@ -1,4 +1,4 @@
-﻿"Xbox 360 Controller Emulator" allows your controller (gamepad, joystick, wheel, etc.) to function as an Xbox 360 controller. For example, it lets you play games such as "Grand Theft Auto" (GTA) or "Mafia II" using a Logitech Wheel.
+﻿"Xbox 360 Controller Emulator" allows your controller (gamepad, joystick, wheel, etc.) to function as an Xbox controller. For example, it lets you play games such as "Grand Theft Auto" (GTA) or "Mafia II" using a Logitech Wheel.
 
 IMPORTANT: Please download and run digitally signed files only! If someone asks to disable antivirus or exclude X360CE app from anti-virus - DON'T! Report any suspicion in [Issues](https://github.com/x360ce/x360ce/issues) and we will try to resolve any false positive with anti-virus developers.
 
@@ -6,7 +6,10 @@ Every signed build is published on the [Releases page](https://github.com/x360ce
 
 # Download v4.x
 
-Digitally Signed Application and Virtual Gamepad Emulation Bus 1.21.442.0 on Windows 10 and later, or 1.16.112.0 on older Windows
+Digitally Signed Application and two drivers for its virtual controllers:
+
+- x360ce’s own (recommended), for 64-bit Windows 10 version 2004 and later
+- Virtual Gamepad Emulation Bus (optional), 1.21.442.0 on Windows 10 and later, or 1.16.112.0 on older Windows
 
 Download `x360ce.zip` from the [latest v4 release](https://github.com/x360ce/x360ce/releases) - for All games
 
@@ -189,7 +192,7 @@ Delete x360ce.exe, x360ce.ini and all XInput DLLs from the game's executable dir
 
 ## Important for version 4.x
 
-Close the program from its own window. It removes the virtual controller while it shuts down. If the program is ended from Task Manager or crashes, the virtual controller is left behind, and Windows can be left unsure which controllers you have.
+Close the program from its own window. It removes the virtual controller while it shuts down. If the program is ended from Task Manager or crashes, a virtual controller made by ViGEmBus can be left behind, and Windows can be left unsure which controllers you have. One made by x360ce’s own driver goes with the program.
 
 HID Guardian can no longer be installed. If an older version installed it, remove it from within the program rather than deleting its files by hand.
 

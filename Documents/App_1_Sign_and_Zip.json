@@ -130,7 +130,7 @@
       ]
     },
     {
-      "AppName": "X360CE - Shauleiz Virtual Xbox Interface",
+      "AppName": "X360CE - Virtual Controller Driver",
       "Stage": "Library",
       "Line": "v4",
       "AppLink": "https://www.x360ce.com",
@@ -138,10 +138,10 @@
       "ZipScript": "../Resources/ZipFiles.ps1",
       "Files": [
         {
-          "Target": "../App.v4/Resources/ViGEmClient/x86/ViGEmClient.dll"
+          "Target": "../App.v4/Resources/VirtualPad/x360ceVirtualPad.dll"
         },
         {
-          "Target": "../App.v4/Resources/ViGEmClient/x64/ViGEmClient.dll"
+          "Target": "../App.v4/Resources/VirtualPad/x360ceVirtualPad.cat"
         }
       ]
     },

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using x360ce.App.Forms;
 using x360ce.App.Mcp;
+using x360ce.App.VirtualPads;
 using x360ce.Engine;
 
 namespace x360ce.App.Controls
@@ -36,12 +37,11 @@ namespace x360ce.App.Controls
 				_LoadingWindowsStart = true;
 				JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.Relist(ThemeComboBox, FontComboBox, SizeComboBox, StartWithWindowsStateComboBox);
 				_LoadingWindowsStart = false;
+				UiLanguage.Relist(VirtualDriverLists);
 				SetCues();
 				// The reason the Start with Windows box is unticked, once its hint exists.
 				if (StartWithWindowsHint != null)
 					LoadWindowsStart();
-				if (_viGEmBusLoaded)
-					ShowViGEmBusStatus(_viGEmBusInstalled, _viGEmBusDescription, _viGEmBusVersion);
 				if (_hidHideStatusLoaded)
 					RefreshHidHideStatus();
 				if (_hidGuardianLoaded)
@@ -53,6 +53,8 @@ namespace x360ce.App.Controls
 			FontComboBox.Format += (s, e) => e.Value = AppFonts.ChoiceText((string)e.ListItem);
 			SizeComboBox.Format += (s, e) => e.Value = AppFonts.SizeText((float)e.ListItem);
 			PollingRateComboBox.Format += (s, e) => e.Value = JocysCom.ClassLibrary.Runtime.Attributes.GetDescription((UpdateFrequency)e.ListItem);
+			foreach (var list in VirtualDriverLists)
+				list.Format += (s, e) => e.Value = VirtualDriverText((VirtualDriverChoice)e.ListItem);
 			// The hotkey field records what is pressed, the way every other program's shortcut field
 			// does, rather than being typed into.
 			EmulationHotkeyTextBox.ReadOnly = true;
@@ -105,11 +107,18 @@ namespace x360ce.App.Controls
 		{
 			var tab = MainTabControl.SelectedTab;
 			if (tab == VirtualDeviceTabPage)
-				RefreshViGEmBusStatus();
+				RefreshVirtualDriverStatus();
 			else if (tab == HidGuardianTabPage)
 				RefreshHidGuardianStatus();
 			else if (tab == HidHideTabPage)
 				RefreshHidHideStatus();
+		}
+
+		/// <summary>Looks up each driver for virtual controllers again.</summary>
+		void RefreshVirtualDriverStatus()
+		{
+			X360ceDriverPanel.RefreshStatus();
+			ViGEmBusDriverPanel.RefreshStatus();
 		}
 
 		/// <summary>Puts the cue of each recording field in the language chosen, on each field that has its window handle.</summary>
@@ -131,6 +140,18 @@ namespace x360ce.App.Controls
 				case ThemeType.Light: return JocysCom.ClassLibrary.Controls.UiTree.UiLanguage.T("OptionsUserControl.ThemeLight", "Light");
 				default: return theme.ToString();
 			}
+		}
+
+		/// <summary>The driver lists of Controller 1 to Controller 4.</summary>
+		ComboBox[] VirtualDriverLists
+		{
+			get { return new[] { VirtualDriver1ComboBox, VirtualDriver2ComboBox, VirtualDriver3ComboBox, VirtualDriver4ComboBox }; }
+		}
+
+		/// <summary>A choice of driver as the lists show it. The drivers keep their own names in every language.</summary>
+		static string VirtualDriverText(VirtualDriverChoice choice)
+		{
+			return VirtualDrivers.Named(choice)?.Name ?? UiLanguage.T("OptionsUserControl.DriverAutomatic", "Automatic");
 		}
 
 		/// <summary>A window state as the start-with-Windows list shows it, in the language chosen.</summary>
@@ -156,7 +177,7 @@ namespace x360ce.App.Controls
 			{
 				// Task Manager or another copy may have changed it since.
 				LoadWindowsStart();
-				RefreshViGEmBusStatus();
+				RefreshVirtualDriverStatus();
 				RefreshHidGuardianStatus();
 				RefreshHidHideStatus();
 			}
@@ -420,6 +441,10 @@ namespace x360ce.App.Controls
 			SettingsManager.Options.PropertyChanged += Options_PropertyChanged;
 			SettingsManager.LoadAndMonitor(x => x.GameScanLocations, GameScanLocationsListBox, o.GameScanLocations);
 			SettingsManager.LoadAndMonitor(x => x.PollingRate, PollingRateComboBox, Enum.GetValues(typeof(UpdateFrequency)));
+			SettingsManager.LoadAndMonitor(x => x.VirtualDriver1, VirtualDriver1ComboBox, Enum.GetValues(typeof(VirtualDriverChoice)));
+			SettingsManager.LoadAndMonitor(x => x.VirtualDriver2, VirtualDriver2ComboBox, Enum.GetValues(typeof(VirtualDriverChoice)));
+			SettingsManager.LoadAndMonitor(x => x.VirtualDriver3, VirtualDriver3ComboBox, Enum.GetValues(typeof(VirtualDriverChoice)));
+			SettingsManager.LoadAndMonitor(x => x.VirtualDriver4, VirtualDriver4ComboBox, Enum.GetValues(typeof(VirtualDriverChoice)));
 			InitWindowsStart();
 			UpdateAppearanceMap();
 			SettingsManager.LoadAndMonitor(x => x.AlwaysOnTop, AlwaysOnTopCheckBox);
@@ -719,190 +744,6 @@ namespace x360ce.App.Controls
 				_ToolsForm = new DeveloperToolsForm();
 			_ToolsForm.ShowPanel();
 		}
-
-		#region ViGemBus Driver
-
-		private void ViGEmBusInstallButton_Click(object sender, EventArgs e)
-		{
-			// The same button installs a driver that is missing and repairs one that is there. A bus
-			// can stop working while still reporting itself healthy, and the moment somebody wants
-			// that put right is the moment this button used to be greyed out.
-			var installed = DInput.VirtualDriverInstaller.GetInstalledViGEmBusVersion();
-			var supplied = DInput.VirtualDriverInstaller.EmbeddedViGEmBusVersion;
-			// Said before anything is touched, and said in full. This changes a driver other programs
-			// share, so somebody is entitled to know which version is there, which one is about to go on,
-			// and that the change reaches everything else using it - rather than finding out afterwards
-			// from a version number that went backwards.
-			if (!AgreedToChangeViGEmBus(installed, supplied))
-				return;
-			var repair = installed != null;
-			ViGEmBusTextBox.Text = repair
-				? UiLanguage.T("OptionsUserControl.RepairingPleaseWait", "Repairing. Please Wait...")
-				: UiLanguage.T("OptionsUserControl.InstallingPleaseWait", "Installing. Please Wait...");
-			ViGEmBusInstallButton.Enabled = false;
-			ViGEmBusUninstallButton.Enabled = false;
-			// Off this thread. The Administrator copy removes and adds devices, and Windows asks this
-			// window whether each may go; a window waiting here cannot answer, and both wait for ever.
-			System.Threading.Tasks.Task.Run(() =>
-			{
-				// A repair lets go of every controller first and picks them back up afterwards.
-				if (repair)
-					DInput.VirtualDriverInstaller.RepairViGEmBusElevated();
-				else
-					DInput.DInputHelper.CheckInstallVirtualDriver();
-			}).ContinueWith(done => RefreshViGEmBusStatus(), System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
-		}
-		/// <summary>Asks before changing a driver, and says exactly what the change is.</summary>
-		/// <remarks>
-		/// The driver is shared: other programs on the computer use the same one. Changing it without
-		/// saying so is how somebody ends up with a version older than the one they installed themselves
-		/// and nothing anywhere saying what did it.
-		///
-		/// A version already newer than the one supplied here is refused rather than offered. There is
-		/// nothing to gain by going backwards, and other programs may need the newer one.
-		/// </remarks>
-		bool AgreedToChangeViGEmBus(Version installed, Version supplied)
-		{
-			var modern = DInput.VirtualDriverInstaller.TakesModernViGEmBus;
-			if (installed != null && installed > supplied)
-			{
-				MessageBoxForm.Show(string.Format(UiLanguage.T("OptionsUserControl.NewerDriverNothingChanged",
-					"The driver on this computer is version {0}, which is newer than the {1} supplied with "
-					+ "this program." + "\r\n\r\n"
-					+ "Nothing will be changed. Putting the older one on would take away whatever the newer "
-					+ "one fixed, for every program on this computer that uses it, not only this one." + "\r\n\r\n"
-					+ "If the driver is faulty, repair it through its own setup or Apps and Features."),
-					installed, supplied),
-					UiLanguage.T("OptionsUserControl.NewerDriverAlreadyInstalled", "Newer driver already installed"), MessageBoxButtons.OK, MessageBoxIcon.Information);
-				return false;
-			}
-			var what = installed == null
-				? string.Format(UiLanguage.T("OptionsUserControl.VersionWillBeInstalled", "Version {0} will be installed."), supplied)
-				: installed == supplied
-					? string.Format(UiLanguage.T("OptionsUserControl.VersionWillBeRepaired", "Version {0} is already installed and will be repaired."), installed)
-					: string.Format(UiLanguage.T("OptionsUserControl.VersionWillBeReplaced", "Version {0} will be replaced with {1}."), installed, supplied);
-			var how = modern
-				? UiLanguage.T("OptionsUserControl.DriverSetupWillOpen", "The setup published by the driver authors will open. Follow it through to the end.")
-				: UiLanguage.T("OptionsUserControl.DriverInstalledDirectly", "The driver supplied with this program will be installed directly.");
-			var why = modern
-				? string.Empty
-				: "\r\n\r\n" + UiLanguage.T("OptionsUserControl.NewerDriverNeedsWindows10", "This version of Windows cannot use the newer driver: from version 1.17 it "
-				+ "is made for Windows 10 and later only.");
-			var answer = MessageBoxForm.Show(
-				what + "\r\n\r\n" + how + "\r\n\r\n"
-				+ UiLanguage.T("OptionsUserControl.DriverIsShared", "This driver is shared. Other programs that use virtual controllers will get this "
-				+ "version too.") + why + "\r\n\r\n" + UiLanguage.T("OptionsUserControl.GoAhead", "Go ahead?"),
-				UiLanguage.T("OptionsUserControl.ChangeVirtualControllerDriver", "Change the virtual controller driver"), MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
-			return answer == DialogResult.OK;
-		}
-
-
-		private void ViGEmBusUninstallButton_Click(object sender, EventArgs e)
-		{
-			var installed = DInput.VirtualDriverInstaller.GetInstalledViGEmBusVersion();
-			if (installed == null)
-			{
-				ViGEmBusTextBox.Text = UiLanguage.T("OptionsUserControl.NotInstalledNothingToRemove", "Not installed. Nothing to remove.");
-				return;
-			}
-			var text = string.Format(UiLanguage.T("OptionsUserControl.RemoveViGEmBusConfirm",
-				"Remove the virtual gamepad bus driver (version {0})?\r\n\r\n" +
-				"This driver is shared. Other applications that create virtual controllers, " +
-				"for example DS4Windows, stop working until it is installed again."), installed);
-			if (!Confirm(text, UiLanguage.T("OptionsUserControl.RemoveVirtualGamepadBus", "Remove Virtual Gamepad Bus")))
-				return;
-			ViGEmBusTextBox.Text = UiLanguage.T("OptionsUserControl.UninstallingPleaseWait", "Uninstalling. Please Wait...");
-			ViGEmBusInstallButton.Enabled = false;
-			ViGEmBusUninstallButton.Enabled = false;
-			// Off this thread, as an install is: Windows asks this window whether each device may go.
-			System.Threading.Tasks.Task.Run(() =>
-			{
-				var restart = DInput.VirtualDriverInstaller.UninstallViGEmBusElevated();
-				// The state reached, measured here rather than trusted.
-				return Tuple.Create(restart, DInput.VirtualDriverInstaller.GetInstalledViGEmBusVersion());
-			}).ContinueWith(state =>
-			{
-				if (!state.IsFaulted)
-					ReportViGEmBusRemoval(state.Result.Item1, state.Result.Item2);
-				RefreshViGEmBusStatus();
-			}, System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());
-		}
-
-		/// <summary>Says what removing the driver came to, and takes the current game off virtual controllers when they are gone.</summary>
-		/// <param name="restart">Whether Windows finishes removing it at its next restart.</param>
-		/// <param name="remaining">The version still there, or null when there is none.</param>
-		void ReportViGEmBusRemoval(bool restart, Version remaining)
-		{
-			var removed = restart || remaining == null;
-			// Only now, so a removal that was refused leaves the game as it was. A game on library emulation
-			// needs no driver, and keeps it.
-			if (removed && SettingsManager.CurrentGame?.EmulationType == (int)EmulationType.Virtual)
-				MainForm.Current.ChangeCurrentGameEmulationType(EmulationType.None);
-			MessageBoxForm.Show(
-				restart
-					? UiLanguage.T("OptionsUserControl.ViGEmBusRestartToFinish", "Restart Windows to finish removing the virtual gamepad bus.")
-					: removed
-						? UiLanguage.T("OptionsUserControl.ViGEmBusRemoved", "Virtual gamepad bus removed.")
-						: string.Format(UiLanguage.T("OptionsUserControl.ViGEmBusStillPresent", "Virtual gamepad bus is still present (version {0})."), remaining),
-				UiLanguage.T("OptionsUserControl.UninstallResult", "Uninstall result"), MessageBoxButtons.OK,
-				removed ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-		}
-
-		private void ViGEmBusRefreshButton_Click(object sender, EventArgs e)
-		{
-			RefreshViGEmBusStatus();
-		}
-
-		bool _viGEmBusLoaded;
-		bool _viGEmBusInstalled;
-		string _viGEmBusDescription;
-		Version _viGEmBusVersion;
-
-		void ShowViGEmBusStatus(bool installed, string description, Version version)
-		{
-			_viGEmBusLoaded = true;
-			_viGEmBusInstalled = installed;
-			_viGEmBusDescription = description;
-			_viGEmBusVersion = version;
-			// Both versions, because one on its own cannot be acted on. Somebody looking at a driver that
-			// misbehaves needs to know what is there and what this program would put on instead - which is
-			// exactly what was missing when a repair silently replaced a newer driver with an older one.
-			var supplied = DInput.VirtualDriverInstaller.EmbeddedViGEmBusVersion;
-			var busStatus = !installed
-				? string.Format(UiLanguage.T("OptionsUserControl.ViGEmBusNotInstalled", "Not installed. Supplied with this program: {0}."), supplied)
-				: version > supplied
-					? string.Format(UiLanguage.T("OptionsUserControl.ViGEmBusInstalledNewer", "{0} {1}   (supplied with this program: {2}, older - will not be installed over this)"),
-						description, version, supplied)
-					: string.Format(UiLanguage.T("OptionsUserControl.ViGEmBusInstalled", "{0} {1}   (supplied with this program: {2})"),
-						description, version, supplied);
-			ControlsHelper.SetText(ViGEmBusTextBox, busStatus);
-			// Always available, because a bus that is present is exactly the one that might
-			// need putting right. The word changes so it is clear which of the two it will do.
-			ViGEmBusInstallButton.Enabled = true;
-			ViGEmBusInstallButton.Text = !installed
-				? UiLanguage.T("OptionsUserControl.Install", "Install")
-				: UiLanguage.T("OptionsUserControl.Repair", "Repair");
-			ViGEmBusUninstallButton.Enabled = installed;
-		}
-
-		void RefreshViGEmBusStatus()
-		{
-			ControlsHelper.SetText(ViGEmBusTextBox, UiLanguage.T("OptionsUserControl.PleaseWait", "Please wait..."));
-			// run in another thread, to make sure it is not freezing interface.
-			var ts = new System.Threading.ThreadStart(delegate ()
-			{
-				// Get Virtual Bus and HID Guardian status.
-				var bus = DInput.VirtualDriverInstaller.GetViGemBusDriverInfo();
-				ControlsHelper.BeginInvoke(() =>
-				{
-					ShowViGEmBusStatus(bus.DriverVersion != 0, bus.Description, bus.GetVersion());
-				});
-			});
-			var t = new System.Threading.Thread(ts);
-			t.Start();
-		}
-
-		#endregion
 
 		#region HID Guardian
 
@@ -1227,11 +1068,6 @@ namespace x360ce.App.Controls
 		}
 
 		#endregion
-
-		void AboutViGEmLinkLabel_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
-		{
-			ControlsHelper.OpenUrl(((Control)sender).Text);
-		}
 
 	}
 }

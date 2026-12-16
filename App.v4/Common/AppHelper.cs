@@ -223,7 +223,7 @@ namespace x360ce.App
 				var end = help.IndexOf("\n## ", start + heading.Length, StringComparison.Ordinal);
 				section = (end < 0 ? help.Substring(start) : help.Substring(start, end - start)).Trim();
 			}
-			var text = "X360CE " + typeof(AppHelper).Assembly.GetName().Version + ", the Xbox 360 Controller Emulator: maps controllers, wheels and pedals to virtual Xbox 360 controllers that games read.\n\n" + section + "\n";
+			var text = "X360CE " + typeof(AppHelper).Assembly.GetName().Version + ", the Xbox 360 Controller Emulator: maps controllers, wheels and pedals to virtual Xbox controllers that games read.\n\n" + section + "\n";
 			return text.Replace("\n", Environment.NewLine);
 		}
 
@@ -646,7 +646,6 @@ namespace x360ce.App
 			var helper = Global.DHelper;
 			var game = SettingsManager.ActiveGame;
 			var fileName = game?.FileName;
-			var client = Nefarius.ViGEm.Client.ViGEmClient.Current;
 			if (helper != null && fileName != null)
 				foreach (var setting in SettingsManager.GetSettings(fileName))
 					if (setting.InstanceGuid == device.InstanceGuid
@@ -657,7 +656,7 @@ namespace x360ce.App
 						if (place >= 0 && place <= 3)
 							continue;
 						// Made, and where XInput put it is not known; or not made, because another controller holds its place.
-						if (client != null && client.IsControllerConnected((uint)setting.MapTo))
+						if (helper.IsPluggedIn(setting.MapTo - 1))
 							notKnown = true;
 						else if (DInputHelper.WantsVirtual(game, (uint)setting.MapTo))
 							waiting.Add(setting.MapTo);

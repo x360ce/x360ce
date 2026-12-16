@@ -163,10 +163,8 @@ namespace x360ce.App.DInput
 			var standsIn = routing.MappedStandsIn;
 			// A recording that runs times each device call below, by the name its error reports give it.
 			var recording = Recording;
-			// Acquire copy of feedbacks for processing.
-			var feedbacks = CopyAndClearFeedbacks();
 			// Kept per pad, so a device whose force comes from several tabs is driven by what each asked for last.
-			var arrived = KeepForces(feedbacks, _lastLargeMotor, _lastSmallMotor) | _forcesDropped;
+			var arrived = TakeForces() | _forcesDropped;
 			_forcesDropped = 0;
 			// A new routing can take a tab from a device's force sources, and nothing that tab's game says
 			// reaches the device after that. So every pad counts as new once, and every device is told.

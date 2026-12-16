@@ -29,7 +29,8 @@ namespace x360ce.Tests
 		{
 			var places = (int[])noted.Clone();
 			hardware = new string[4];
-			DInputHelper.CheckPlaces(places, hardware, onBus, taken, products, ourHardware);
+			DInputHelper.CheckPlaces(places, hardware, new ushort[4], onBus, taken,
+				products.Select(x => new PlaceIdentity { Product = x }).ToArray(), ourHardware);
 			return places;
 		}
 
@@ -85,6 +86,32 @@ namespace x360ce.Tests
 			CollectionAssert.AreEqual(new[] { 0, 2, -1, -1 }, Checked(new[] { 0, 1, -1, -1 }, new[] { true, true, false, false },
 				new[] { true, true, true, false }, new ushort[] { Ours, XboxOne, Ours, 0 }),
 				"The pad noted on the Xbox One did not find the place of ours left over, or the other pad's note moved.");
+		}
+
+		/// <summary>The places <see cref="DInputHelper.CheckPlaces"/> leaves for controllers some of which have a version number of their own.</summary>
+		static int[] Numbered(int[] noted, ushort[] versions, params PlaceIdentity[] shown)
+		{
+			var places = (int[])noted.Clone();
+			DInputHelper.CheckPlaces(places, new string[4], versions, new[] { true, true, true, false }, shown.Select(x => x.Product != 0).ToArray(), shown, new string[0]);
+			return places;
+		}
+
+		[TestMethod, TestCategory("devices"), TestCategory("critical")]
+		[Description("A controller with a version number of its own is in the place that shows the number, whatever was noted and whichever other controllers there are")]
+		public void A_controller_with_its_own_number_is_where_xinput_shows_the_number()
+		{
+			// Controllers 1 and 3 are of x360ce’s own driver, which gives each a number. Controller 2 is of ViGEmBus, which gives none.
+			var versions = new ushort[] { 0x3601, 0, 0x3603, 0 };
+			var one = new PlaceIdentity { Product = XboxOne, Version = 0x3601 };
+			var two = new PlaceIdentity { Product = Ours, Version = 0x0110 };
+			var three = new PlaceIdentity { Product = XboxOne, Version = 0x3603 };
+			var real = new PlaceIdentity { Product = XboxOne, Version = 0x0507 };
+			CollectionAssert.AreEqual(new[] { 0, 1, 2, -1 }, Numbered(new[] { 2, 1, 0, -1 }, versions, one, two, three, real),
+				"The notes of two controllers that were the wrong way round still are.");
+			CollectionAssert.AreEqual(new[] { 3, 1, 2, -1 }, Numbered(new[] { 0, -1, -1, -1 }, versions, real, two, three, one),
+				"Controller 2 has no number, and did not find the one place left that can be its own.");
+			CollectionAssert.AreEqual(new[] { -1, 1, 2, -1 }, Numbered(new[] { 0, 1, 2, -1 }, versions, real, two, three, default(PlaceIdentity)),
+				"A real Xbox One controller is named as Controller 1’s, whose number XInput shows nowhere.");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]

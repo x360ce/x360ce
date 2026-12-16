@@ -3,6 +3,7 @@ using System;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using x360ce.App.VirtualPads;
 using x360ce.Engine;
 
 namespace x360ce.App
@@ -157,6 +158,43 @@ namespace x360ce.App
 			set { _PollingRate = value; OnPropertyChanged(); }
 		}
 		UpdateFrequency _PollingRate = UpdateFrequency.ms1_1000Hz;
+
+		[DefaultValue(VirtualDriverChoice.Automatic), Description("Driver that makes the virtual controller of Controller 1.")]
+		public VirtualDriverChoice VirtualDriver1
+		{
+			get { return _VirtualDrivers[0]; }
+			set { _VirtualDrivers[0] = value; OnPropertyChanged(); }
+		}
+
+		[DefaultValue(VirtualDriverChoice.Automatic), Description("Driver that makes the virtual controller of Controller 2.")]
+		public VirtualDriverChoice VirtualDriver2
+		{
+			get { return _VirtualDrivers[1]; }
+			set { _VirtualDrivers[1] = value; OnPropertyChanged(); }
+		}
+
+		[DefaultValue(VirtualDriverChoice.Automatic), Description("Driver that makes the virtual controller of Controller 3.")]
+		public VirtualDriverChoice VirtualDriver3
+		{
+			get { return _VirtualDrivers[2]; }
+			set { _VirtualDrivers[2] = value; OnPropertyChanged(); }
+		}
+
+		[DefaultValue(VirtualDriverChoice.Automatic), Description("Driver that makes the virtual controller of Controller 4.")]
+		public VirtualDriverChoice VirtualDriver4
+		{
+			get { return _VirtualDrivers[3]; }
+			set { _VirtualDrivers[3] = value; OnPropertyChanged(); }
+		}
+
+		readonly VirtualDriverChoice[] _VirtualDrivers = new VirtualDriverChoice[4];
+
+		/// <summary>Which driver makes a pad’s virtual controller.</summary>
+		/// <param name="padIndex">The pad, 0 to 3.</param>
+		public VirtualDriverChoice GetVirtualDriver(int padIndex)
+		{
+			return _VirtualDrivers[padIndex];
+		}
 
 		[DefaultValue(true), Description("Update the interface. Turn off to see what the engine reaches with nothing drawing.")]
 		/// <summary>Whether the window redraws itself.</summary>

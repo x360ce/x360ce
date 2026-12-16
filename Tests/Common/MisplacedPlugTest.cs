@@ -1,8 +1,6 @@
 ﻿// @under-test: App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs, App.v4/Common/DInput/XInputReorderRunner.cs, App.v4/Issues/VirtualDriverNotWorkingIssue.cs
 // @area: devices   @layer: unit
-using JocysCom.ClassLibrary.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
 using System;
 using System.IO;
 using System.Reflection;
@@ -10,9 +8,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using x360ce.App;
 using x360ce.App.DInput;
+using x360ce.App.Issues;
 using x360ce.Engine;
 using x360ce.Engine.Data;
-using static x360ce.Tests.BusRefusalFixtures;
+using static x360ce.Tests.LogFixtures;
 using static x360ce.Tests.StandInXInputFixtures;
 
 namespace x360ce.Tests
@@ -21,8 +20,8 @@ namespace x360ce.Tests
 	/// <remarks>
 	/// XInput stops answering while Windows builds a controller. A plug that does not wait for it sees no place, takes its
 	/// controller away, and without a hold makes it again every few seconds: each time a device change, and the whole device
-	/// list read again. Here Windows' XInput is replaced, for the length of a test, by one that answers as the test sets, and the
-	/// bus by a client with nothing native behind it, so nothing is made on the machine.
+	/// list read again. Here Windows’ XInput and the driver are replaced, for the length of a test, by ones that answer as
+	/// the test sets, so nothing is made on the machine.
 	/// </remarks>
 	[TestClass]
 	public class MisplacedPlugTest
@@ -30,12 +29,7 @@ namespace x360ce.Tests
 		/// <summary>The plug's wait for a place: the place a new controller filled, or -1.</summary>
 		static int WaitForPlace(out bool answered)
 		{
-			var wait = typeof(DInputHelper).GetMethod(nameof(DInputHelper.WaitForPlace), BindingFlags.NonPublic | BindingFlags.Static, null,
-				new[] { typeof(bool[]), typeof(bool).MakeByRefType() }, null);
-			var args = new object[] { new bool[4], false };
-			var place = (int)wait.Invoke(null, args);
-			answered = (bool)args[1];
-			return place;
+			return DInputHelper.WaitForPlace(new bool[4], 0, out answered);
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
@@ -97,7 +91,7 @@ namespace x360ce.Tests
 			var run = Ui.Between(runner, "public bool Run(XInputReorderPlan plan)", "bool Fail(string why)");
 			StringAssert.Contains(run, "var start = DInputHelper.OccupiedPlaces(StopLimit);",
 				"The order gives XInput less time to answer before it starts than letting go of the controllers has.");
-			StringAssert.Contains(Ui.Between(runner, "void Verify(", "static string Describe("), "var end = DInputHelper.OccupiedPlaces(StopLimit, products);",
+			StringAssert.Contains(Ui.Between(runner, "void Verify(", "static string Describe("), "var end = DInputHelper.OccupiedPlaces(StopLimit, identities);",
 				"The order gives XInput less time to say where everything ended up than letting go of the controllers has.");
 			Assert.IsFalse(Ui.Between(runner, "bool RunStep(", "void Verify(").Contains("OccupiedPlaces"),
 				"A step asks XInput which places are taken itself, rather than through the wait that does so only once controllers arrive.");
@@ -133,32 +127,17 @@ namespace x360ce.Tests
 			return helper;
 		}
 
-		/// <summary>Runs the action with <paramref name="client"/> as the bus, holding <paramref name="pad"/> in Controller 1's slot.</summary>
-		internal static void OnStandInBus(ViGEmClient client, RefusedRemovalTest.FakePad pad, Action action)
+		/// <summary>A driver whose controller the stand-in XInput shows in <see cref="GivenTo"/> for as long as it is there.</summary>
+		static FakeDriver Driver()
 		{
-			var current = ViGEmClient.Current;
-			var readMachine = XInputPlaces.ReadMachine;
-			client.Targets[0] = pad;
-			Plugged = pad;
-			ViGEmClient.Current = client;
-			// No device tree to read: the controller that appears is not looked for by name.
-			XInputPlaces.ReadMachine = () => new DeviceInfo[0];
-			try
-			{
-				action();
-			}
-			finally
-			{
-				ViGEmClient.Current = current;
-				XInputPlaces.ReadMachine = readMachine;
-			}
+			return new FakeDriver { Plugged = pad => StandInXInputFixtures.Plugged = pad };
 		}
 
-		/// <summary>One more plug of Controller 1 on a client with nothing native behind it, taken in as the pass takes it in.</summary>
-		static VirtualError PlugAgain(DInputHelper helper, ViGEmClient client, RefusedRemovalTest.FakePad pad)
+		/// <summary>One more plug of Controller 1 with this driver, or with none, taken in as the pass takes it in.</summary>
+		static VirtualError PlugAgain(DInputHelper helper, FakeDriver driver)
 		{
 			var result = VirtualError.None;
-			OnStandInBus(client, pad, () =>
+			VirtualPadFixtures.WithDriver(driver, () =>
 			{
 				var plugging = helper.BeginPlug(1);
 				Assert.IsTrue(plugging.Wait(20000), "The plug did not finish.");
@@ -177,25 +156,25 @@ namespace x360ce.Tests
 			foreach (var last in new[] { VirtualError.PlaceNotGiven, VirtualError.PlaceWrong })
 			{
 				var helper = HeldAfter(last);
-				var pad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE);
+				var driver = Driver();
 				var result = VirtualError.None;
 				// Every place free, as they were when the last controller was taken away again.
-				RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() => result = PlugAgain(helper, RefusedRemovalTest.Client(), pad))));
-				Assert.AreEqual(0, pad.ConnectsAsked, last + ": the controller was made again while the places were as they were.");
+				Logged(() => WithStandInXInput(() => result = PlugAgain(helper, driver)));
+				Assert.AreEqual(0, driver.Made.Count, last + ": the controller was made again while the places were as they were.");
 				Assert.AreEqual(last, result, last + ": the pad held back says it was " + result + ".");
 				Assert.AreEqual(0, Hold(helper), last + ": the hold was let go of while the places were as they were.");
 			}
 			// A real controller has since arrived in Controller 1's own place: asked again, and told the place is taken.
 			var moved = HeldAfter(VirtualError.PlaceNotGiven);
-			var movedPad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE);
+			var movedDriver = Driver();
 			var answer = VirtualError.None;
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() =>
+			Logged(() => WithStandInXInput(() =>
 			{
 				Volatile.Write(ref Taken, 1 << 0);
-				answer = PlugAgain(moved, RefusedRemovalTest.Client(), movedPad);
-			})));
+				answer = PlugAgain(moved, movedDriver);
+			}));
 			Assert.AreEqual(VirtualError.PlaceTaken, answer, "A pad held back was not asked again once the places changed.");
-			Assert.AreEqual(0, movedPad.ConnectsAsked, "A controller was made while its place was taken.");
+			Assert.AreEqual(0, movedDriver.Made.Count, "A controller was made while its place was taken.");
 			Assert.AreEqual(-1, Hold(moved), "The hold outlasted a change in the places.");
 		}
 
@@ -204,54 +183,52 @@ namespace x360ce.Tests
 		public void A_hold_outlasts_an_attempt_xinput_did_not_answer()
 		{
 			var helper = HeldAfter(VirtualError.PlaceNotGiven);
-			var pad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE);
+			var driver = Driver();
 			var first = VirtualError.None;
 			var second = VirtualError.None;
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() =>
+			Logged(() => WithStandInXInput(() =>
 			{
 				// Silent for longer than a plug waits for XInput: five seconds.
 				Volatile.Write(ref SilentUntil, unchecked(Environment.TickCount + 6000));
-				first = PlugAgain(helper, RefusedRemovalTest.Client(), pad);
+				first = PlugAgain(helper, driver);
 				Assert.IsNotNull(DInputHelper.OccupiedPlaces(TimeSpan.FromSeconds(10)), "XInput did not answer again.");
-				second = PlugAgain(helper, RefusedRemovalTest.Client(), pad);
-			})));
+				second = PlugAgain(helper, driver);
+			}));
 			Assert.AreEqual(VirtualError.NotAnswering, first, "The attempt XInput did not answer says " + first + ".");
-			Assert.AreEqual(0, pad.ConnectsAsked, "The controller was made again after one attempt XInput did not answer, with the places as they were.");
+			Assert.AreEqual(0, driver.Made.Count, "The controller was made again after one attempt XInput did not answer, with the places as they were.");
 			Assert.AreEqual(VirtualError.PlaceNotGiven, second, "The pad held back says " + second + ".");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A plug gives XInput the plug window to say which places are taken, held back or not, before it asks the bus")]
-		public void A_plug_waits_for_xinput_through_the_plug_window_before_it_asks_the_bus()
+		[Description("A plug gives XInput the plug window to say which places are taken, held back or not, before it asks the driver")]
+		public void A_plug_waits_for_xinput_through_the_plug_window_before_it_asks_the_driver()
 		{
 			var held = HeldAfter(VirtualError.PlaceNotGiven);
-			var heldPad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE);
+			var driver = Driver();
 			var heldResult = VirtualError.None;
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() =>
+			Logged(() => WithStandInXInput(() =>
 			{
 				Volatile.Write(ref SilentUntil, unchecked(Environment.TickCount + 1500));
-				heldResult = PlugAgain(held, RefusedRemovalTest.Client(), heldPad);
-			})));
+				heldResult = PlugAgain(held, driver);
+			}));
 			Assert.AreEqual(VirtualError.PlaceNotGiven, heldResult, "The look at the places for a pad held back gave XInput less than the plug window.");
 			// Not held back, with its own place taken: told so, once XInput answers.
 			var free = new DInputHelper();
-			var freePad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE);
 			var freeResult = VirtualError.None;
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() =>
+			Logged(() => WithStandInXInput(() =>
 			{
 				Volatile.Write(ref Taken, 1 << 0);
 				Volatile.Write(ref SilentUntil, unchecked(Environment.TickCount + 1500));
-				freeResult = PlugAgain(free, RefusedRemovalTest.Client(), freePad);
-			})));
+				freeResult = PlugAgain(free, driver);
+			}));
 			Assert.AreEqual(VirtualError.PlaceTaken, freeResult, "The look at the places before a plug gave XInput less than the plug window.");
-			Assert.AreEqual(0, heldPad.ConnectsAsked + freePad.ConnectsAsked, "A controller was made.");
+			Assert.AreEqual(0, driver.Made.Count, "A controller was made.");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A plug held back is not counted for or against the bus, and the pad goes on saying why it waits")]
+		[Description("A plug held back is not counted for or against the driver, and the pad goes on saying why it waits")]
 		public void A_held_plug_is_not_counted_as_a_failed_one()
 		{
-			var update = typeof(DInputHelper).GetMethod(nameof(DInputHelper.UpdateVirtualDevices), BindingFlags.NonPublic | BindingFlags.Instance);
 			var game = new UserGame
 			{
 				FileName = "misplaced-plug.exe",
@@ -272,11 +249,10 @@ namespace x360ce.Tests
 					Field<bool[]>(helper, nameof(DInputHelper._heldBack))[0] = heldBack;
 					// Finished, and taken in by this pass.
 					Field<Task<VirtualError>[]>(helper, nameof(DInputHelper._plugging))[0] = Task.FromResult(VirtualError.PlaceNotGiven);
-					OnStandInBus(RefusedRemovalTest.Client(), RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE),
-						() => update.Invoke(helper, new object[] { game }));
+					VirtualPadFixtures.WithDriver(Driver(), () => helper.UpdateVirtualDevices(game));
 					Assert.AreEqual(VirtualError.PlaceNotGiven, helper.VirtualErrors[0], "The pad does not say why it waits.");
 					Assert.AreEqual(heldBack ? 2 : 3, helper.PlugFailures[0], heldBack
-						? "A plug held back was counted as one the bus failed, so the Issues tab counts attempts that never reached it."
+						? "A plug held back was counted as one the driver failed, so the Issues tab counts attempts that never reached it."
 						: "A plug Windows never built was not counted.");
 				}
 			}
@@ -293,47 +269,26 @@ namespace x360ce.Tests
 		{
 			// Made in its own place the way putting controllers in order makes it: straight away, whatever held it back.
 			var made = HeldAfter(VirtualError.PlaceWrong);
-			var pad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE);
 			var result = VirtualError.Other;
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() =>
+			Logged(() => WithStandInXInput(() =>
 			{
 				Volatile.Write(ref GivenTo, 0);
-				OnStandInBus(RefusedRemovalTest.Client(), pad, () => result = made.EnableFeeding(1));
-			})));
+				VirtualPadFixtures.WithDriver(Driver(), () => result = made.EnableFeeding(1));
+			}));
 			Assert.AreEqual(VirtualError.None, result, "The stand-in controller was not made in its own place.");
 			Assert.AreEqual(-1, Hold(made), "A controller made in its own place is still held back.");
 			// Repair, Remove and Auto-Order pick everything up again as it is now.
 			var repaired = HeldAfter(VirtualError.PlaceNotGiven);
-			OnStandInBus(RefusedRemovalTest.Client(), RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE), repaired.ResumeAfterDeviceRemoval);
+			repaired.ResumeAfterDeviceRemoval();
 			Assert.AreEqual(-1, Hold(repaired), "A pad is still held back after a Repair, so the Repair the Issues tab offers changes nothing for it.");
-			// Leaving virtual emulation forgets what the bus did, and the holds with it, so the Issues tab never reads a hold
+			// Leaving virtual emulation forgets what the driver did, and the holds with it, so the Issues tab never reads a hold
 			// from before the game came back.
 			var left = HeldAfter(VirtualError.NotAnswering);
-			var forget = typeof(DInputHelper).GetMethod(nameof(DInputHelper.ForgetBusHealth), BindingFlags.NonPublic | BindingFlags.Instance);
-			OnStandInBus(RefusedRemovalTest.Client(), RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE), () => forget.Invoke(left, null));
+			left.ForgetBusHealth();
 			Assert.AreEqual(VirtualError.None, left.HeldAs(0), "A hold outlives leaving virtual emulation, so the Issues tab reports a pad nothing has tried since.");
 			var step5 = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs"));
 			StringAssert.Contains(Ui.Between(step5, "if (!isVirtual)", "virtualModeActive = false;"), "ForgetBusHealth();",
-				"Leaving virtual emulation does not forget what the bus did.");
-		}
-
-		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A pad whose last controller the bus would not let go of is not held back, so the bus's refusal is found and said")]
-		public void A_pad_whose_controller_the_bus_kept_is_not_held_back()
-		{
-			var helper = HeldAfter(VirtualError.PlaceNotGiven);
-			var client = RefusedRemovalTest.Client();
-			var pad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_REMOVAL_FAILED);
-			client.Targets[0] = pad;
-			var result = VirtualError.None;
-			RefusedRemovalTest.Faults(() =>
-			{
-				// Taken away again after Windows gave it no place, and the bus would not let it go.
-				Assert.IsFalse(client.UnPlug(1), "The bus let go of a controller it keeps.");
-				Logged(() => WithStandInXInput(() => result = PlugAgain(helper, client, pad)));
-			});
-			Assert.AreEqual(1, pad.ConnectsAsked, "A pad whose controller the bus would not let go of was held back, so its refusal is never said.");
-			Assert.AreEqual(VirtualError.PlaceWrong, result, "Windows put the stand-in controller in XInput 3.");
+				"Leaving virtual emulation does not forget what the driver did.");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
@@ -341,18 +296,19 @@ namespace x360ce.Tests
 		public void A_controller_xinput_never_showed_is_held_back()
 		{
 			var helper = new DInputHelper();
-			var pad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE);
+			var driver = Driver();
 			var first = VirtualError.None;
 			var second = VirtualError.None;
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() =>
+			Logged(() => WithStandInXInput(() =>
 			{
 				SilentWhilePlugged = true;
-				first = PlugAgain(helper, RefusedRemovalTest.Client(), pad);
+				first = PlugAgain(helper, driver);
 				SilentWhilePlugged = false;
-				second = PlugAgain(helper, RefusedRemovalTest.Client(), pad);
-			})));
+				second = PlugAgain(helper, driver);
+			}));
 			Assert.AreEqual(VirtualError.NotAnswering, first, "A controller XInput never showed is said to be " + first + ".");
-			Assert.AreEqual(1, pad.ConnectsAsked, "A controller XInput never showed was made again with the places as they were before it.");
+			Assert.AreEqual(1, driver.Made.Count, "A controller XInput never showed was made again with the places as they were before it.");
+			Assert.IsTrue(driver.Made[0].IsDisposed, "A controller XInput never showed was not taken away again.");
 			Assert.AreEqual(VirtualError.NotAnswering, second, "The pad held back after XInput did not answer says " + second + ".");
 		}
 
@@ -363,32 +319,36 @@ namespace x360ce.Tests
 			var helper = HeldAfter(VirtualError.PlaceNotGiven);
 			var heldBack = Field<bool[]>(helper, nameof(DInputHelper._heldBack));
 			// Held back once, so the last plug taken in was held back.
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() =>
-				PlugAgain(helper, RefusedRemovalTest.Client(), RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE)))));
+			Logged(() => WithStandInXInput(() => PlugAgain(helper, Driver())));
 			Assert.IsTrue(heldBack[0], "The plug held back was not taken as held back.");
-			// No controller in the slot: the plug ends at once, before it looks at anything.
+			// No driver: the plug ends at once, before it looks at anything.
 			var result = VirtualError.None;
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() => result = PlugAgain(helper, RefusedRemovalTest.Client(), null))));
-			Assert.AreEqual(VirtualError.Other, result, "A slot with no controller was not refused.");
-			Assert.IsFalse(heldBack[0], "A plug that ended early is taken as held back, so it is not counted for or against the bus.");
+			Logged(() => WithStandInXInput(() => result = PlugAgain(helper, null)));
+			Assert.AreEqual(VirtualError.Missing, result, "A plug without a driver was not refused.");
+			Assert.IsFalse(heldBack[0], "A plug that ended early is taken as held back, so it is not counted for or against the driver.");
 		}
 
 		/// <summary>Controller 1 made once and held back, the stand-in XInput answering as set up, then what the Issues tab says.</summary>
-		static JocysCom.ClassLibrary.Controls.IssuesControl.IssueSeverity HeldThenJudged(Action setUp, out VirtualError held, out string message)
+		/// <param name="held">What the second plug came to.</param>
+		/// <param name="message">What the Issues tab says, or null.</param>
+		/// <returns>Whether the Issues tab calls the driver faulty.</returns>
+		static bool HeldThenJudged(Action setUp, out VirtualError held, out string message)
 		{
 			var helper = new DInputHelper();
-			var pad = RefusedRemovalTest.FakePad.Make(VIGEM_ERROR.VIGEM_ERROR_NONE);
+			var driver = Driver();
 			var second = VirtualError.None;
-			RefusedRemovalTest.Faults(() => Logged(() => WithStandInXInput(() =>
+			Logged(() => WithStandInXInput(() =>
 			{
 				setUp();
-				PlugAgain(helper, RefusedRemovalTest.Client(), pad);
+				PlugAgain(helper, driver);
 				SilentWhilePlugged = false;
-				second = PlugAgain(helper, RefusedRemovalTest.Client(), pad);
-			})));
-			Assert.AreEqual(1, pad.ConnectsAsked, "The controller was made again with the places as they were.");
+				second = PlugAgain(helper, driver);
+			}));
+			Assert.AreEqual(1, driver.Made.Count, "The controller was made again with the places as they were.");
 			held = second;
-			return x360ce.App.Issues.VirtualDriverNotWorkingIssue.Judge(VirtualBusHealthIssueTest.ReadHealth(helper), out message);
+			var faulty = VirtualDriverNotWorkingIssue.Judge(VirtualBusHealthIssueTest.ReadPads(helper, driver), Environment.TickCount, out message);
+			Assert.IsTrue(faulty == null || faulty == driver, "Another driver is called faulty.");
+			return faulty != null;
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
@@ -397,21 +357,18 @@ namespace x360ce.Tests
 		{
 			VirtualError held;
 			string message;
-			// XInput said nothing while the controller was on the bus.
-			var silent = HeldThenJudged(() => SilentWhilePlugged = true, out held, out message);
-			Assert.AreEqual(JocysCom.ClassLibrary.Controls.IssuesControl.IssueSeverity.Moderate, silent,
+			// XInput said nothing while the controller was there.
+			Assert.IsTrue(HeldThenJudged(() => SilentWhilePlugged = true, out held, out message),
 				"A pad held back after XInput never showed its controller sits unmade, and the Issues tab says nothing.");
 			StringAssert.Contains(message, "Controller 1: XInput did not answer while its virtual controller was being made");
 			Assert.AreEqual(VirtualError.NotAnswering, held, "The pad held back does not say XInput did not answer.");
 			// XInput answered, and Windows gave the controller no place.
-			var notGiven = HeldThenJudged(() => Volatile.Write(ref GivenTo, -1), out held, out message);
-			Assert.AreEqual(JocysCom.ClassLibrary.Controls.IssuesControl.IssueSeverity.Moderate, notGiven,
+			Assert.IsTrue(HeldThenJudged(() => Volatile.Write(ref GivenTo, -1), out held, out message),
 				"A pad held back after Windows gave its controller no place is not reported.");
 			StringAssert.Contains(message, "Controller 1: the driver accepted its virtual controller, but Windows never finished building it.");
 			Assert.AreEqual(VirtualError.PlaceNotGiven, held);
 			// Windows put it in another place: the driver works.
-			var wrong = HeldThenJudged(() => { }, out held, out message);
-			Assert.AreEqual(JocysCom.ClassLibrary.Controls.IssuesControl.IssueSeverity.None, wrong,
+			Assert.IsFalse(HeldThenJudged(() => { }, out held, out message),
 				"A controller Windows put in another place is reported as a driver that does not work: " + message);
 			Assert.AreEqual(VirtualError.PlaceWrong, held);
 		}

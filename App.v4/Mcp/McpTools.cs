@@ -32,7 +32,7 @@ namespace x360ce.App.Mcp
 		/// </summary>
 		public static readonly string[] AdminControls = new[]
 		{
-			nameof(OptionsUserControl.ViGEmBusInstallButton), nameof(OptionsUserControl.ViGEmBusUninstallButton),
+			nameof(OptionsDriverUserControl.DriverInstallButton), nameof(OptionsDriverUserControl.DriverUninstallButton),
 			nameof(OptionsUserControl.HidGuardianInstallButton), nameof(OptionsUserControl.HidGuardianUninstallButton),
 			nameof(OptionsUserControl.HidHideConfigureAutomaticallyCheckBox), nameof(UserDevicesUserControl.UnhideAllDevicesMenuItem), nameof(UserDevicesUserControl.SynchronizeToHidHideMenuItem),
 			nameof(UserDevicesUserControl.CleanupVirtualPadsButton),
@@ -80,7 +80,7 @@ namespace x360ce.App.Mcp
 			UiTreeMarkdown.ExportCommand = "x360ce.exe /ExportUi=<folder>";
 			McpServer.ServerName = "x360ce";
 			McpServer.ServerVersion = typeof(McpTools).Assembly.GetName().Version.ToString();
-			McpServer.Instructions = "X360CE (Xbox 360 Controller Emulator) maps real controllers, wheels and pedals to virtual Xbox 360 controllers that games read. "
+			McpServer.Instructions = "X360CE (Xbox 360 Controller Emulator) maps real controllers, wheels and pedals to virtual Xbox controllers that games read. "
 				+ "Begin with devices_list and ui_current; find a setting with ui_find, point the person at it with ui_show, change it with ui_set, and keep changes with settings_save. "
 				+ "When ui_find finds nothing, search the help before saying the program cannot do it: a formula in a mapping box does what no single setting does. "
 				+ "A refusal names the access level the person must choose on the Options tab’s AI page; the AI access controls themselves are the person’s alone to change.";

@@ -12,6 +12,7 @@ using System.Windows.Forms;
 using x360ce.App;
 using x360ce.App.Controls;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 using JocysCom.ClassLibrary.Controls;
 using JocysCom.ClassLibrary.Controls.Themes;
 using JocysCom.ClassLibrary.Controls.UiTree;
@@ -32,7 +33,11 @@ namespace x360ce.Tests
 	{
 		static XInputReorderPlan.Entry Entry(string id, int place, bool isVirtual, int pad)
 		{
-			return new XInputReorderPlan.Entry { HardwareId = id, Name = id, IsVirtual = isVirtual, IsOurs = isVirtual, Place = place, Pad = pad };
+			return new XInputReorderPlan.Entry
+			{
+				HardwareId = id, Name = id, IsVirtual = isVirtual, IsOurs = isVirtual, Driver = isVirtual ? VirtualDrivers.ViGEmBus : null,
+				Place = place, Pad = pad
+			};
 		}
 
 		/// <summary>The list the control shows, filled here rather than from the machine.</summary>

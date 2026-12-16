@@ -649,7 +649,6 @@ namespace x360ce.App
 			Stream sr = null;
 			switch (dllName)
 			{
-				case "ViGEmClient":
 				case "x360ce.Engine":
 				case "x360ce.Engine.XmlSerializers":
 				case "x360ce.Plugins":

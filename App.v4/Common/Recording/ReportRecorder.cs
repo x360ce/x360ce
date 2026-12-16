@@ -616,15 +616,14 @@ namespace x360ce.App.Recording
 		}
 
 		/// <summary>Records whether a controller is fed to its virtual controller, the error that stops it, and its XInput place. Engine thread only.</summary>
-		/// <param name="feeding">1 fed, 0 not, -1 not known yet.</param>
 		/// <param name="place">The XInput place, 0 to 3, or -1 for none.</param>
-		public void PadFeed(int pad, int feeding, VirtualError error, int place, long now)
+		public void PadFeed(int pad, bool feeding, VirtualError error, int place, long now)
 		{
-			var key = (feeding + 1) | ((int)error << 2) | ((place + 1) << 10);
+			var key = (feeding ? 1 : 0) | ((int)error << 2) | ((place + 1) << 10);
 			if (key == _padFeed[pad])
 				return;
 			_padFeed[pad] = key;
-			Add(now, Kind.PadFeed, null, pad, feeding, (int)error, place);
+			Add(now, Kind.PadFeed, null, pad, feeding ? 1 : 0, (int)error, place);
 		}
 
 		/// <summary>Records the vibration a controller's game asks for, each motor 0 to 255, when it changed. Engine thread only.</summary>
@@ -1034,7 +1033,7 @@ namespace x360ce.App.Recording
 				case Kind.PadLive:
 					return Pad(e.Index) + " XInput reads: " + DescribePad(ref e);
 				case Kind.PadFeed:
-					var feeding = e.A < 0 ? "not known yet" : e.A > 0 ? "fed" : "not fed";
+					var feeding = e.A > 0 ? "fed" : "not fed";
 					var error = (VirtualError)e.B == VirtualError.None ? "" : ", " + (VirtualError)e.B;
 					var place = e.C < 0 ? ", no XInput place" : ", XInput place " + (e.C + 1);
 					return Pad(e.Index) + " virtual controller " + feeding + error + place;

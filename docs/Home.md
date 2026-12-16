@@ -9,7 +9,7 @@ time a release reaches `master`, so a page is changed here, never in the wiki.
 
 | Page | For |
 | --- | --- |
-| [Help.v4](Help.v4.md) | Version 4.x, which creates a virtual controller through ViGEmBus. Includes the full expressions reference. |
+| [Help.v4](Help.v4.md) | Version 4.x, which creates virtual controllers through a driver. Includes the full expressions reference. |
 | [Help.v3](Help.v3.md) | Version 3.x, which replaces the game's XInput library and runs from the game folder. |
 | [Help.GameSettings](Help.GameSettings.md) | Best settings for driving games, step by step: steering, wheel range and pedals, with tested values for each game. |
 | [Help.GtaV](Help.GtaV.md) | GTA V Enhanced with a wheel, step by step: mapping, pedals, wheel range, force feedback, and road feel from the game's telemetry. |
@@ -30,10 +30,10 @@ time a release reaches `master`, so a page is changed here, never in the wiki.
 
 ## Which version do I want?
 
-Version 4 is the current one. It creates a virtual Xbox 360 controller that Windows and every
+Version 4 is the current one. It creates a virtual Xbox controller that Windows and every
 game can see, so it does not have to sit in the game folder and does not replace any file
 belonging to the game.
 
 Version 3 is the older approach: it puts its own XInput library beside the game executable so
-the game loads that instead of the real one. It is still useful where the virtual bus driver
-cannot be installed.
+the game loads that instead of the real one. It is still useful where no driver can be
+installed.

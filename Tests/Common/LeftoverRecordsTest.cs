@@ -1,10 +1,11 @@
-// @under-test: App.v4/Common/DInput/VirtualDriverInstaller.cs, App.v4/Issues/LeftoverVirtualPadsIssue.cs
+// @under-test: App.v4/Common/DInput/VirtualDriverInstaller.cs, App.v4/VirtualPads/ViGEmBusDriver.cs, App.v4/Issues/LeftoverVirtualPadsIssue.cs
 // @area: devices   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.Tests
 {
@@ -84,8 +85,8 @@ namespace x360ce.Tests
 		[Description("A look after the program puts a controller of its own on the bus reads again, so that controller is never counted as left behind")]
 		public void A_look_after_a_controller_of_ours_is_made_reads_again()
 		{
-			var held = (HashSet<uint>)typeof(Nefarius.ViGEm.Client.ViGEmClient)
-				.GetField(nameof(Nefarius.ViGEm.Client.ViGEmClient.UsedSerialSet), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+			var held = (HashSet<uint>)typeof(ViGEmBusDriver)
+				.GetField("_serials", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
 			var first = VirtualDriverInstaller.GetLeftoverVirtualPads();
 			Assert.AreSame(first, VirtualDriverInstaller.GetLeftoverVirtualPads(), "With nothing changed the machine was read again, so this proves nothing.");
 			// A number the bus gives no controller, recorded as this program records one it has just made.

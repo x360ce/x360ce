@@ -1,4 +1,4 @@
-# Xbox 360 Controller Emulator 4.x (uses ViGEmBus Virtual Gamepad Emulation Driver)
+# Xbox 360 Controller Emulator 4.x
 
 If you want `HELP` and have questions about installation or configuration, please go to:
 
@@ -27,11 +27,19 @@ If you want `HELP` and have questions about installation or configuration, pleas
 1. Download latest `X360CE` (same file for 32-bit and 64-bit Windows).
 2. Extract downloaded `ZIP` file and launch `x360ce.exe`.
 
-## Installing ViGEmBus Virtual Gamepad Emulation Driver
+## Installing the virtual controller driver
 
-The `[Issues]` tab in `X360CE` lists an issue when the `ViGEmBus Driver` is missing.
+Games see the controllers `X360CE` makes through a driver. `X360CE` comes with two, and one of them is enough:
 
-1. Select `[Issues]` tab and click on `[Install]` button to install `ViGEmBus Driver`.
+| Driver | Controllers it makes | Runs on |
+| --- | --- | --- |
+| `x360ce driver` (recommended) | Xbox One | 64-bit Windows 10 version 2004 or newer, not on ARM |
+| `ViGEmBus` by Nefarius (optional) | Xbox 360 | Every Windows `X360CE` runs on. Its author no longer updates it. |
+
+1. While no driver is installed, the `[Issues]` tab lists `Virtual Device Driver`. Click `[Install]` there and allow the Administrator prompt. It installs the recommended driver, or `ViGEmBus` where that one cannot run.
+2. If Windows asks `Would you like to install this device software?`, click `[Install]`. The publisher it names is `Evaldas Jocys`.
+
+“How to choose, install or uninstall a virtual controller driver” below says how to pick a driver yourself, repair it or remove it.
 
 ## Adding DirectInput Device (Controller)
 
@@ -248,7 +256,7 @@ and what its mapping makes of it.
 The emulated controller works either way, so with that setting off the program cannot say
 whether one exists and says so rather than guessing.
 
-Hover over a tab to read the same thing in words, including anything the virtual bus
+Hover over a tab to read the same thing in words, including anything the driver
 reported about that controller.
 
 When something else holds a tab's place, the words say what it is: a real controller,
@@ -266,11 +274,14 @@ the product number XInput reports for each place. A note on a place that holds a
 controller is moved to where its controller is, or, when that cannot be told, the lists say
 `Virtual (place not known)`.
 
-## How to Install or Uninstall ViGEmBus Virtual Gamepad Emulation Driver
+## How to choose, install or uninstall a virtual controller driver
 
-- Install: `[Options]` tab → `[Virtual Device]` tab → ViGEm Bus `[Install]` button.
-- Uninstall: `[Options]` tab → `[Virtual Device]` tab → ViGEm Bus `[Uninstall]` button.
-- Repair: when games do not detect the controllers although the driver is installed, the `[Issues]` tab shows "Virtual driver is installed but not working" and says why. Click its `[Repair]` button and allow the Administrator prompt. On Windows 10 and later Windows removes the old driver first, then the driver’s own setup opens: follow it to the end. Once the driver is installed, the ViGEm Bus button on the `[Virtual Device]` tab also reads `[Repair]`. When the driver refused only a controller's vibration, the row reads "Virtual controller has no vibration" instead; `[Repair]` may restore it.
+`[Options]` tab → `[Virtual Device]` tab. Each driver has a group there, which says whether it is installed and in which version: `Virtual Device Emulation by x360ce (Recommended)` and `Virtual Device Emulation by Nefarius (Optional)`. Both can be installed at the same time.
+
+- Install: click `[Install]` in the driver’s group.
+- Uninstall: click `[Uninstall]` in the driver’s group. Other programs that use `ViGEmBus`, such as DS4Windows, stop working without it.
+- Choose: under `Virtual Controllers`, pick the driver of each controller. `Automatic` takes the `x360ce driver` when it is installed, and `ViGEmBus` otherwise. If a game does not take one driver’s controllers, try the other. While only `ViGEmBus` is installed, the `[Issues]` tab recommends the `x360ce driver`, unless `ViGEmBus` is picked here.
+- Repair: when games do not detect the controllers although the driver is installed, the `[Issues]` tab shows “Virtual driver is installed but not working” and says why. Click its `[Repair]` button and allow the Administrator prompt: the driver is removed and installed again. If the driver’s own setup opens, follow it to the end. The group of an installed driver has a `[Repair]` button too.
 - If the message comes back after a repair, close and reopen `X360CE` and click `[Repair]` again. Restart Windows if it still comes back.
 
 ## Hiding the real controller from games (HID Hide)
@@ -279,7 +290,7 @@ Duplicated controller, or the game sees two controllers? A game that sees both t
 
 ## Games with anti-cheat
 
-With the usual emulation, `Virtual`, `X360CE 4.x` puts nothing into the game or its folder: the game sees an Xbox 360 controller made by the `ViGEmBus` driver. The `Library` emulation, a game's `[Emulation]` setting on the `[Games]` tab, writes XInput files into the game's folder instead, and anti-cheat and copy protection such as Denuvo can refuse to run with them. Keep such games on `Virtual`.
+With the usual emulation, `Virtual`, `X360CE 4.x` puts nothing into the game or its folder: the game sees an Xbox controller made by a driver. The `Library` emulation, a game's `[Emulation]` setting on the `[Games]` tab, writes XInput files into the game's folder instead, and anti-cheat and copy protection such as Denuvo can refuse to run with them. Keep such games on `Virtual`.
 
 Some anti-cheat systems refuse virtual controllers too, and some refuse to start a game while a program that makes them is running. If a game with anti-cheat ignores the emulated controller, or will not start while `X360CE` runs, that game does not allow virtual controllers, and `X360CE` does not try to get around it. Before playing online, check the game's rules: some ban controller remapping programs.
 
@@ -325,7 +336,7 @@ If the installer fails, see Microsoft's troubleshooting guide: <https://learn.mi
 
 ## Wheel doesn't work in the game, but it works inside x360ce Application.
 
-With the usual emulation, `Virtual`, a game reads an Xbox 360 gamepad whatever the device behind it, so a wheel needs no disguise. Check that both halves of the light on the wheel's controller tab are green, as described in "What the light on each controller tab means", and choose an Xbox or XInput controller in the game's own settings.
+With the usual emulation, `Virtual`, a game reads an Xbox controller whatever the device behind it, so a wheel needs no disguise. Check that both halves of the light on the wheel's controller tab are green, as described in "What the light on each controller tab means", and choose an Xbox or XInput controller in the game's own settings.
 
 `[Device Sub Type]` on the `[Advanced]` page told a game what kind of device it read, through x360ce 3's XInput library. This version does not write the `x360ce.ini` file that library reads, so the page is greyed out. Its settings are kept, so x360ce 3's settings in the cloud stay as they are.
 
@@ -360,7 +371,7 @@ Solution 2: If you can't separate pedals:
 
 ## Pedals on the two triggers move one axis in the game
 
-A game that reads controllers through DirectInput, as many older racing games do, sees the emulated Xbox 360 controller's two triggers as one axis, `Z`: one trigger moves it one way from the middle and the other trigger the other way. Microsoft's Xbox 360 driver presents them like that, and x360ce cannot change it. A game that reads XInput sees two separate triggers.
+A game that reads controllers through DirectInput, as many older racing games do, sees the emulated Xbox controller's two triggers as one axis, `Z`: one trigger moves it one way from the middle and the other trigger the other way. Microsoft's Xbox drivers present them like that, and x360ce cannot change it. A game that reads XInput sees two separate triggers.
 
 1. If the game has an XInput or Xbox controller option, choose it.
 2. If it has none, map the pedals to two stick axes instead of the triggers, for example the accelerator to Right Thumb Axis Y and the brake to Right Thumb Axis X, and choose those axes in the game.
@@ -665,4 +676,4 @@ Write a switch after the program's name, for example `x360ce.exe /WindowState=Mi
 - `/PluginKit=<folder>` writes a folder to start a plugin in, and starts nothing else: the types a plugin implements, the build settings, the Test Controller's source as a sample, and the plugin help.
 - `/Ai` lists the tools a script or an AI assistant can call once AI assistant access is on, and `/Ai=<tool>` calls one. `/Mcp` offers them to an assistant over MCP. Both reach the copy that runs with its own settings, a `/Profile` included. The help's AI assistant access section says more.
 
-The program also starts a copy of itself with other switches when it needs an administrator, for example to install the driver. Those are not meant to be typed.
+The program also starts a copy of itself with other switches when it needs an administrator, for example to install a driver. Those are not meant to be typed.

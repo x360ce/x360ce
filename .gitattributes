@@ -50,3 +50,7 @@ Dockerfile   text eol=lf
 *.pdb  binary
 *.snk  binary
 *.pfx  binary
+*.cat  binary
+
+# The signature of x360ce's driver covers its setup file as it is, so not a byte of it may change.
+App.v4/Resources/VirtualPad/*.inf -text

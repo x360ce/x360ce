@@ -56,7 +56,8 @@ namespace x360ce.App.Issues
 
 		public override void FixTask()
 		{
-			DInput.VirtualDriverInstaller.RepairViGEmBusElevated();
+			// x360ce’s own driver takes a controller that Windows did not finish away again, so only ViGEmBus leaves them.
+			DInput.VirtualDriverInstaller.ChangeElevated(AdminCommand.RepairVirtualDriver, VirtualPads.VirtualDrivers.ViGEmBus);
 		}
 
 	}

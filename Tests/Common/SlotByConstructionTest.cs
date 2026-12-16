@@ -1,13 +1,12 @@
 ﻿// @under-test: App.v4/Common/DInput/DInputHelper.Step6.RetrieveXiStates.cs
 // @area: devices   @layer: unit
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Targets;
-using SharpDX.XInput;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.Tests
 {
@@ -28,8 +27,8 @@ namespace x360ce.Tests
 	/// that, because it is in both pictures.
 	///
 	/// This measures whether that holds in practice, on a machine with real controllers attached. It
-	/// needs the virtual bus, and it needs nothing else - no elevation, and no real controller is
-	/// touched at any point.
+	/// needs a driver for virtual controllers, and it needs nothing else - no elevation, and no real
+	/// controller is touched at any point.
 	/// </remarks>
 	[TestClass]
 	public class SlotByConstructionTest
@@ -81,38 +80,26 @@ namespace x360ce.Tests
 		[Description("Watching the places says where a controller we made has landed")]
 		public void Watching_the_places_says_where_our_controller_landed()
 		{
-			if (!ViGEmClient.isVBusExists(true))
-				Assert.Inconclusive("The virtual bus is not installed on this machine.");
-			var client = ViGEmClient.Current;
-			if (client.Targets == null)
-			{
-				client.Targets = new Xbox360Controller[4];
-				for (var i = 0; i < 4; i++)
-					client.Targets[i] = new Xbox360Controller(client);
-			}
-			// Start from nothing of ours, so what is left belongs to somebody else.
-			for (uint i = 1; i <= 4; i++)
-				client.UnPlug(i);
-			Thread.Sleep(2000);
-
+			var driver = VirtualPadFixtures.RealDriver();
 			var atRest = Occupied();
 			Console.WriteLine("places with only real controllers : {0}", Show(atRest));
 			Console.WriteLine("real controllers holding a place  : {0}", atRest.Count(x => x));
 			Console.WriteLine();
 
-			var results = new System.Collections.Generic.List<int>();
+			var results = new List<int>();
+			var pads = new List<IVirtualPad>();
 			try
 			{
 				// One at a time, because one at a time is how the program makes them, and because two
 				// arriving together could not be told apart by watching.
-				for (uint pad = 1; pad <= 2; pad++)
+				for (var number = 1; number <= 2; number++)
 				{
 					var before = Occupied();
-					var plugged = client.PlugIn(pad, out _);
+					pads.Add(VirtualPadFixtures.Plug(driver, number));
 					TimeSpan took;
 					var after = WaitForChange(before, TimeSpan.FromSeconds(10), out took);
 					var gained = Gained(before, after);
-					Console.WriteLine("made pad {0}: PlugIn returned {1}", pad, plugged);
+					Console.WriteLine("made controller {0}", number);
 					Console.WriteLine("    before  : {0}", Show(before));
 					Console.WriteLine("    after   : {0}   ({1:0.00}s)", Show(after), took.TotalSeconds);
 					Console.WriteLine("    places that filled : {0}", gained.Length == 0
@@ -124,17 +111,11 @@ namespace x360ce.Tests
 			}
 			finally
 			{
-				for (uint i = 1; i <= 4; i++)
-					client.UnPlug(i);
-				// And let the native client go, so the bus takes the controllers away rather than
-				// leaving them for whenever this process happens to end. A test that leaves
-				// controllers behind holds the places the next test needs.
-				ViGEmClient.DisposeCurrent();
-				Thread.Sleep(2000);
-				Console.WriteLine("places after tidying up : {0}", Show(Occupied()));
-				Console.WriteLine("same as at the start    : {0}",
-					Occupied().SequenceEqual(atRest) ? "yes" : "NO");
+				VirtualPadFixtures.TakeAway(pads.ToArray());
 			}
+			// A test that leaves controllers behind holds the places the next test needs.
+			Ui.WaitFor(() => Occupied().SequenceEqual(atRest) ? "empty" : null, TimeSpan.FromSeconds(15),
+				"the places to be as they were before the test");
 
 			Console.WriteLine();
 			Console.WriteLine("SUMMARY");

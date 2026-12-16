@@ -12,7 +12,7 @@ using System.Linq.Expressions;
 using System.Reflection;
 using x360ce.App;
 using x360ce.App.DInput;
-using static x360ce.Tests.BusRefusalFixtures;
+using static x360ce.Tests.LogFixtures;
 
 namespace x360ce.Tests
 {
@@ -129,27 +129,23 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("engine"), TestCategory("critical")]
-		[Description("A plug whose place XInput never says during the whole wait is put down to XInput, not to the bus")]
-		public void A_place_wait_xinput_never_answers_is_not_blamed_on_the_bus()
+		[Description("A plug whose place XInput never says during the whole wait is put down to XInput, not to the driver")]
+		public void A_place_wait_xinput_never_answers_is_not_blamed_on_the_driver()
 		{
-			var wait = typeof(DInputHelper).GetMethod(nameof(DInputHelper.WaitForPlace), BindingFlags.NonPublic | BindingFlags.Static, null,
-				new[] { typeof(bool[]), typeof(bool).MakeByRefType() }, null);
-			Assert.IsNotNull(wait, "The wait for a place does not say whether XInput answered.");
-			var silent = new object[] { new bool[4], true };
-			object place = null;
-			Logged(() => Assert.IsTrue(HeldLock.Finishes(() => place = wait.Invoke(null, silent), 8000, LoadLock()),
+			var answered = true;
+			var place = -2;
+			Logged(() => Assert.IsTrue(HeldLock.Finishes(() => place = DInputHelper.WaitForPlace(new bool[4], 0, out answered), 8000, LoadLock()),
 				"The wait for a place waits for a read that does not come back."));
 			Assert.AreEqual(-1, place, "A place was found while XInput did not answer.");
-			Assert.AreEqual(false, silent[1], "A wait XInput never answered was taken as answered.");
-			var heard = new object[] { new bool[4], false };
-			wait.Invoke(null, heard);
-			Assert.AreEqual(true, heard[1], "A wait XInput answered was taken as not answered.");
-			// Taken away again, and XInput named instead of the bus, before the bus is blamed for a place not given.
+			Assert.IsFalse(answered, "A wait XInput never answered was taken as answered.");
+			DInputHelper.WaitForPlace(new bool[4], 0, out answered);
+			Assert.IsTrue(answered, "A wait XInput answered was taken as not answered.");
+			// XInput is named, before the driver is blamed for a place not given.
 			var step5 = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs"));
-			var enable = Ui.Between(step5, "public VirtualError EnableFeeding(", "public VirtualError DisableFeeding(");
-			var notAnswered = enable.IndexOf("!answered ? VirtualError.NotAnswering : place < 0 ? VirtualError.PlaceNotGiven");
-			Assert.IsTrue(notAnswered > enable.IndexOf("client.UnPlug(userIndex);"), "A plug whose place XInput never said is blamed on the bus.");
-			Assert.AreEqual(0, DInputHelper.NextPlugFailures(0, VirtualError.NotAnswering), "XInput not answering is counted against the bus.");
+			var enable = Ui.Between(step5, "public VirtualError EnableFeeding(", "public void DisableFeeding(");
+			StringAssert.Contains(enable, "!answered ? VirtualError.NotAnswering : place < 0 ? VirtualError.PlaceNotGiven",
+				"A plug whose place XInput never said is blamed on the driver.");
+			Assert.AreEqual(0, DInputHelper.NextPlugFailures(0, VirtualError.NotAnswering), "XInput not answering is counted against the driver.");
 		}
 
 		[TestMethod, TestCategory("engine"), TestCategory("critical")]
@@ -212,12 +208,12 @@ namespace x360ce.Tests
 			Assert.IsTrue(start > 0 && refused > start && stop > refused,
 				"The order switches controllers off before it knows XInput answers.");
 			var step5 = File.ReadAllText(Path.Combine(app, "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs"));
-			StringAssert.Contains(Ui.Between(step5, "public VirtualError EnableFeeding(", "public VirtualError DisableFeeding("),
+			StringAssert.Contains(Ui.Between(step5, "public VirtualError EnableFeeding(", "public void DisableFeeding("),
 				"return VirtualError.NotAnswering;", "A controller is plugged in with no knowledge of which places are taken.");
 			var pass = Ui.Between(step5, "void UpdateVirtualDevices(UserGame game)", "public System.Threading.Tasks.Task<VirtualError> BeginPlug(");
 			Assert.IsFalse(pass.Contains("OccupiedPlaces") || pass.Contains("ReadPlaces"), "The input thread asks XInput which places are taken.");
-			StringAssert.Contains(Ui.Between(step5, "public VirtualError EnableFeeding(", "public VirtualError DisableFeeding("),
-				"PlacesMask(before) == misplacedWith", "A controller put in the wrong place is made again with no change in the places.");
+			StringAssert.Contains(Ui.Between(step5, "public VirtualError EnableFeeding(", "public void DisableFeeding("),
+				"mask == misplacedWith", "A controller put in the wrong place is made again with no change in the places.");
 		}
 
 		[TestMethod, TestCategory("engine"), TestCategory("critical")]
@@ -282,7 +278,7 @@ namespace x360ce.Tests
 			Assert.IsFalse(plug.Contains("OccupiedPlaces") || plug.Contains("PlacesMask("), "Starting a plug asks XInput which places are taken.");
 			Assert.IsFalse(step5.Contains("PlacesUnchanged"), "A second way of checking the places is left for the pass to call.");
 			// The check is made in one place, which only the plug worker reaches.
-			Assert.AreEqual(1, Ui.Count(step5, "PlacesMask(before) == misplacedWith"), "The check for a controller put in the wrong place is not made once.");
+			Assert.AreEqual(1, Ui.Count(step5, "mask == misplacedWith"), "The check for a controller put in the wrong place is not made once.");
 			var callers = Directory.GetFiles(app, "*.cs", SearchOption.AllDirectories)
 				.Where(x => File.ReadAllText(x).Contains("EnableFeeding("))
 				.Select(Path.GetFileName).ToArray();
@@ -290,26 +286,9 @@ namespace x360ce.Tests
 				"These make a controller: " + string.Join(", ", callers));
 			Assert.AreEqual(2, Ui.Count(step5, "EnableFeeding("), "Something other than the plug worker makes a controller.");
 			// The order made by the reorder worker asks XInput nothing while it plugs.
-			var plugForOrder = Ui.Between(step5, "public VirtualError PlugForOrder(", "public VirtualError DisableFeeding(");
+			var plugForOrder = Ui.Between(step5, "public VirtualError PlugForOrder(", "public void DisableFeeding(");
 			Assert.IsFalse(plugForOrder.Contains("OccupiedPlaces") || plugForOrder.Contains("ReadPlaces"),
 				"A controller made for the order asks XInput which places are taken.");
-		}
-
-		[TestMethod, TestCategory("engine"), TestCategory("critical")]
-		[Description("A controller put in the wrong place is held back before the bus is asked whether it still holds it")]
-		public void A_misplaced_controller_the_bus_kept_is_not_fed()
-		{
-			// The bus can refuse to let go of a controller put in the wrong place. It then still reads as connected, and taken as
-			// made it would be fed in another tab's place. Deciding needs the bus, which no test may reach: the order is read.
-			var step5 = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs"));
-			var enable = Ui.Between(step5, "public VirtualError EnableFeeding(", "public VirtualError DisableFeeding(");
-			var kept = enable.IndexOf("if (client.IsControllerConnected(userIndex))");
-			var check = enable.IndexOf("PlacesMask(before) == misplacedWith");
-			Assert.IsTrue(kept > 0 && check > 0 && check < kept,
-				"A controller put in the wrong place that the bus would not let go of is fed in another tab's place.");
-			var unknown = enable.IndexOf("return VirtualError.NotAnswering;");
-			Assert.IsTrue(unknown > 0 && unknown < kept,
-				"A controller put in the wrong place is fed while XInput does not say whether the places changed.");
 		}
 
 		[TestMethod, TestCategory("engine"), TestCategory("critical")]

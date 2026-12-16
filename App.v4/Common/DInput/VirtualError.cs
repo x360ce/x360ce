@@ -11,7 +11,7 @@ namespace x360ce.App
 		Busy = 2,
 		[Description("Virtual Device {0} is free.")]
 		Free = 3,
-		[Description("Virtual Device {0} is not installed or disabled.")]
+		[Description("No virtual controller driver is installed, so Controller {0} makes no virtual controller. Install the driver on the Issues tab.")]
 		Missing = 4,
 		[Description("Virtual Device {0} general error.")]
 		Other = 5,
@@ -25,7 +25,7 @@ namespace x360ce.App
 		PlaceWrong = 10,
 		[Description("XInput did not answer, so the virtual controller for Controller {0} was not made, or was taken away again. It is tried again when XInput answers, or, if it was taken away, when a controller arrives or leaves.")]
 		NotAnswering = 11,
-		[Description("The driver would not remove a virtual controller made for Controller {0}, so no other is made for Controller {0} while the driver holds it. Repair the driver on the Issues tab, or restart x360ce.")]
-		RemovalRefused = 12,
+		[Description("The virtual controller driver is of another version than this x360ce needs, so Controller {0} makes no virtual controller. Update the driver on the Issues tab.")]
+		OtherVersion = 13,
 	}
 }

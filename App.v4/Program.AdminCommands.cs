@@ -38,15 +38,10 @@ namespace x360ce.App
 		public static bool RunElevated(AdminCommand command, string param = null)
 		{
 			// If program is running as Administrator already.
-			var argument = command.ToString();
-			if (param != null)
-			{
-				argument = string.Format("{0}=\"{1}\"", command, param);
-			}
 			if (JocysCom.ClassLibrary.Security.PermissionHelper.IsElevated)
 			{
-				// Run command directly.
-				var args = new string[] { argument };
+				// Run command directly. The quotes below are for the command line, which takes them off again.
+				var args = new string[] { param == null ? command.ToString() : command + "=" + param };
 				ProcessAdminCommands(true, args);
 				LastAdminResult = (AdminResult)Environment.ExitCode;
 				return true;
@@ -56,7 +51,7 @@ namespace x360ce.App
 				// Run copy of x360ce as Administrator. It waits, so what Windows said is available.
 				var exitCode = JocysCom.ClassLibrary.Windows.UacHelper.RunProcess(
 					Application.ExecutablePath,
-					argument,
+					param == null ? command.ToString() : string.Format("{0}=\"{1}\"", command, param),
 					isElevated: true,
 					windowStyle: System.Diagnostics.ProcessWindowStyle.Hidden
 				);
@@ -67,6 +62,13 @@ namespace x360ce.App
 			}
 		}
 
+		/// <summary>The driver a command for virtual drivers is about, or null when it is not among the arguments.</summary>
+		static VirtualPads.IVirtualDriver DriverOf(System.Configuration.Install.InstallContext ic, AdminCommand command)
+		{
+			var name = ic.Parameters[command.ToString()];
+			return VirtualPads.VirtualDrivers.All.FirstOrDefault(x => x.Name == name);
+		}
+
 		static bool ProcessAdminCommands(bool direct, string[] args)
 		{
 			// Requires System.Configuration.Installl reference.
@@ -74,31 +76,26 @@ namespace x360ce.App
 			// ------------------------------------------------
 			// Virtual Drivers
 			// ------------------------------------------------
-			if (ic.Parameters.ContainsKey(AdminCommand.InstallViGEmBus.ToString()))
+			var driver = DriverOf(ic, AdminCommand.InstallVirtualDriver);
+			if (driver != null)
 			{
-				var installed = DInput.VirtualDriverInstaller.InstallViGEmBus();
-				Environment.ExitCode = installed ? (int)AdminResult.Done : (int)AdminResult.Failed;
+				Environment.ExitCode = (int)(driver.Install() ? AdminResult.Done : AdminResult.Failed);
 				return true;
 			}
-			if (ic.Parameters.ContainsKey(AdminCommand.UninstallViGEmBus.ToString()))
+			driver = DriverOf(ic, AdminCommand.UninstallVirtualDriver);
+			if (driver != null)
 			{
 				bool restartNeeded;
-				var removed = DInput.VirtualDriverInstaller.UninstallViGEmBus(out restartNeeded);
-				Environment.ExitCode = restartNeeded
-					? (int)AdminResult.RestartNeeded
-					: removed ? (int)AdminResult.Done : (int)AdminResult.Failed;
+				var removed = driver.Uninstall(out restartNeeded);
+				Environment.ExitCode = (int)(restartNeeded ? AdminResult.RestartNeeded : removed ? AdminResult.Done : AdminResult.Failed);
 				return true;
 			}
-			if (ic.Parameters.ContainsKey(AdminCommand.RepairViGEmBus.ToString()))
+			driver = DriverOf(ic, AdminCommand.RepairVirtualDriver);
+			if (driver != null)
 			{
 				bool restartNeeded;
-				var repaired = DInput.VirtualDriverInstaller.RepairViGEmBus(out restartNeeded);
-				Console.WriteLine(repaired
-					? "Virtual bus removed and put back."
-					: "Virtual bus could not be put back. Restart Windows and try again.");
-				Environment.ExitCode = restartNeeded
-					? (int)AdminResult.RestartNeeded
-					: repaired ? (int)AdminResult.Done : (int)AdminResult.Failed;
+				var repaired = DInput.VirtualDriverInstaller.Repair(driver, out restartNeeded);
+				Environment.ExitCode = (int)(restartNeeded ? AdminResult.RestartNeeded : repaired ? AdminResult.Done : AdminResult.Failed);
 				return true;
 			}
 			if (ic.Parameters.ContainsKey(AdminCommand.RemoveLeftoverPads.ToString()))

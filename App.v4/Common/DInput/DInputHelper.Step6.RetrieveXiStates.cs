@@ -331,9 +331,9 @@ namespace x360ce.App.DInput
 		/// </remarks>
 		void NotePadPlaces()
 		{
-			var client = Nefarius.ViGEm.Client.ViGEmClient.Current;
+			// A plug notes the place just before it hands the controller over.
 			for (var i = 0; i < XiPlaceForPad.Length; i++)
-				if (client == null || !client.IsControllerConnected((uint)(i + 1)))
+				if (_plugging[i] == null && !IsPluggedIn(i))
 					XiPlaceForPad[i] = -1;
 		}
 

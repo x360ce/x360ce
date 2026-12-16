@@ -3,13 +3,11 @@
 using JocysCom.ClassLibrary.IO;
 using JocysCom.ClassLibrary.Win32;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Targets;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.Tests
 {
@@ -95,8 +93,7 @@ namespace x360ce.Tests
 		[Description("What the places work out to with one of ours and one real controller present")]
 		public void What_the_places_work_out_to_with_ours_and_a_real_one()
 		{
-			if (!ViGEmClient.isVBusExists(true))
-				Assert.Inconclusive("The virtual bus is not installed on this machine.");
+			var driver = VirtualPadFixtures.RealDriver();
 			var atRest = Occupied();
 			Console.WriteLine("=== BEFORE: only what was already attached ===");
 			Console.WriteLine();
@@ -106,47 +103,35 @@ namespace x360ce.Tests
 			if (free.Length == 0)
 				Assert.Inconclusive("Every XInput place is already taken, so nothing of ours can be added.");
 
-			var client = ViGEmClient.Current;
-			if (client.Targets == null)
-			{
-				client.Targets = new Xbox360Controller[4];
-				for (var i = 0; i < 4; i++)
-					client.Targets[i] = new Xbox360Controller(client);
-			}
 			// The lowest free place, which is the one it will be given, and the pad that owns it.
-			var pad = (uint)(free[0] + 1);
+			var number = free[0] + 1;
+			IVirtualPad pad = null;
 			try
 			{
 				var padsBefore = XInputPlaces.VirtualHardwareNow();
-				Console.WriteLine("making a controller for pad {0}, expecting XInput {0}", pad);
+				Console.WriteLine("making a controller for pad {0}, expecting XInput {0}", number);
 				Console.WriteLine();
-				if (!client.PlugIn(pad, out _))
-					Assert.Inconclusive("The virtual bus would not make a controller.");
+				pad = VirtualPadFixtures.Plug(driver, number);
 				// Written down the way the program writes it down, so this measures what the program
 				// would see rather than a different arrangement that happens to work.
-				var until = DateTime.UtcNow.AddSeconds(10);
-				while (DateTime.UtcNow < until && !SystemXInput.IsConnected((int)pad - 1))
-					Thread.Sleep(100);
+				Ui.WaitFor(() => SystemXInput.IsConnected(number - 1) ? "arrived" : null, TimeSpan.FromSeconds(10),
+					"the controller to arrive in XInput " + number);
 				// Recorded the way the program records it: the controller that appeared, not a number read
 				// off a device name.
 				var appeared = XInputPlaces.VirtualHardwareNow();
 				appeared.ExceptWith(padsBefore);
 				if (appeared.Count == 1)
-					XInputPlaces.Remember(appeared.First(), (int)pad - 1);
-				Thread.Sleep(1500);
+					XInputPlaces.Remember(appeared.First(), number - 1);
 				XInputPlaces.Invalidate();
 
-				Console.WriteLine("=== AFTER: with a controller of ours in XInput {0} ===", pad);
+				Console.WriteLine("=== AFTER: with a controller of ours in XInput {0} ===", number);
 				Console.WriteLine();
 				Dump();
 			}
 			finally
 			{
-				client.UnPlug(pad);
+				VirtualPadFixtures.TakeAway(pad);
 				XInputPlaces.Forget();
-				ViGEmClient.DisposeCurrent();
-				Thread.Sleep(1500);
-				Console.WriteLine("places after tidying up : {0}", Show(Occupied()));
 			}
 
 			// A measurement. What it prints is the point; there is nothing here to pass or fail that

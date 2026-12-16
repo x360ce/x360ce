@@ -7,6 +7,16 @@ using x360ce.Engine;
 
 namespace x360ce.App.DInput
 {
+	/// <summary>Which controller XInput says is in a place. Both numbers are 0 when there is none, or XInput did not say.</summary>
+	public struct PlaceIdentity
+	{
+		/// <summary>The kind of controller.</summary>
+		public ushort Product;
+
+		/// <summary>The controller’s version number, which is different for each one x360ce’s own driver makes.</summary>
+		public ushort Version;
+	}
+
 	/// <summary>
 	/// Windows' own XInput, asked about the places it has given out.
 	/// </summary>
@@ -269,13 +279,15 @@ namespace x360ce.App.DInput
 			return getState(place, out state) == 0;
 		}
 
-		/// <summary>The product number of the controller in this place, or 0 when there is none or the library cannot say.</summary>
+		/// <summary>Which controller is in this place, or the default when there is none or the library cannot say.</summary>
 		/// <remarks>Called by the places reader, under <see cref="LoadLock"/>, for a place that answered as connected.</remarks>
-		static ushort ProductOf(int place)
+		static PlaceIdentity IdentityOf(int place)
 		{
 			var capabilities = _GetCapabilitiesEx;
 			RawCapabilitiesEx caps;
-			return capabilities != null && capabilities(1, place, 0, out caps) == 0 ? caps.ProductId : (ushort)0;
+			return capabilities != null && capabilities(1, place, 0, out caps) == 0
+				? new PlaceIdentity { Product = caps.ProductId, Version = caps.VersionNumber }
+				: default(PlaceIdentity);
 		}
 
 		/// <summary>Sends vibration to a real controller in this place. Places count from zero.</summary>
@@ -332,8 +344,8 @@ namespace x360ce.App.DInput
 		/// <summary>What the reader read last: reserved here, written by the reader, copied by the asker once it has come back.</summary>
 		static readonly bool[] PlacesRead = new bool[4];
 
-		/// <summary>The product number of the controller in each place the reader found one in, written with <see cref="PlacesRead"/>; 0 for none or not known.</summary>
-		static readonly ushort[] ProductsRead = new ushort[4];
+		/// <summary>Which controller is in each place the reader found one in, written with <see cref="PlacesRead"/>.</summary>
+		static readonly PlaceIdentity[] IdentitiesRead = new PlaceIdentity[4];
 
 		/// <summary>The thread the places are read on, made on the first question.</summary>
 		static Thread _placesReader;
@@ -359,9 +371,9 @@ namespace x360ce.App.DInput
 			return ReadPlaces(places, null, limit);
 		}
 
-		/// <summary>The same, and says which controller is in each place by its product number.</summary>
-		/// <param name="products">Four numbers, or null: 0 for a place with no controller, or when the library cannot say.</param>
-		public static bool ReadPlaces(bool[] places, ushort[] products, TimeSpan limit)
+		/// <summary>The same, and says which controller is in each place.</summary>
+		/// <param name="identities">Four, or null: the default for a place with no controller, or when the library cannot say.</param>
+		public static bool ReadPlaces(bool[] places, PlaceIdentity[] identities, TimeSpan limit)
 		{
 			// One limit for the whole question: time spent behind another question counts against it.
 			var started = Environment.TickCount;
@@ -390,8 +402,8 @@ namespace x360ce.App.DInput
 				if (_placesLoadFault != null)
 					return false;
 				Array.Copy(PlacesRead, places, PlacesRead.Length);
-				if (products != null)
-					Array.Copy(ProductsRead, products, ProductsRead.Length);
+				if (identities != null)
+					Array.Copy(IdentitiesRead, identities, IdentitiesRead.Length);
 				return true;
 			}
 			finally
@@ -417,7 +429,7 @@ namespace x360ce.App.DInput
 						for (var i = 0; i < PlacesRead.Length; i++)
 						{
 							PlacesRead[i] = IsConnected(i);
-							ProductsRead[i] = PlacesRead[i] ? ProductOf(i) : (ushort)0;
+							IdentitiesRead[i] = PlacesRead[i] ? IdentityOf(i) : default(PlaceIdentity);
 						}
 						_placesLoadFault = null;
 					}

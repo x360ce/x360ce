@@ -2,18 +2,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.App.DInput
 {
 	/// <summary>What has to happen, in order, to put controllers in the places somebody asked for.</summary>
 	/// <remarks>
 	/// XInput cannot be asked for a place. It gives one out when a device arrives, and the order of
-	/// arrival is the only lever there is. A virtual controller arrives with a hint, which is how many
-	/// of them are present: the first is given XInput 2, the second XInput 3, the third XInput 4, if
-	/// free. The fourth, and any controller with no hint, such as an Xbox One controller, is given the
-	/// first free place. So XInput 1 is reached last, by the fourth to arrive, and the arrivals that
-	/// belong to no wanted controller are made by temporary controllers that hold their place on the
-	/// way and are taken away before the end.
+	/// arrival is the only lever there is. A controller with no hint, such as an Xbox One controller
+	/// or a virtual one of x360ce’s own driver, is given the first free place. A virtual controller of
+	/// ViGEmBus arrives with a hint, which is how many of them are present: the first is given
+	/// XInput 2, the second XInput 3, the third XInput 4, if free, and the fourth the first free place.
+	/// So there XInput 1 is reached last. The arrivals that belong to no wanted controller are made by
+	/// temporary controllers that hold their place on the way and are taken away before the end.
 	///
 	/// Everything that holds a place is taken away first, then the arrivals are made one at a time in
 	/// an order found by searching that rule, with the fewest temporary controllers. A real controller
@@ -56,7 +57,7 @@ namespace x360ce.App.DInput
 
 			/// <summary>What this acts on, in words: the tab and what is mapped to it for a virtual controller of ours.</summary>
 			/// <remarks>
-			/// Every virtual controller is an Xbox 360 Controller for Windows, so its own name made every
+			/// All virtual controllers of a driver have the same name, so its own name made every
 			/// step about one read like every other, and a report about one could not be told from a
 			/// report about the next.
 			/// </remarks>
@@ -116,13 +117,18 @@ namespace x360ce.App.DInput
 				var name = byId.TryGetValue(hardware, out hardwareInfo) && !string.IsNullOrEmpty(hardwareInfo.Description)
 					? hardwareInfo.Description
 					: device.Description;
+				var driver = VirtualDriverInstaller.DriverOf(device, byId);
+				var isOurs = VirtualDriverInstaller.IsOneOfOurs(device, byId);
+				var pad = PadHolding(place);
 				var entry = new Entry
 				{
 					HardwareId = hardware,
-					Name = name,
+					// Windows calls one of x360ce’s own driver a “Virtual HID Framework (VHF) HID device”.
+					Name = driver == null ? name : driver.ControllerName,
 					IsVirtual = VirtualDriverInstaller.IsVirtualPad(device, byId),
-					IsOurs = VirtualDriverInstaller.IsOneOfOurs(device, byId),
-					Pad = PadHolding(place),
+					IsOurs = isOurs,
+					Driver = isOurs && pad > 0 ? DriverFor(pad) : driver,
+					Pad = pad,
 					Place = place,
 				};
 				if (!entry.TakesNoPart)
@@ -140,16 +146,26 @@ namespace x360ce.App.DInput
 			var game = SettingsManager.ActiveGame;
 			for (var pad = 1; pad <= 4; pad++)
 				if (DInputHelper.WantsVirtual(game, (uint)pad) && !entries.Any(x => x.IsOurs && x.Pad == pad))
+				{
+					var driver = DriverFor(pad);
 					entries.Add(new Entry
 					{
 						HardwareId = "Controller " + pad,
-						Name = "Xbox 360 Controller for Windows",
+						Name = driver == null ? "" : driver.ControllerName,
 						IsVirtual = true,
 						IsOurs = true,
+						Driver = driver,
 						Pad = pad,
 						Waiting = true,
 					});
+				}
 			return entries;
+		}
+
+		/// <summary>The driver that makes this tab’s controller the next time, or null when none is installed.</summary>
+		static IVirtualDriver DriverFor(int pad)
+		{
+			return VirtualDrivers.For(SettingsManager.Options.GetVirtualDriver(pad - 1));
 		}
 
 		/// <summary>The product names of the devices mapped to this controller tab for the current game.</summary>
@@ -199,6 +215,8 @@ namespace x360ce.App.DInput
 			/// it does nothing, because this program is not holding it.
 			/// </remarks>
 			public bool IsOurs;
+			/// <summary>The driver that made it, or for one of ours the driver that makes it the next time. Null for a real controller, and when there is none.</summary>
+			public IVirtualDriver Driver;
 			/// <summary>Which controller tab made it, one to four, or zero when it is not ours.</summary>
 			/// <remarks>
 			/// A controller of ours belongs to a tab, and that is what carries its mappings. Which place it
@@ -253,6 +271,9 @@ namespace x360ce.App.DInput
 
 		/// <summary>Why the plan cannot be carried out, or null when it can.</summary>
 		public string Refusal;
+
+		/// <summary>The driver that makes the temporary controllers: that of the first virtual controller. Null when there is none, and so no temporary controller.</summary>
+		public IVirtualDriver DecoyDriver;
 
 		/// <summary>Whether anything in the plan needs Administrator.</summary>
 		public bool NeedsElevation
@@ -314,11 +335,25 @@ namespace x360ce.App.DInput
 			{
 				plan.Refusal = string.Format(
 					"{0} is a virtual controller this program did not make, so it cannot be moved out of "
-					+ "the way. Remove it with Remove Leftover Pads on the Devices page, then try again.",
-					strays[0].Name);
+					+ "the way. {1}, then try again.", strays[0].Name,
+					// One of x360ce’s own driver is never left behind.
+					strays[0].Driver != null && strays[0].Driver == VirtualDrivers.X360ce
+						? "Close the program that made it"
+						: "Remove it with Remove Leftover Pads on the Devices page");
 				return plan;
 			}
-			var moves = Arrivals(wanted.Take(PlaceCount).ToList());
+			// Said before a real controller is switched off for one that nothing can make.
+			var undriven = wanted.FirstOrDefault(x => x.IsVirtual && x.IsOurs && x.Driver == null);
+			if (undriven != null)
+			{
+				plan.Refusal = string.Format(
+					"No driver is installed that can make the virtual controller of Controller {0}. "
+					+ "Install it on the Issues tab, then try again.", undriven.Pad);
+				return plan;
+			}
+			var top = wanted.Take(PlaceCount).ToList();
+			plan.DecoyDriver = top.Select(x => x.Driver).FirstOrDefault(x => x != null);
+			var moves = Arrivals(top, plan.DecoyDriver != null && plan.DecoyDriver.ArrivesWithHint);
 			if (moves == null)
 			{
 				plan.Refusal = "No order of arrivals, with temporary controllers holding places on the way, puts them there.";
@@ -391,6 +426,8 @@ namespace x360ce.App.DInput
 		{
 			/// <summary>What holds each place: -1 free, a wanted controller's position, or <see cref="DecoyTag"/> plus a temporary one's number.</summary>
 			public int[] Held = { -1, -1, -1, -1 };
+			/// <summary>Whether the temporary controllers arrive with a hint.</summary>
+			public bool DecoysHinted;
 			/// <summary>How many controllers that arrive with a hint are here.</summary>
 			public int Hinted;
 			/// <summary>A bit for each wanted controller that has arrived.</summary>
@@ -423,12 +460,14 @@ namespace x360ce.App.DInput
 				return place;
 			}
 
+			/// <summary>Takes a temporary controller away.</summary>
 			public void Leave(int tag)
 			{
 				var place = Array.IndexOf(Held, tag);
 				if (place >= 0)
 					Held[place] = -1;
-				Hinted--;
+				if (DecoysHinted)
+					Hinted--;
 			}
 
 			public string Key()
@@ -442,13 +481,13 @@ namespace x360ce.App.DInput
 		/// Tried with no temporary controller, then with more moves each time. A wanted controller that would land
 		/// anywhere but its own place is never let arrive, since nothing moves it afterwards.
 		/// </remarks>
-		static List<Move> Arrivals(IList<Entry> top)
+		static List<Move> Arrivals(IList<Entry> top, bool decoysHinted)
 		{
 			var arrivals = top.Count(x => !x.Free);
 			for (var limit = arrivals; limit <= arrivals + 2 * MaxDecoys; limit++)
 			{
 				var path = new List<Move>();
-				if (Extend(top, new Ladder(), limit, path, new Dictionary<string, int>()))
+				if (Extend(top, new Ladder { DecoysHinted = decoysHinted }, limit, path, new Dictionary<string, int>()))
 					return path;
 			}
 			return null;
@@ -471,7 +510,7 @@ namespace x360ce.App.DInput
 				if ((now.Arrived & (1 << i)) != 0 || top[i].Free)
 					continue;
 				var next = now.Copy();
-				var place = next.Arrive(i, top[i].IsVirtual);
+				var place = next.Arrive(i, top[i].Driver != null && top[i].Driver.ArrivesWithHint);
 				if (place != i)
 					continue;
 				next.Arrived |= 1 << i;
@@ -484,7 +523,7 @@ namespace x360ce.App.DInput
 			{
 				var next = now.Copy();
 				var number = next.DecoyMade++;
-				var place = next.Arrive(DecoyTag + number, true);
+				var place = next.Arrive(DecoyTag + number, next.DecoysHinted);
 				next.DecoyOn |= 1 << number;
 				path.Add(new Move { Decoy = number + 1, Place = place });
 				if (Extend(top, next, left - 1, path, failed))

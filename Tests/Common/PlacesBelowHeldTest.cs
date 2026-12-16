@@ -1,17 +1,14 @@
-// @under-test: App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs, App.v4/ViGEm/Client/ViGEmClient.x360ce.cs, App.v4/Common/DInput/VirtualError.cs
+// @under-test: App.v4/Common/DInput/DInputHelper.Step5.VirtualDevices.cs, App.v4/Common/DInput/VirtualError.cs
 // @area: devices   @layer: unit
-using JocysCom.ClassLibrary.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
-using Nefarius.ViGEm.Client.Targets;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
-using System.Runtime.Serialization;
 using System.Threading;
 using x360ce.App;
 using x360ce.App.DInput;
-using static x360ce.Tests.BusRefusalFixtures;
+using static x360ce.Tests.LogFixtures;
 using static x360ce.Tests.StandInXInputFixtures;
 
 namespace x360ce.Tests
@@ -20,8 +17,8 @@ namespace x360ce.Tests
 	/// <remarks>
 	/// Windows gives a new controller the lowest free place, so with Controller 1 unused, Controller 2's controller landed in
 	/// XInput 1, was taken away again and waited for good. Here Windows' XInput is the stand-in one, and every controller made
-	/// is put in the lowest free place, as measured with ViGEmBus on Windows 11, unless a test puts a temporary one elsewhere.
-	/// The bus is a client with nothing native behind it.
+	/// is put in the lowest free place, as measured on Windows 11 with both drivers, unless a test puts a temporary one
+	/// elsewhere.
 	/// </remarks>
 	[TestClass]
 	public class PlacesBelowHeldTest
@@ -53,129 +50,27 @@ namespace x360ce.Tests
 			CollectionAssert.AreEqual(new int[0], DInputHelper.PlacesToHold(Places(1, 2, 3), 0), "Controller 1 with every other place taken.");
 		}
 
-		/// <summary>A controller with nothing native behind it, which Windows puts in the lowest free place, as it does a new controller.</summary>
-		/// <remarks>The temporary ones a plug makes come from <see cref="MakeTemporary"/>, and <see cref="PutAt"/> and <see cref="Refusal"/> apply to them only.</remarks>
-		internal class PlacedPad : Xbox360Controller
-		{
-			PlacedPad(ViGEmClient client) : base(client) { }
-
-			/// <summary>Every temporary one made since the test began, in order.</summary>
-			public static readonly List<PlacedPad> Made = new List<PlacedPad>();
-			/// <summary>Where the next temporary one is put, or -1 for the lowest free place.</summary>
-			public static int PutAt = -1;
-			/// <summary>What the bus answers a new temporary one: VIGEM_ERROR_NONE when it takes it.</summary>
-			public static VIGEM_ERROR Refusal = VIGEM_ERROR.VIGEM_ERROR_NONE;
-
-			public bool Temporary;
-			public int Place = -1;
-			public bool Attached;
-			public bool Freed;
-			public int ConnectsAsked;
-
-			/// <summary>A tab's own controller.</summary>
-			public static PlacedPad Make()
-			{
-				var pad = (PlacedPad)FormatterServices.GetUninitializedObject(typeof(PlacedPad));
-				GC.SuppressFinalize(pad);
-				typeof(Xbox360Controller).GetProperty(nameof(Xbox360Controller.RumbleError)).SetValue(pad, VIGEM_ERROR.VIGEM_ERROR_NONE);
-				return pad;
-			}
-
-			/// <summary>A temporary controller, as <see cref="ViGEmClient.NewTemporary"/> makes one.</summary>
-			public static Xbox360Controller MakeTemporary(ViGEmClient client)
-			{
-				var pad = Make();
-				pad.Temporary = true;
-				lock (Made)
-					Made.Add(pad);
-				return pad;
-			}
-
-			public override void Connect()
-			{
-				ConnectsAsked++;
-				if (Temporary && Refusal != VIGEM_ERROR.VIGEM_ERROR_NONE)
-					throw new ViGEmException(Refusal);
-				var taken = Volatile.Read(ref Taken);
-				var place = Temporary ? PutAt : -1;
-				for (var i = 0; place < 0 && i < 4; i++)
-					if ((taken & (1 << i)) == 0)
-						place = i;
-				Place = place;
-				Attached = true;
-				Volatile.Write(ref Taken, taken | (1 << place));
-			}
-
-			public override void Disconnect()
-			{
-				if (!Attached)
-					return;
-				Attached = false;
-				Volatile.Write(ref Taken, Volatile.Read(ref Taken) & ~(1 << Place));
-			}
-
-			public override void SetToRest()
-			{
-			}
-
-			protected override void Dispose(bool disposing)
-			{
-				// Nothing native to free.
-				Freed = true;
-			}
-		}
-
-		/// <summary>One plug of this pad's controller on a stand-in bus, with temporary controllers made by <see cref="PlacedPad.MakeTemporary"/>.</summary>
-		static VirtualError Plug(DInputHelper helper, uint pad, PlacedPad own, out List<KeyValuePair<string, System.Diagnostics.TraceLevel>> log)
+		/// <summary>Plugs in this pad’s controller once, on the stand-in XInput.</summary>
+		/// <param name="taken">The places taken before, one bit each.</param>
+		/// <param name="takenAfter">The places taken after, one bit each.</param>
+		static VirtualError Plug(DInputHelper helper, uint pad, FakeDriver driver, int taken, out int takenAfter, out List<KeyValuePair<string, TraceLevel>> log)
 		{
 			var result = VirtualError.Other;
-			var client = RefusedRemovalTest.Client();
-			var current = ViGEmClient.Current;
-			var readMachine = XInputPlaces.ReadMachine;
-			var newTemporary = ViGEmClient.NewTemporary;
-			client.Targets[pad - 1] = own;
-			ViGEmClient.Current = client;
-			ViGEmClient.NewTemporary = PlacedPad.MakeTemporary;
-			// No device tree to read: the controller that appears is not looked for by name.
-			XInputPlaces.ReadMachine = () => new DeviceInfo[0];
-			try
+			var after = -1;
+			log = Logged(() => WithStandInXInput(() => VirtualPadFixtures.WithDriver(driver, () =>
 			{
-				log = Logged(() => result = helper.EnableFeeding(pad));
-			}
-			finally
-			{
-				ViGEmClient.Current = current;
-				ViGEmClient.NewTemporary = newTemporary;
-				XInputPlaces.ReadMachine = readMachine;
-			}
+				Volatile.Write(ref Taken, taken);
+				result = helper.EnableFeeding(pad);
+				after = Volatile.Read(ref Taken);
+			})));
+			takenAfter = after;
 			return result;
 		}
 
-		/// <summary>Runs the action on the stand-in XInput with no temporary controller made yet, and every one put back as it was after.</summary>
-		static void OnStandIn(Action action)
+		static void AssertAllTakenAway(FakeDriver driver, string what)
 		{
-			lock (PlacedPad.Made)
-				PlacedPad.Made.Clear();
-			PlacedPad.PutAt = -1;
-			PlacedPad.Refusal = VIGEM_ERROR.VIGEM_ERROR_NONE;
-			try
-			{
-				RefusedRemovalTest.Faults(() => WithStandInXInput(action));
-			}
-			finally
-			{
-				PlacedPad.PutAt = -1;
-				PlacedPad.Refusal = VIGEM_ERROR.VIGEM_ERROR_NONE;
-			}
-		}
-
-		static void AssertAllTakenAway(string what)
-		{
-			foreach (var filler in PlacedPad.Made)
-			{
-				Assert.IsFalse(filler.Attached, what + ": a temporary controller is left on the bus, in XInput " + (filler.Place + 1) + ".");
-				Assert.IsTrue(filler.Freed, what + ": a temporary controller was not freed.");
-			}
+			foreach (var filler in driver.Temporary)
+				Assert.IsTrue(filler.IsDisposed, what + ": a temporary controller is left, in XInput " + (filler.Place + 1) + ".");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
@@ -183,21 +78,17 @@ namespace x360ce.Tests
 		public void Pad_2_alone_is_made_in_its_own_place()
 		{
 			var helper = new DInputHelper();
-			var own = PlacedPad.Make();
-			var result = VirtualError.Other;
-			var log = new List<KeyValuePair<string, System.Diagnostics.TraceLevel>>();
-			var takenAfter = -1;
-			OnStandIn(() =>
-			{
-				result = Plug(helper, 2, own, out log);
-				takenAfter = Volatile.Read(ref Taken);
-			});
-			Assert.AreEqual(VirtualError.None, result, "Controller 2 was not made in its own place.");
-			Assert.AreEqual(1, own.Place, "Controller 2's controller is not in XInput 2.");
+			var driver = LowestFree();
+			int takenAfter;
+			List<KeyValuePair<string, TraceLevel>> log;
+			Assert.AreEqual(VirtualError.None, Plug(helper, 2, driver, 0, out takenAfter, out log), "Controller 2 was not made in its own place.");
+			Assert.AreEqual(1, driver.Own.Length, "Controller 2's controller was not made once.");
+			Assert.AreEqual(1, driver.Own[0].Place, "Controller 2's controller is not in XInput 2.");
+			Assert.AreSame(driver.Own[0], helper.Pads[1], "Controller 2's controller is not the one that is fed.");
 			Assert.AreEqual(1, helper.XiPlaceForPad[1], "Controller 2's place is not noted as XInput 2.");
-			Assert.AreEqual(1, own.ConnectsAsked, "Controller 2's controller was not made once.");
-			CollectionAssert.AreEqual(new[] { 0 }, PlacedPad.Made.Select(x => x.Place).ToArray(), "XInput 1 was not held by one temporary controller.");
-			AssertAllTakenAway("Controller 2");
+			CollectionAssert.AreEqual(new[] { 0, 2 }, driver.Asked, "The driver was not asked for a temporary controller, and then for Controller 2's.");
+			CollectionAssert.AreEqual(new[] { 0 }, driver.Temporary.Select(x => x.Place).ToArray(), "XInput 1 was not held by one temporary controller.");
+			AssertAllTakenAway(driver, "Controller 2");
 			Assert.AreEqual(1 << 1, takenAfter, "The places are not Controller 2's own alone: the temporary controller's is still taken.");
 			Assert.AreEqual(-1, helper._misplacedWith[1], "Controller 2 is held back.");
 			Assert.IsTrue(log.Any(x => x.Key.Contains("Controller 2") && x.Key.Contains("temporary controller")),
@@ -208,17 +99,11 @@ namespace x360ce.Tests
 		[Description("Controller 2 with a real controller in XInput 1 is made with no temporary controller")]
 		public void Pad_2_after_a_real_controller_needs_no_temporary_controller()
 		{
-			var helper = new DInputHelper();
-			var own = PlacedPad.Make();
-			var result = VirtualError.Other;
-			List<KeyValuePair<string, System.Diagnostics.TraceLevel>> log = null;
-			OnStandIn(() =>
-			{
-				Volatile.Write(ref Taken, 1 << 0);
-				result = Plug(helper, 2, own, out log);
-			});
-			Assert.AreEqual(VirtualError.None, result);
-			Assert.AreEqual(0, PlacedPad.Made.Count, "A temporary controller was made though XInput 1 was taken.");
+			var driver = LowestFree();
+			int takenAfter;
+			List<KeyValuePair<string, TraceLevel>> log;
+			Assert.AreEqual(VirtualError.None, Plug(new DInputHelper(), 2, driver, 1 << 0, out takenAfter, out log));
+			Assert.AreEqual(0, driver.Temporary.Length, "A temporary controller was made though XInput 1 was taken.");
 			Assert.IsFalse(log.Any(x => x.Key.Contains("temporary controller")), "A temporary controller is named in the log though none was made.");
 		}
 
@@ -226,21 +111,13 @@ namespace x360ce.Tests
 		[Description("Controller 4 with only XInput 2 taken holds XInput 1 and then XInput 3, and is made in XInput 4")]
 		public void Pad_4_holds_each_free_place_below_lowest_first()
 		{
-			var helper = new DInputHelper();
-			var own = PlacedPad.Make();
-			var result = VirtualError.Other;
-			List<KeyValuePair<string, System.Diagnostics.TraceLevel>> log;
-			var takenAfter = -1;
-			OnStandIn(() =>
-			{
-				Volatile.Write(ref Taken, 1 << 1);
-				result = Plug(helper, 4, own, out log);
-				takenAfter = Volatile.Read(ref Taken);
-			});
-			Assert.AreEqual(VirtualError.None, result, "Controller 4 was not made in its own place.");
-			Assert.AreEqual(3, own.Place, "Controller 4's controller is not in XInput 4.");
-			CollectionAssert.AreEqual(new[] { 0, 2 }, PlacedPad.Made.Select(x => x.Place).ToArray(), "The free places were not held lowest first.");
-			AssertAllTakenAway("Controller 4");
+			var driver = LowestFree();
+			int takenAfter;
+			List<KeyValuePair<string, TraceLevel>> log;
+			Assert.AreEqual(VirtualError.None, Plug(new DInputHelper(), 4, driver, 1 << 1, out takenAfter, out log), "Controller 4 was not made in its own place.");
+			Assert.AreEqual(3, driver.Own[0].Place, "Controller 4's controller is not in XInput 4.");
+			CollectionAssert.AreEqual(new[] { 0, 2 }, driver.Temporary.Select(x => x.Place).ToArray(), "The free places were not held lowest first.");
+			AssertAllTakenAway(driver, "Controller 4");
 			Assert.AreEqual((1 << 1) | (1 << 3), takenAfter, "The places are not as they were, with Controller 4's own added.");
 		}
 
@@ -249,39 +126,72 @@ namespace x360ce.Tests
 		public void A_temporary_controller_in_the_own_place_holds_the_pad_back()
 		{
 			var helper = new DInputHelper();
-			var own = PlacedPad.Make();
-			var result = VirtualError.None;
-			List<KeyValuePair<string, System.Diagnostics.TraceLevel>> log;
-			OnStandIn(() =>
-			{
-				PlacedPad.PutAt = 1;
-				result = Plug(helper, 2, own, out log);
-			});
-			Assert.AreEqual(VirtualError.PlaceWrong, result, "A temporary controller in Controller 2's place was not said as its place not given.");
-			Assert.AreEqual(0, own.ConnectsAsked, "Controller 2's controller was made though it could not reach its place.");
-			AssertAllTakenAway("Controller 2");
+			var driver = LowestFree(1);
+			int takenAfter;
+			List<KeyValuePair<string, TraceLevel>> log;
+			Assert.AreEqual(VirtualError.PlaceWrong, Plug(helper, 2, driver, 0, out takenAfter, out log),
+				"A temporary controller in Controller 2's place was not said as its place not given.");
+			Assert.AreEqual(0, driver.Own.Length, "Controller 2's controller was made though it could not reach its place.");
+			AssertAllTakenAway(driver, "Controller 2");
+			Assert.AreEqual(0, takenAfter, "The places are not as they were.");
 			Assert.AreEqual(VirtualError.PlaceWrong, helper.HeldAs(1), "Controller 2 is not held back until the places change.");
 			Assert.AreEqual(0, helper._misplacedWith[1], "Controller 2 waits for other places than the ones it found.");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A temporary controller the bus refuses ends the plug as a refusal, with nothing made and the bus's answer kept")]
+		[Description("A temporary controller the driver refuses ends the plug as a refusal, with nothing made and the driver’s answer kept")]
 		public void A_refused_temporary_controller_makes_nothing()
 		{
 			var helper = new DInputHelper();
-			var own = PlacedPad.Make();
-			var result = VirtualError.None;
-			List<KeyValuePair<string, System.Diagnostics.TraceLevel>> log;
-			OnStandIn(() =>
-			{
-				PlacedPad.Refusal = VIGEM_ERROR.VIGEM_ERROR_BUS_ACCESS_FAILED;
-				result = Plug(helper, 3, own, out log);
-			});
-			Assert.AreEqual(VirtualError.Other, result);
-			Assert.AreEqual(VIGEM_ERROR.VIGEM_ERROR_BUS_ACCESS_FAILED, helper.BusErrors[2], "The bus's answer is not kept for the Issues tab.");
-			Assert.AreEqual(0, own.ConnectsAsked, "Controller 3's controller was made with the places below it free.");
-			Assert.IsTrue(PlacedPad.Made.All(x => x.Freed), "A refused temporary controller was not freed.");
+			var driver = LowestFree();
+			driver.Refusal = VirtualError.Other;
+			driver.Answer = "Insufficient system resources (1450)";
+			int takenAfter;
+			List<KeyValuePair<string, TraceLevel>> log;
+			Assert.AreEqual(VirtualError.Other, Plug(helper, 3, driver, 0, out takenAfter, out log));
+			Assert.AreEqual(driver.Answer, helper.DriverAnswers[2], "The driver’s answer is not kept for the Issues tab.");
+			CollectionAssert.AreEqual(new[] { 0 }, driver.Asked, "Controller 3's controller was asked for with the places below it free.");
+			Assert.AreEqual(1, log.Count(x => x.Key.Contains(driver.Answer) && x.Value == TraceLevel.Warning), "The refusal is not in the log once.");
 			Assert.AreEqual(-1, helper._misplacedWith[2], "A refusal holds the pad back, so it is not tried again after the plug wait.");
+		}
+
+		[TestMethod, TestCategory("devices"), TestCategory("critical")]
+		[Description("A controller with a version number of its own is found where XInput shows the number, though another controller arrives lower in the same moment")]
+		public void A_controller_with_its_own_number_is_found_by_it()
+		{
+			var helper = new DInputHelper();
+			const ushort own = 0x3602;
+			// XInput 1 is taken. Controller 2's controller arrives in XInput 2, and one of another program in XInput 3 and 4.
+			var driver = new FakeDriver
+			{
+				Plugged = pad =>
+				{
+					pad.Version = own;
+					for (var place = 1; place < 4; place++)
+						Products[place] = DInputHelper.VirtualProduct;
+					Versions[1] = own;
+					Versions[2] = Versions[3] = 0x0110;
+					Volatile.Write(ref Taken, 0xF);
+				}
+			};
+			int takenAfter;
+			List<KeyValuePair<string, TraceLevel>> log;
+			Assert.AreEqual(VirtualError.None, Plug(helper, 2, driver, 1 << 0, out takenAfter, out log), "The controller was not found by its number.");
+			Assert.AreEqual(1, helper.XiPlaceForPad[1]);
+			// The other way round: its number shows in XInput 3, and the controller of another program fills XInput 2.
+			var elsewhere = new DInputHelper();
+			driver.Plugged = pad =>
+			{
+				pad.Version = own;
+				for (var place = 1; place < 3; place++)
+					Products[place] = DInputHelper.VirtualProduct;
+				Versions[1] = 0x0110;
+				Versions[2] = own;
+				Volatile.Write(ref Taken, 0x7);
+			};
+			Assert.AreEqual(VirtualError.PlaceWrong, Plug(elsewhere, 2, driver, 1 << 0, out takenAfter, out log),
+				"Another program’s controller in XInput 2 was taken for Controller 2’s own.");
+			Assert.AreEqual(2, elsewhere.MisplacedIn[1], "Where Windows put the controller is not noted.");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]

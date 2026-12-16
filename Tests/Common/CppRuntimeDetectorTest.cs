@@ -1,9 +1,7 @@
-// @under-test: App.v4/Issues/CppRuntimeDetector.cs, App.v4/Issues/CppX64RuntimeInstallIssue.cs, App.v4/Issues/CppX86RuntimeInstallIssue.cs, App.v4/ViGEm/Client/ViGEmClient.x360ce.cs
+// @under-test: App.v4/Issues/CppRuntimeDetector.cs, App.v4/Issues/CppX64RuntimeInstallIssue.cs, App.v4/Issues/CppX86RuntimeInstallIssue.cs
 // @area: diagnostics   @layer: unit
 using JocysCom.ClassLibrary.Controls.IssuesControl;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
-using System.Reflection;
 using x360ce.App.Issues;
 
 namespace x360ce.Tests
@@ -96,27 +94,6 @@ namespace x360ce.Tests
 		public void The_installer_runs_passively_without_restarting()
 		{
 			Assert.AreEqual("/install /passive /norestart", CppRuntimeDetector.InstallArguments);
-		}
-
-		[TestMethod, TestCategory("diagnostics"), TestCategory("critical")]
-		[Description("After a successful install the virtual bus asks about the runtime again instead of keeping its first answer")]
-		public void The_bus_forgets_its_runtime_answer()
-		{
-			var field = typeof(ViGEmClient).GetField(nameof(ViGEmClient._Runtime), BindingFlags.NonPublic | BindingFlags.Static);
-			Assert.IsNotNull(field, "The runtime answer is no longer where this test looks for it.");
-			var missing = typeof(ViGEmClient).GetField(nameof(ViGEmClient.RuntimeMissing), BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
-			var unknown = typeof(ViGEmClient).GetField(nameof(ViGEmClient.RuntimeUnknown), BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
-			var before = field.GetValue(null);
-			try
-			{
-				field.SetValue(null, missing);
-				ViGEmClient.ForgetRuntimeInstalled();
-				Assert.AreEqual(unknown, field.GetValue(null), "The bus kept its answer, so a runtime installed now stays unseen until the program restarts.");
-			}
-			finally
-			{
-				field.SetValue(null, before);
-			}
 		}
 
 		[TestMethod, TestCategory("diagnostics")]

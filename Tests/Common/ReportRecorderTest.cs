@@ -157,8 +157,8 @@ namespace x360ce.Tests
 			var g = new Gamepad { Buttons = GamepadButtonFlags.A | GamepadButtonFlags.Start, LeftThumbX = 4078, RightThumbY = -32768, RightTrigger = 255 };
 			recorder.PadOutput(0, true, g, now);
 			recorder.PadOutput(0, true, g, now);
-			recorder.PadFeed(0, 1, VirtualError.None, 0, now);
-			recorder.PadFeed(1, 0, VirtualError.PlaceTaken, -1, now);
+			recorder.PadFeed(0, true, VirtualError.None, 0, now);
+			recorder.PadFeed(1, false, VirtualError.PlaceTaken, -1, now);
 			recorder.GameForce(0, 200, 50, now);
 			recorder.GameForce(0, 200, 50, now);
 			var lines = Finish(recorder);

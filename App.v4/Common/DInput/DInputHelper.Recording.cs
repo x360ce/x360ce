@@ -51,8 +51,7 @@ namespace x360ce.App.DInput
 				if (recording.Has(RecordParts.Output))
 				{
 					recording.PadOutput(i, CombinedXiConencted[i], CombinedXiStates[i].Gamepad, now);
-					var feeding = FeedingState[i];
-					recording.PadFeed(i, feeding.HasValue ? (feeding.Value ? 1 : 0) : -1, VirtualErrors[i], XiPlaceForPad[i], now);
+					recording.PadFeed(i, IsPluggedIn(i), VirtualErrors[i], XiPlaceForPad[i], now);
 					// Read back from the place Windows gave the controller, which need not be its number: a real
 					// controller holding an earlier place would be recorded as this one.
 					var place = XiPlaceForPad[i];

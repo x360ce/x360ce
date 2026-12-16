@@ -7,7 +7,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 using x360ce.App.DInput;
-using static x360ce.Tests.BusRefusalFixtures;
+using static x360ce.Tests.LogFixtures;
 using static x360ce.Tests.XInputPlacesNotAnsweringTest;
 
 namespace x360ce.Tests
@@ -348,6 +348,37 @@ namespace x360ce.Tests
 			Assert.AreEqual(1, Ui.Count(read, "OccupiedPlaces("), "A read asks XInput which places are taken more than once, or not at all.");
 			Assert.IsTrue(read.IndexOf("OccupiedPlaces(") < read.IndexOf("ReadMachine()"),
 				"The places are asked only once the device tree is read, so a tree that cannot be read leaves XInput never loaded.");
+		}
+
+		[TestMethod, TestCategory("devices"), TestCategory("critical")]
+		[Description("The place a new controller arrives in is not claimed as well by the note of the one it replaced")]
+		public void The_old_controllers_note_does_not_claim_the_new_ones_place()
+		{
+			// Windows still lists a controller that was just taken away. Its note pointing at the place the new one arrived in
+			// made two claims on one place, and then neither controller was shown in it.
+			var notes = XInputPlaces.OursByHardware;
+			const string old = @"XInputPlacesCacheTest\Old";
+			const string fresh = @"XInputPlacesCacheTest\New";
+			const string other = @"XInputPlacesCacheTest\Other";
+			try
+			{
+				XInputPlaces.Remember(other, 2);
+				XInputPlaces.Remember(old, 1);
+				XInputPlaces.Remember(fresh, 1);
+				Assert.IsFalse(notes.ContainsKey(old), "The controller that was taken away still claims the place the new one arrived in.");
+				Assert.AreEqual(1, notes[fresh], "The new controller’s place is not noted.");
+				Assert.AreEqual(2, notes[other], "Another controller’s note was rubbed out.");
+				// One whose name could not be told apart still arrived there, so the note before it is out of date too.
+				XInputPlaces.Remember(null, 1);
+				Assert.IsFalse(notes.ContainsKey(fresh), "A controller no longer in a place still claims it.");
+				Assert.AreEqual(2, notes[other], "Another controller’s note was rubbed out.");
+			}
+			finally
+			{
+				XInputPlaces.Forget(old);
+				XInputPlaces.Forget(fresh);
+				XInputPlaces.Forget(other);
+			}
 		}
 	}
 }

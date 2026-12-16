@@ -3,7 +3,6 @@
 using JocysCom.ClassLibrary;
 using JocysCom.ClassLibrary.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
 using SharpDX.XInput;
 using System;
 using System.Collections.Generic;
@@ -23,7 +22,6 @@ namespace x360ce.Tests
 		UserGame _oldGame;
 		Func<DeviceInfo[]> _oldReadMachine;
 		bool _oldGetXInputStates;
-		ViGEmClient _oldClient;
 		readonly List<UserSetting> _rows = new List<UserSetting>();
 		readonly List<PadSetting> _settings = new List<PadSetting>();
 		readonly List<UserDevice> _devices = new List<UserDevice>();
@@ -37,10 +35,8 @@ namespace x360ce.Tests
 			_oldGame = SettingsManager.CurrentGame;
 			_oldReadMachine = XInputPlaces.ReadMachine;
 			_oldGetXInputStates = SettingsManager.Options.GetXInputStates;
-			_oldClient = ViGEmClient.Current;
 			XInputPlaces.ReadMachine = () => new DeviceInfo[0];
 			SettingsManager.Options.GetXInputStates = false;
-			ViGEmClient.Current = null;
 			XInputPlaces.Invalidate();
 			XInputPlaces.ReadIfStale();
 			DeviceRouting.Watch();
@@ -62,7 +58,6 @@ namespace x360ce.Tests
 				SettingsManager.UserDevices.Items.Remove(device);
 			SettingsManager.Options.GetXInputStates = _oldGetXInputStates;
 			XInputPlaces.ReadMachine = _oldReadMachine;
-			ViGEmClient.Current = _oldClient;
 			_helper.RawInput.Stop();
 		}
 

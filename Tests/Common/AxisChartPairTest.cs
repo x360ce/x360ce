@@ -3,7 +3,6 @@
 using JocysCom.ClassLibrary;
 using JocysCom.ClassLibrary.IO;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using Nefarius.ViGEm.Client;
 using SharpDX.DirectInput;
 using SharpDX.XInput;
 using System;
@@ -324,7 +323,6 @@ namespace x360ce.Tests
 			var oldGame = SettingsManager.CurrentGame;
 			var oldReadMachine = XInputPlaces.ReadMachine;
 			var oldGetStates = SettingsManager.Options.GetXInputStates;
-			var oldClient = ViGEmClient.Current;
 			var helper = new DInputHelper { UpdateDevicesEnabled = false };
 			var ud = TestControllerDevice.NewUserDevice();
 			ud.IsOnline = true;
@@ -342,9 +340,8 @@ namespace x360ce.Tests
 			SettingsManager.Current.NotifySettingsStatus = count => { };
 			try
 			{
-				// The place table is read from a stand-in machine, and no bus is reached: the game emulates nothing.
+				// The place table is read from a stand-in machine, and no driver is reached: the game emulates nothing.
 				XInputPlaces.ReadMachine = () => new DeviceInfo[0];
-				ViGEmClient.Current = null;
 				XInputPlaces.Invalidate();
 				XInputPlaces.ReadIfStale();
 				SettingsManager.Options.GetXInputStates = false;
@@ -444,7 +441,6 @@ namespace x360ce.Tests
 				SettingsManager.PadSettings.Items.Remove(ps);
 				SettingsManager.Options.GetXInputStates = oldGetStates;
 				XInputPlaces.ReadMachine = oldReadMachine;
-				ViGEmClient.Current = oldClient;
 				// No hub thread runs, so this lets go of what the passes gave the hub.
 				helper.RawInput.Stop();
 				Global.DHelper = oldHelper;

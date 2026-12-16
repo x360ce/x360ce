@@ -1,4 +1,4 @@
-﻿// @under-test: App.v4/Controls/OptionsUserControl.Designer.cs, App.v4/Controls/OptionsUpdateUserControl.Designer.cs, App.v4/Controls/OptionsPluginsUserControl.Designer.cs, App.v4/Controls/OptionsSettingsUserControl.Designer.cs, Engine/JocysCom/Mcp/AiAccessUserControl.Designer.cs
+﻿// @under-test: App.v4/Controls/OptionsUserControl.Designer.cs, App.v4/Controls/OptionsDriverUserControl.Designer.cs, App.v4/Controls/OptionsUpdateUserControl.Designer.cs, App.v4/Controls/OptionsPluginsUserControl.Designer.cs, App.v4/Controls/OptionsSettingsUserControl.Designer.cs, Engine/JocysCom/Mcp/AiAccessUserControl.Designer.cs
 // @area: options-layout   @layer: unit
 using JocysCom.ClassLibrary.Controls;
 using JocysCom.ClassLibrary.Controls.Themes;
@@ -45,17 +45,25 @@ namespace x360ce.Tests
 		static readonly double[] WidthFactors = { 1.0, 1.5 };
 
 		[TestMethod, TestCategory("options-layout"), TestCategory("smoke")]
-		[Description("Nothing a user reads, types in or clicks on the Virtual Device panel is painted over")]
+		[Description("Nothing a user reads, types in or clicks on the Virtual Device page is painted over, in the group of either driver or in Virtual Controllers")]
 		public void Virtual_device_controls_never_overlap()
 		{
-			foreach (var factor in WidthFactors)
+			// The caption and status of a driver, its three buttons, its note and its link; the polling rate and the driver of four controllers.
+			var groups = new Dictionary<string, int>
 			{
-				var boxes = MeasurePanel(nameof(OptionsUserControl.VirtualDeviceGroupBox), factor);
-				Assert.IsTrue(boxes.Count >= 9,
-					"Expected the whole Virtual Device panel, measured " + boxes.Count + " controls.");
-				AssertWhole(boxes, factor);
-				AssertNoOverlap(boxes, factor);
-			}
+				{ nameof(OptionsUserControl.X360ceDriverPanel), 8 },
+				{ nameof(OptionsUserControl.ViGEmBusDriverPanel), 8 },
+				{ nameof(OptionsUserControl.VirtualControllersGroupBox), 10 },
+			};
+			foreach (var factor in WidthFactors)
+				foreach (var group in groups)
+				{
+					var boxes = MeasurePanel(group.Key, factor);
+					Assert.IsTrue(boxes.Count >= group.Value,
+						"Expected the whole of " + group.Key + ", measured " + boxes.Count + " controls.");
+					AssertWhole(boxes, factor);
+					AssertNoOverlap(boxes, factor);
+				}
 		}
 
 		[TestMethod, TestCategory("options-layout"), TestCategory("smoke")]

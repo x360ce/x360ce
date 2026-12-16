@@ -1,0 +1,116 @@
+;
+; Setup file of the x360ce virtual controller driver.
+;
+; The driver sits as a filter on top of vhf.sys, the Virtual HID Framework of Windows, which makes the controllers.
+; Windows 11 has ready sections for such a filter; Windows 10 needs the same lines written out.
+;
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %Company%
+CatalogFile = x360ceVirtualPad.cat
+PnpLockdown = 1
+DriverVer = 12/15/2026,1.0.0.0
+
+[Manufacturer]
+%Company% = Devices, NTamd64.10.0...19041, NTamd64.10.0...22000
+
+[Devices.NTamd64.10.0...19041]
+%Device% = Windows10, Root\x360ceVirtualPad
+
+[Devices.NTamd64.10.0...22000]
+%Device% = Windows11, Root\x360ceVirtualPad
+
+; ---------------------------------------------------------------- Windows 11
+
+[Windows11.NT]
+Include   = wudfrd.inf, hidvhf.inf
+Needs     = WUDFRD_UpperFilter.NT, vhfservice.NT
+CopyFiles = DriverFiles
+
+[Windows11.NT.HW]
+Include = wudfrd.inf, hidvhf.inf
+Needs   = WUDFRD_UpperFilter.NT.HW, vhfservice.NT.HW
+AddReg  = DeviceSettings
+
+[Windows11.NT.Services]
+Include = wudfrd.inf, hidvhf.inf
+Needs   = WUDFRD_UpperFilter.NT.Services, vhfservice.NT.Services
+
+[Windows11.NT.Filters]
+Include = wudfrd.inf
+Needs   = WUDFRD_UpperFilter.NT.Filters
+
+[Windows11.NT.Wdf]
+UmdfService            = x360ceVirtualPad, DriverService
+UmdfServiceOrder       = x360ceVirtualPad
+UmdfHostProcessSharing = ProcessSharingDisabled
+UmdfHostPriority       = PriorityHigh
+
+; ------------------------------------------- Windows 10, version 2004 or newer
+
+[Windows10.NT]
+Include   = hidvhf.inf
+Needs     = vhfservice.NT
+CopyFiles = DriverFiles
+
+[Windows10.NT.HW]
+Include = hidvhf.inf
+Needs   = vhfservice.NT.HW
+AddReg  = DeviceSettings
+
+[Windows10.NT.Services]
+Include    = hidvhf.inf
+Needs      = vhfservice.NT.Services
+AddService = WUDFRd, 0x000001f8, FilterService
+
+[Windows10.NT.Filters]
+AddFilter = WUDFRd,, FilterPlace
+
+[Windows10.NT.Wdf]
+UmdfService            = x360ceVirtualPad, DriverService
+UmdfServiceOrder       = x360ceVirtualPad
+UmdfHostProcessSharing = ProcessSharingDisabled
+UmdfHostPriority       = PriorityHigh
+
+[FilterPlace]
+FilterPosition = Upper
+
+[FilterService]
+DisplayName   = %FilterService%
+ServiceType   = 1
+StartType     = 3
+ErrorControl  = 1
+ServiceBinary = %12%\WUDFRd.sys
+
+; ---------------------------------------------------------------------- Shared
+
+[DriverService]
+UmdfLibraryVersion = 2.15.0
+ServiceBinary      = %13%\x360ceVirtualPad.dll
+
+; Who may open the driver: Windows and administrators fully, the people signed in at this PC to read and write.
+; The last entry is the account that user-mode drivers run as, because the driver opens its own device.
+[DeviceSettings]
+HKR,, Security,, "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)(A;;GA;;;UD)"
+
+[DriverFiles]
+x360ceVirtualPad.dll
+
+[DestinationDirs]
+DriverFiles = 13
+
+[SourceDisksNames]
+1 = %Disk%
+
+[SourceDisksFiles]
+x360ceVirtualPad.dll = 1
+
+[Strings]
+Company       = "Jocys.com"
+Device        = "x360ce Virtual Controller Driver"
+Disk          = "x360ce Virtual Controller Driver"
+FilterService = "Windows Driver Foundation - User-mode Driver Framework Reflector"
+

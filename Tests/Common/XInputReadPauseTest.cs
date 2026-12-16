@@ -201,41 +201,31 @@ namespace x360ce.Tests
 			plugging[0] = underWay.Task;
 			var stopped = true;
 			long took = -1;
-			// No bus client, so letting go unplugs nothing.
-			var client = Nefarius.ViGEm.Client.ViGEmClient.Current;
-			Nefarius.ViGEm.Client.ViGEmClient.Current = null;
-			try
+			LogFixtures.Logged(() =>
 			{
-				BusRefusalFixtures.Logged(() =>
-				{
-					var watch = Stopwatch.StartNew();
-					stopped = helper.StopForReorder(TimeSpan.FromMilliseconds(300));
-					took = watch.ElapsedMilliseconds;
-				});
-				Assert.IsFalse(stopped, "The controllers were let go of while a plug was under way, so its controller can arrive after them.");
-				Assert.IsTrue(took >= 250 && took < 2000, "Putting controllers in order gave up after " + took + " ms, not after the 300 ms it was given.");
-				Assert.IsFalse(helper.Suspended, "Feeding the controllers is left stopped after putting them in order gave up.");
-				Assert.AreSame(underWay.Task, plugging[0], "The plug under way was forgotten.");
-				// Repair and removing leftover controllers let go through the same step, and the person is told why it did not.
-				var told = new List<string>();
-				EventHandler<DInputEventArgs> tell = (sender, e) => told.Add(e.Error.Message);
-				helper.StatesRetrieved += tell;
-				var released = true;
-				BusRefusalFixtures.Logged(() => released = helper.ReleaseForDeviceRemoval(TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(1)));
-				helper.StatesRetrieved -= tell;
-				Assert.IsFalse(released, "Repair or removal let go of the controllers while a plug was under way.");
-				Assert.AreEqual(1, told.Count, "The person is not told once why nothing was let go of.");
-				StringAssert.Contains(told[0], "XInput is not answering");
-				// It finishes while the order waits for it.
-				System.Threading.Tasks.Task.Delay(300).ContinueWith(x => underWay.SetResult(x360ce.App.VirtualError.None));
-				BusRefusalFixtures.Logged(() => stopped = helper.StopForReorder(TimeSpan.FromSeconds(5)));
-				Assert.IsTrue(stopped, "Putting controllers in order did not go ahead once the plug had finished.");
-				Assert.IsNull(plugging[0], "The finished plug was not taken in.");
-			}
-			finally
-			{
-				Nefarius.ViGEm.Client.ViGEmClient.Current = client;
-			}
+				var watch = Stopwatch.StartNew();
+				stopped = helper.StopForReorder(TimeSpan.FromMilliseconds(300));
+				took = watch.ElapsedMilliseconds;
+			});
+			Assert.IsFalse(stopped, "The controllers were let go of while a plug was under way, so its controller can arrive after them.");
+			Assert.IsTrue(took >= 250 && took < 2000, "Putting controllers in order gave up after " + took + " ms, not after the 300 ms it was given.");
+			Assert.IsFalse(helper.Suspended, "Feeding the controllers is left stopped after putting them in order gave up.");
+			Assert.AreSame(underWay.Task, plugging[0], "The plug under way was forgotten.");
+			// Repair and removing leftover controllers let go through the same step, and the person is told why it did not.
+			var told = new List<string>();
+			EventHandler<DInputEventArgs> tell = (sender, e) => told.Add(e.Error.Message);
+			helper.StatesRetrieved += tell;
+			var released = true;
+			LogFixtures.Logged(() => released = helper.ReleaseForDeviceRemoval(TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(1)));
+			helper.StatesRetrieved -= tell;
+			Assert.IsFalse(released, "Repair or removal let go of the controllers while a plug was under way.");
+			Assert.AreEqual(1, told.Count, "The person is not told once why nothing was let go of.");
+			StringAssert.Contains(told[0], "XInput is not answering");
+			// It finishes while the order waits for it.
+			System.Threading.Tasks.Task.Delay(300).ContinueWith(x => underWay.SetResult(x360ce.App.VirtualError.None));
+			LogFixtures.Logged(() => stopped = helper.StopForReorder(TimeSpan.FromSeconds(5)));
+			Assert.IsTrue(stopped, "Putting controllers in order did not go ahead once the plug had finished.");
+			Assert.IsNull(plugging[0], "The finished plug was not taken in.");
 		}
 
 		/// <summary>How much longer a thousand passes may take while another thread holds the lock, in milliseconds: 20 µs a pass.</summary>

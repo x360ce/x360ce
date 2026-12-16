@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using x360ce.App.DInput;
+using x360ce.App.VirtualPads;
 using x360ce.Engine;
 using x360ce.Engine.Data;
 
@@ -116,8 +117,9 @@ namespace x360ce.App.Recording
 			var version = typeof(ReportRecorder).Assembly.GetName().Version;
 			WriteLine("Program: x360ce " + version + ", " + (Environment.Is64BitProcess ? "64-bit" : "32-bit") + ", .NET " + Environment.Version);
 			WriteLine("Windows: " + WindowsVersion() + ", " + Environment.ProcessorCount + " processors, display at " + _displayScale + " %");
-			var vigem = VirtualDriverInstaller.GetInstalledViGEmBusVersion();
-			WriteLine("Virtual controller driver: " + (vigem == null ? "not installed" : "ViGEmBus " + vigem));
+			var drivers = VirtualDrivers.All.Where(x => x.GetVersion() != null)
+				.Select(x => x.Name + " " + x.GetVersion() + (x.IsReady ? "" : ", not running")).ToArray();
+			WriteLine("Virtual controller driver: " + (drivers.Length == 0 ? "not installed" : string.Join(" and ", drivers)));
 			var hidHide = VirtualDriverInstaller.GetHidHideVersion();
 			WriteLine("HID Hide: " + (hidHide == null ? "not installed" : ShareSafe.Clean(hidHide)));
 			if (Has(RecordParts.Output))

@@ -1,7 +1,8 @@
 @echo off
 :: Build_All.cmd
-:: Build all 5 solution configurations of x360ce.slnx in one shot.
-:: Stops on the first failure.
+:: Build the 5 platforms of x360ce.slnx that make both programs, in one shot.
+:: Stops on the first failure. The sixth, DRV_x64_v4, makes x360ce's own driver:
+:: x360ce 4 carries the signed files of it, so it is built only to change them.
 ::
 :: Usage:
 ::   Build_All.cmd            (defaults to Release)

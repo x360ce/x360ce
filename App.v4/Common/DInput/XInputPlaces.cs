@@ -3,6 +3,7 @@ using JocysCom.ClassLibrary.Win32;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.App.DInput
 {
@@ -77,9 +78,9 @@ namespace x360ce.App.DInput
 		/// <summary>Remembers where a controller this program made was put.</summary>
 		/// <param name="hardwareId">The controller, or null when which one arrived could not be told. It holds the place either way.</param>
 		/// <remarks>
-		/// A place holds one controller, so any other note for it is out of date and goes. A controller the bus would not
-		/// let go of is still ours and still listed; its note would claim the place of the one made in its stead, and a
-		/// place claimed twice is shown as not known.
+		/// A place holds one controller, so any other note for it is out of date and goes. Windows still lists a controller
+		/// for a moment after it was taken away; its note would claim the place of the one made in its stead, and a place
+		/// claimed twice is shown as not known.
 		/// </remarks>
 		public static void Remember(string hardwareId, int place)
 		{
@@ -133,7 +134,8 @@ namespace x360ce.App.DInput
 		/// stops at a parent that is no longer there. The highest face the walk reached then stands
 		/// for it, so all its faces are still one controller. Answering with the face the walk started
 		/// from would make each face a controller of its own, and one left behind would be listed and
-		/// counted once per face.
+		/// counted once per face. The same goes for a controller of x360ce’s own driver, which carries the
+		/// marker itself and is the highest device below the driver.
 		/// </remarks>
 		public static string HardwareOf(DeviceInfo device, Dictionary<string, DeviceInfo> byId)
 		{
@@ -151,7 +153,7 @@ namespace x360ce.App.DInput
 			while (current != null && !string.IsNullOrEmpty(current.ParentDeviceId) && seen.Add(current.ParentDeviceId))
 			{
 				DeviceInfo parent;
-				if (!byId.TryGetValue(current.ParentDeviceId, out parent))
+				if (!byId.TryGetValue(current.ParentDeviceId, out parent) || VirtualDrivers.BusOf(parent) != null)
 					break;
 				if (!VirtualDriverInstaller.CarriesInputGroup(parent.DeviceId)
 					&& !VirtualDriverInstaller.CarriesInputGroup(parent.HardwareIds))
@@ -407,8 +409,8 @@ namespace x360ce.App.DInput
 				// The places are asked first. Asking them is what loads Windows' XInput, on the places reader, and the input
 				// thread sends a force passed on to a real controller only once it is loaded, so a device tree that cannot be
 				// read does not keep it from loading. Asked once a read, and the table is worked out from that answer.
-				var products = new ushort[4];
-				var taken = DInputHelper.OccupiedPlaces(products);
+				var identities = new PlaceIdentity[4];
+				var taken = DInputHelper.OccupiedPlaces(identities);
 				if (taken != null)
 					System.Threading.Volatile.Write(ref _taken, taken);
 				var all = ReadMachine();
@@ -431,7 +433,7 @@ namespace x360ce.App.DInput
 				// they do not show yet.
 				var helper = Global.DHelper;
 				if (taken != null && helper != null && generation == System.Threading.Volatile.Read(ref _generation))
-					helper.CheckOurPlaces(taken, products, ourHardware);
+					helper.CheckOurPlaces(taken, identities, ourHardware);
 				cache = Resolve(all, byId, taken);
 			}
 			catch (Exception ex)

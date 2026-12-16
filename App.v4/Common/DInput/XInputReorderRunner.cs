@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using Nefarius.ViGEm.Client.Targets;
+using x360ce.App.VirtualPads;
 
 namespace x360ce.App.DInput
 {
@@ -189,8 +189,8 @@ namespace x360ce.App.DInput
 		/// <summary>The place the plan expects each pad's controller to take; by pad index.</summary>
 		readonly int[] _madeAt = { -1, -1, -1, -1 };
 
-		/// <summary>The temporary controllers that are on the bus, by their number in the plan.</summary>
-		readonly Dictionary<int, Xbox360Controller> _decoys = new Dictionary<int, Xbox360Controller>();
+		/// <summary>The temporary controllers that are plugged in, by their number in the plan.</summary>
+		readonly Dictionary<int, IVirtualPad> _decoys = new Dictionary<int, IVirtualPad>();
 
 		/// <summary>Carries the plan out, stopping at the first step that fails.</summary>
 		/// <remarks>
@@ -217,19 +217,24 @@ namespace x360ce.App.DInput
 				Failure = "The device loop is not running, so nothing can be made or taken away.";
 				return false;
 			}
-			// Asked before anything is touched, like everything else here. A plan that has to make a
-			// controller and cannot leaves real ones switched off with nothing to put in their place,
-			// which is a worse position than the one somebody pressed the button to get out of.
-			var makes = plan.Steps.Any(x => x.Kind == XInputReorderPlan.StepKind.CreateVirtual
-				|| x.Kind == XInputReorderPlan.StepKind.CreateDecoy);
-			var client = Nefarius.ViGEm.Client.ViGEmClient.Current;
-			if (makes && (client == null || client.Targets == null))
+			// Not waited for: the plan is for the controllers and the driver as they were when it was made.
+			if (!Monitor.TryEnter(VirtualDriverInstaller.OneChange))
 			{
-				Failure = "This program has no controllers of its own to put anywhere. Turn on virtual "
-					+ "emulation for the game being set up, wait for the controllers to appear, and try "
-					+ "again.";
+				Failure = "A driver is being changed or controllers are being removed, so nothing was changed. Try again in a moment.";
 				return false;
 			}
+			try
+			{
+				return RunAlone(helper, plan);
+			}
+			finally
+			{
+				Monitor.Exit(VirtualDriverInstaller.OneChange);
+			}
+		}
+
+		bool RunAlone(DInputHelper helper, XInputReorderPlan plan)
+		{
 			// Asked before anything is touched. XInput that does not answer now would not answer at the end either, with the
 			// order made and nothing to say where it went. Given as long as letting go is, since XInput is silent for seconds
 			// while Windows builds a controller that has just arrived.
@@ -259,7 +264,7 @@ namespace x360ce.App.DInput
 					if (Failure != null && step.Kind != XInputReorderPlan.StepKind.EnableReal)
 						continue;
 					Say(string.Format("Step {0} of {1}: {2}...", number, plan.Steps.Count, step));
-					RunStep(helper, step);
+					RunStep(helper, plan, step);
 				}
 				if (Failure == null)
 					Verify(helper, plan);
@@ -269,19 +274,21 @@ namespace x360ce.App.DInput
 			{
 				// Temporary controllers never outlast the order, whatever happened to it.
 				TakeAwayDecoys();
+				// An order that did not come out is not trusted to have put these where they belong: they are taken away, and
+				// the next pass makes each one again in its own place, as it does whenever one is missing. Only once the input
+				// thread has stopped: until then the controllers are its own.
+				if (Failure != null && _devices != null)
+				{
+					for (uint pad = 1; pad <= 4; pad++)
+						helper.DisableFeeding(pad);
+					XInputPlaces.Forget();
+				}
 				// The copy running as Administrator goes first, then this program picks everything up
 				// again. Forgotten rather than assumed, so the next pass makes whatever the game asks for
 				// now instead of trusting a picture taken before any of this happened.
 				if (_devices != null)
 					_devices.Dispose();
 				_devices = null;
-				// An order that did not come out is not trusted to have put these where they belong: they are taken away, and
-				// the next pass makes each one again in its own place, as it does whenever one is missing.
-				if (Failure != null && client != null && client.Targets != null)
-				{
-					client.UnplugAllControllers();
-					XInputPlaces.Forget();
-				}
 				helper.ResumeAfterDeviceRemoval();
 				XInputPlaces.Invalidate();
 			}
@@ -294,7 +301,7 @@ namespace x360ce.App.DInput
 			return false;
 		}
 
-		bool RunStep(DInputHelper helper, XInputReorderPlan.Step step)
+		bool RunStep(DInputHelper helper, XInputReorderPlan plan, XInputReorderPlan.Step step)
 		{
 			switch (step.Kind)
 			{
@@ -307,7 +314,7 @@ namespace x360ce.App.DInput
 				case XInputReorderPlan.StepKind.CreateVirtual:
 					return MakeVirtual(helper, step);
 				case XInputReorderPlan.StepKind.CreateDecoy:
-					return MakeDecoy(step);
+					return MakeDecoy(plan.DecoyDriver, step);
 				case XInputReorderPlan.StepKind.RemoveDecoy:
 					return TakeAwayDecoy(step);
 				default:
@@ -366,42 +373,29 @@ namespace x360ce.App.DInput
 			return true;
 		}
 
-		bool MakeDecoy(XInputReorderPlan.Step step)
+		bool MakeDecoy(IVirtualDriver driver, XInputReorderPlan.Step step)
 		{
 			Arriving();
-			Xbox360Controller decoy;
-			try
-			{
-				decoy = Nefarius.ViGEm.Client.ViGEmClient.Current.PlugTemporary();
-			}
-			catch (Exception ex)
-			{
-				JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteException(ex);
-				return Fail(string.Format("{0} failed: the bus would not make it. {1}", step, ex.Message));
-			}
+			VirtualError error;
+			string answer;
+			var decoy = driver.Plug(0, out error, out answer);
+			if (decoy == null)
+				return Fail(string.Format("{0} failed: the {1} would not make it. {2}", step, driver.Name, answer));
 			_decoys[step.Decoy] = decoy;
 			return Done(step);
 		}
 
 		bool TakeAwayDecoy(XInputReorderPlan.Step step)
 		{
-			Xbox360Controller decoy;
+			IVirtualPad decoy;
 			if (!_decoys.TryGetValue(step.Decoy, out decoy))
 				return Fail(string.Format("{0} failed: it was never made.", step));
 			_decoys.Remove(step.Decoy);
-			try
-			{
-				Nefarius.ViGEm.Client.ViGEmClient.UnplugTemporary(decoy);
-			}
-			catch (Exception ex)
-			{
-				JocysCom.ClassLibrary.Runtime.LogHelper.Current.WriteException(ex);
-				return Fail(string.Format("{0} failed: the bus would not let go of it. {1}", step, ex.Message));
-			}
+			decoy.Dispose();
 			return Done(step);
 		}
 
-		/// <summary>Takes away every temporary controller still on the bus.</summary>
+		/// <summary>Takes away every temporary controller still plugged in.</summary>
 		void TakeAwayDecoys()
 		{
 			foreach (var decoy in _decoys.Values)
@@ -443,16 +437,12 @@ namespace x360ce.App.DInput
 		void Verify(DInputHelper helper, XInputReorderPlan plan)
 		{
 			var expected = new bool[4];
-			var ours = new bool[4];
 			foreach (var step in plan.Steps)
 				if ((step.Kind == XInputReorderPlan.StepKind.CreateVirtual || step.Kind == XInputReorderPlan.StepKind.EnableReal)
 					&& step.ExpectedPlace >= 0)
-				{
 					expected[step.ExpectedPlace] = true;
-					ours[step.ExpectedPlace] = step.Kind == XInputReorderPlan.StepKind.CreateVirtual;
-				}
-			var products = new ushort[4];
-			var end = DInputHelper.OccupiedPlaces(StopLimit, products);
+			var identities = new PlaceIdentity[4];
+			var end = DInputHelper.OccupiedPlaces(StopLimit, identities);
 			if (end == null)
 			{
 				Say("Places at the end   : XInput is not answering, so where the controllers went is not known.");
@@ -464,13 +454,16 @@ namespace x360ce.App.DInput
 				Fail(string.Format("XInput shows {0}, but the order should have given {1}.", Show(end), Show(expected)));
 				return;
 			}
-			// Which controller is where, when the library says: a place made for one of this program's holds a virtual one.
-			for (var place = 0; place < 4; place++)
-				if (ours[place] && products[place] != 0 && products[place] != DInputHelper.VirtualProduct)
+			// Which controller is where, when the library says: a place made for one of this program's holds that one.
+			for (var pad = 1; pad <= 4; pad++)
+			{
+				var place = _madeAt[pad - 1];
+				if (place >= 0 && !DInputHelper.MayBeOurs(identities[place], helper.Pads[pad - 1].Version))
 				{
 					Fail(string.Format("XInput {0} holds another controller than the one this program made for it, so the order is not the one asked for.", place + 1));
 					return;
 				}
+			}
 			for (var pad = 1; pad <= 4; pad++)
 				if (_madeAt[pad - 1] >= 0)
 					helper.RememberOurPlace((uint)pad, _madeAt[pad - 1], _made[pad - 1]);
@@ -490,7 +483,7 @@ namespace x360ce.App.DInput
 			while (DateTime.UtcNow < until);
 		}
 
-		/// <summary>What the virtual bus said, in words, about the pad it was asked for.</summary>
+		/// <summary>What the driver said, in words, about the pad it was asked for.</summary>
 		static string Describe(VirtualError error, int pad)
 		{
 			var text = JocysCom.ClassLibrary.Runtime.Attributes.GetDescription(error);

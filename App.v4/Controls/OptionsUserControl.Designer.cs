@@ -67,16 +67,20 @@
 			this.RawInputKeyboardMouseCheckBox = new System.Windows.Forms.CheckBox();
 			this.ExcludeVirtualDevicesCheckBox = new System.Windows.Forms.CheckBox();
 			this.ExcludeSupplementalDevicesCheckBox = new System.Windows.Forms.CheckBox();
-			this.VirtualDeviceGroupBox = new System.Windows.Forms.GroupBox();
-			this.AboutViGEmLinkLabel = new System.Windows.Forms.LinkLabel();
-			this.ViGEmBusLabel = new System.Windows.Forms.Label();
-			this.VigemLabel = new System.Windows.Forms.Label();
+			this.X360ceDriverPanel = new x360ce.App.Controls.OptionsDriverUserControl();
+			this.ViGEmBusDriverPanel = new x360ce.App.Controls.OptionsDriverUserControl();
+			this.VirtualControllersGroupBox = new System.Windows.Forms.GroupBox();
+			this.VirtualControllersLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
 			this.PollingRateLabel = new System.Windows.Forms.Label();
 			this.PollingRateComboBox = new System.Windows.Forms.ComboBox();
-			this.ViGEmBusRefreshButton = new System.Windows.Forms.Button();
-			this.ViGEmBusUninstallButton = new System.Windows.Forms.Button();
-			this.ViGEmBusInstallButton = new System.Windows.Forms.Button();
-			this.ViGEmBusTextBox = new System.Windows.Forms.TextBox();
+			this.VirtualDriver1Label = new System.Windows.Forms.Label();
+			this.VirtualDriver1ComboBox = new System.Windows.Forms.ComboBox();
+			this.VirtualDriver2Label = new System.Windows.Forms.Label();
+			this.VirtualDriver2ComboBox = new System.Windows.Forms.ComboBox();
+			this.VirtualDriver3Label = new System.Windows.Forms.Label();
+			this.VirtualDriver3ComboBox = new System.Windows.Forms.ComboBox();
+			this.VirtualDriver4Label = new System.Windows.Forms.Label();
+			this.VirtualDriver4ComboBox = new System.Windows.Forms.ComboBox();
 			this.DeveloperToolsButton = new System.Windows.Forms.Button();
 			this.AllowRemoteControllersGroupBox = new System.Windows.Forms.GroupBox();
 			this.AllowRemoteLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
@@ -136,8 +140,6 @@
 			this.InternetPanel = new x360ce.App.Controls.OptionsInternetUserControl();
 			this.VirtualDeviceTabPage = new System.Windows.Forms.TabPage();
 			this.VirtualDevicePanel = new System.Windows.Forms.TableLayoutPanel();
-			this.VirtualDeviceLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
-			this.ViGEmLinkPanel = new System.Windows.Forms.FlowLayoutPanel();
 			this.HidGuardianTabPage = new System.Windows.Forms.TabPage();
 			this.HidGuardianPanel = new System.Windows.Forms.TableLayoutPanel();
 			this.HidGuardianLayoutPanel = new System.Windows.Forms.TableLayoutPanel();
@@ -164,9 +166,8 @@
 			this.ConfigurationLayoutPanel.SuspendLayout();
 			this.DirectInputDevicesGroupBox.SuspendLayout();
 			this.DirectInputDevicesLayoutPanel.SuspendLayout();
-			this.VirtualDeviceGroupBox.SuspendLayout();
-			this.VirtualDeviceLayoutPanel.SuspendLayout();
-			this.ViGEmLinkPanel.SuspendLayout();
+			this.VirtualControllersGroupBox.SuspendLayout();
+			this.VirtualControllersLayoutPanel.SuspendLayout();
 			this.AllowRemoteControllersGroupBox.SuspendLayout();
 			this.AllowRemoteLayoutPanel.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)(this.RemotePortNumericUpDown)).BeginInit();
@@ -731,85 +732,72 @@
 			this.ExcludeSupplementalDevicesCheckBox.TabIndex = 0;
 			this.ExcludeSupplementalDevicesCheckBox.Text = "Exclude Supplemental Devices";
 			this.ExcludeSupplementalDevicesCheckBox.UseVisualStyleBackColor = true;
-			// 
-			// VirtualDeviceGroupBox
-			// 
-			this.VirtualDeviceGroupBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-			this.VirtualDeviceGroupBox.AutoSize = true;
-			this.VirtualDeviceGroupBox.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.VirtualDeviceGroupBox.Controls.Add(this.VirtualDeviceLayoutPanel);
-			this.VirtualDeviceGroupBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.VirtualDeviceGroupBox.Name = "VirtualDeviceGroupBox";
-			this.VirtualDeviceGroupBox.TabIndex = 70;
-			this.VirtualDeviceGroupBox.TabStop = false;
-			this.VirtualDeviceGroupBox.Text = "Virtual Device Emulation by Nefarius";
 			//
-			// VirtualDeviceLayoutPanel
+			// X360ceDriverPanel
 			//
-			this.VirtualDeviceLayoutPanel.AutoSize = true;
-			this.VirtualDeviceLayoutPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.VirtualDeviceLayoutPanel.ColumnCount = 5;
-			this.VirtualDeviceLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.VirtualDeviceLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.VirtualDeviceLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-			this.VirtualDeviceLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.VirtualDeviceLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.VirtualDeviceLayoutPanel.Controls.Add(this.PollingRateLabel, 0, 0);
-			this.VirtualDeviceLayoutPanel.Controls.Add(this.PollingRateComboBox, 1, 0);
-			this.VirtualDeviceLayoutPanel.Controls.Add(this.ViGEmBusRefreshButton, 4, 0);
-			this.VirtualDeviceLayoutPanel.Controls.Add(this.ViGEmBusLabel, 0, 1);
-			this.VirtualDeviceLayoutPanel.Controls.Add(this.ViGEmBusTextBox, 1, 1);
-			this.VirtualDeviceLayoutPanel.Controls.Add(this.ViGEmBusInstallButton, 3, 1);
-			this.VirtualDeviceLayoutPanel.Controls.Add(this.ViGEmBusUninstallButton, 4, 1);
-			this.VirtualDeviceLayoutPanel.Controls.Add(this.ViGEmLinkPanel, 1, 2);
-			this.VirtualDeviceLayoutPanel.Dock = System.Windows.Forms.DockStyle.Top;
-			this.VirtualDeviceLayoutPanel.Name = "VirtualDeviceLayoutPanel";
-			this.VirtualDeviceLayoutPanel.RowCount = 3;
-			this.VirtualDeviceLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.VirtualDeviceLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.VirtualDeviceLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.VirtualDeviceLayoutPanel.SetColumnSpan(this.ViGEmBusTextBox, 2);
-			this.VirtualDeviceLayoutPanel.SetColumnSpan(this.ViGEmLinkPanel, 2);
-			this.VirtualDeviceLayoutPanel.TabIndex = 0;
+			this.X360ceDriverPanel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+			this.X360ceDriverPanel.AutoSize = true;
+			this.X360ceDriverPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+			this.X360ceDriverPanel.Choice = x360ce.App.VirtualPads.VirtualDriverChoice.X360ce;
+			this.X360ceDriverPanel.Link = "https://github.com/x360ce/x360ce/releases";
+			this.X360ceDriverPanel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.X360ceDriverPanel.Name = "X360ceDriverPanel";
+			this.X360ceDriverPanel.Note = "Makes Xbox One controllers. Needs 64-bit Windows 10 version 2004 or newer.";
+			this.X360ceDriverPanel.TabIndex = 0;
+			this.X360ceDriverPanel.Title = "Virtual Device Emulation by x360ce (Recommended)";
 			//
-			// ViGEmLinkPanel
+			// ViGEmBusDriverPanel
 			//
-			this.ViGEmLinkPanel.Anchor = System.Windows.Forms.AnchorStyles.Left;
-			this.ViGEmLinkPanel.AutoSize = true;
-			this.ViGEmLinkPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.ViGEmLinkPanel.Controls.Add(this.VigemLabel);
-			this.ViGEmLinkPanel.Controls.Add(this.AboutViGEmLinkLabel);
-			this.ViGEmLinkPanel.Margin = new System.Windows.Forms.Padding(0);
-			this.ViGEmLinkPanel.Name = "ViGEmLinkPanel";
-			this.ViGEmLinkPanel.TabIndex = 46;
-			this.ViGEmLinkPanel.WrapContents = false;
+			this.ViGEmBusDriverPanel.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+			this.ViGEmBusDriverPanel.AutoSize = true;
+			this.ViGEmBusDriverPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+			this.ViGEmBusDriverPanel.Choice = x360ce.App.VirtualPads.VirtualDriverChoice.ViGEmBus;
+			this.ViGEmBusDriverPanel.Link = "https://github.com/nefarius";
+			this.ViGEmBusDriverPanel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.ViGEmBusDriverPanel.Name = "ViGEmBusDriverPanel";
+			this.ViGEmBusDriverPanel.Note = "Makes Xbox 360 controllers. Its author no longer updates it.";
+			this.ViGEmBusDriverPanel.TabIndex = 1;
+			this.ViGEmBusDriverPanel.Title = "Virtual Device Emulation by Nefarius (Optional)";
 			//
-			// AboutViGEmLinkLabel
+			// VirtualControllersGroupBox
 			//
-			this.AboutViGEmLinkLabel.AutoSize = true;
-			this.AboutViGEmLinkLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.AboutViGEmLinkLabel.Name = "AboutViGEmLinkLabel";
-			this.AboutViGEmLinkLabel.TabIndex = 45;
-			this.AboutViGEmLinkLabel.TabStop = true;
-			this.AboutViGEmLinkLabel.Text = "https://github.com/nefarius";
-			this.AboutViGEmLinkLabel.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.AboutViGEmLinkLabel_LinkClicked);
+			this.VirtualControllersGroupBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+			this.VirtualControllersGroupBox.AutoSize = true;
+			this.VirtualControllersGroupBox.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+			this.VirtualControllersGroupBox.Controls.Add(this.VirtualControllersLayoutPanel);
+			this.VirtualControllersGroupBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualControllersGroupBox.Name = "VirtualControllersGroupBox";
+			this.VirtualControllersGroupBox.TabIndex = 2;
+			this.VirtualControllersGroupBox.TabStop = false;
+			this.VirtualControllersGroupBox.Text = "Virtual Controllers";
 			//
-			// ViGEmBusLabel
+			// VirtualControllersLayoutPanel
 			//
-			this.ViGEmBusLabel.Anchor = System.Windows.Forms.AnchorStyles.Left;
-			this.ViGEmBusLabel.AutoSize = true;
-			this.ViGEmBusLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.ViGEmBusLabel.Name = "ViGEmBusLabel";
-			this.ViGEmBusLabel.TabIndex = 29;
-			this.ViGEmBusLabel.Text = "ViGEm Bus";
-			//
-			// VigemLabel
-			//
-			this.VigemLabel.AutoSize = true;
-			this.VigemLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.VigemLabel.Name = "VigemLabel";
-			this.VigemLabel.TabIndex = 29;
-			this.VigemLabel.Text = "Download latest version from";
+			this.VirtualControllersLayoutPanel.AutoSize = true;
+			this.VirtualControllersLayoutPanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+			this.VirtualControllersLayoutPanel.ColumnCount = 3;
+			this.VirtualControllersLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+			this.VirtualControllersLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
+			this.VirtualControllersLayoutPanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+			this.VirtualControllersLayoutPanel.Controls.Add(this.PollingRateLabel, 0, 0);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.PollingRateComboBox, 1, 0);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.VirtualDriver1Label, 0, 1);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.VirtualDriver1ComboBox, 1, 1);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.VirtualDriver2Label, 0, 2);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.VirtualDriver2ComboBox, 1, 2);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.VirtualDriver3Label, 0, 3);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.VirtualDriver3ComboBox, 1, 3);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.VirtualDriver4Label, 0, 4);
+			this.VirtualControllersLayoutPanel.Controls.Add(this.VirtualDriver4ComboBox, 1, 4);
+			this.VirtualControllersLayoutPanel.Dock = System.Windows.Forms.DockStyle.Top;
+			this.VirtualControllersLayoutPanel.Name = "VirtualControllersLayoutPanel";
+			this.VirtualControllersLayoutPanel.RowCount = 5;
+			this.VirtualControllersLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+			this.VirtualControllersLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+			this.VirtualControllersLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+			this.VirtualControllersLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+			this.VirtualControllersLayoutPanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+			this.VirtualControllersLayoutPanel.TabIndex = 0;
 			//
 			// PollingRateLabel
 			//
@@ -817,64 +805,94 @@
 			this.PollingRateLabel.AutoSize = true;
 			this.PollingRateLabel.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.PollingRateLabel.Name = "PollingRateLabel";
-			this.PollingRateLabel.TabIndex = 29;
+			this.PollingRateLabel.TabIndex = 0;
 			this.PollingRateLabel.Text = "Polling Rate";
 			//
 			// PollingRateComboBox
 			//
-			this.PollingRateComboBox.Anchor = System.Windows.Forms.AnchorStyles.Left;
+			this.PollingRateComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
 			this.PollingRateComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
 			this.PollingRateComboBox.FormattingEnabled = true;
 			this.PollingRateComboBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
 			this.PollingRateComboBox.Name = "PollingRateComboBox";
 			this.PollingRateComboBox.Size = new System.Drawing.Size(96, 21);
-			this.PollingRateComboBox.TabIndex = 30;
+			this.PollingRateComboBox.TabIndex = 1;
 			//
-			// ViGEmBusRefreshButton
+			// VirtualDriver1Label
 			//
-			this.ViGEmBusRefreshButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-			this.ViGEmBusRefreshButton.AutoSize = true;
-			this.ViGEmBusRefreshButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.ViGEmBusRefreshButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.ViGEmBusRefreshButton.Name = "ViGEmBusRefreshButton";
-			this.ViGEmBusRefreshButton.TabIndex = 44;
-			this.ViGEmBusRefreshButton.Text = "Refresh";
-			this.ViGEmBusRefreshButton.UseVisualStyleBackColor = true;
-			this.ViGEmBusRefreshButton.Click += new System.EventHandler(this.ViGEmBusRefreshButton_Click);
+			this.VirtualDriver1Label.Anchor = System.Windows.Forms.AnchorStyles.Left;
+			this.VirtualDriver1Label.AutoSize = true;
+			this.VirtualDriver1Label.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualDriver1Label.Name = "VirtualDriver1Label";
+			this.VirtualDriver1Label.TabIndex = 2;
+			this.VirtualDriver1Label.Text = "Driver for Controller 1";
 			//
-			// ViGEmBusUninstallButton
+			// VirtualDriver1ComboBox
 			//
-			this.ViGEmBusUninstallButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-			this.ViGEmBusUninstallButton.AutoSize = true;
-			this.ViGEmBusUninstallButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.ViGEmBusUninstallButton.Enabled = false;
-			this.ViGEmBusUninstallButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.ViGEmBusUninstallButton.Name = "ViGEmBusUninstallButton";
-			this.ViGEmBusUninstallButton.TabIndex = 44;
-			this.ViGEmBusUninstallButton.Text = "Uninstall";
-			this.ViGEmBusUninstallButton.UseVisualStyleBackColor = true;
-			this.ViGEmBusUninstallButton.Click += new System.EventHandler(this.ViGEmBusUninstallButton_Click);
+			this.VirtualDriver1ComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+			this.VirtualDriver1ComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+			this.VirtualDriver1ComboBox.FormattingEnabled = true;
+			this.VirtualDriver1ComboBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualDriver1ComboBox.Name = "VirtualDriver1ComboBox";
+			this.VirtualDriver1ComboBox.Size = new System.Drawing.Size(96, 21);
+			this.VirtualDriver1ComboBox.TabIndex = 3;
 			//
-			// ViGEmBusInstallButton
+			// VirtualDriver2Label
 			//
-			this.ViGEmBusInstallButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-			this.ViGEmBusInstallButton.AutoSize = true;
-			this.ViGEmBusInstallButton.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-			this.ViGEmBusInstallButton.Enabled = false;
-			this.ViGEmBusInstallButton.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.ViGEmBusInstallButton.Name = "ViGEmBusInstallButton";
-			this.ViGEmBusInstallButton.TabIndex = 44;
-			this.ViGEmBusInstallButton.Text = "Install";
-			this.ViGEmBusInstallButton.UseVisualStyleBackColor = true;
-			this.ViGEmBusInstallButton.Click += new System.EventHandler(this.ViGEmBusInstallButton_Click);
+			this.VirtualDriver2Label.Anchor = System.Windows.Forms.AnchorStyles.Left;
+			this.VirtualDriver2Label.AutoSize = true;
+			this.VirtualDriver2Label.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualDriver2Label.Name = "VirtualDriver2Label";
+			this.VirtualDriver2Label.TabIndex = 4;
+			this.VirtualDriver2Label.Text = "Driver for Controller 2";
 			//
-			// ViGEmBusTextBox
+			// VirtualDriver2ComboBox
 			//
-			this.ViGEmBusTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-			this.ViGEmBusTextBox.BackColor = System.Drawing.SystemColors.Control;
-			this.ViGEmBusTextBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
-			this.ViGEmBusTextBox.Name = "ViGEmBusTextBox";
-			this.ViGEmBusTextBox.TabIndex = 41;
+			this.VirtualDriver2ComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+			this.VirtualDriver2ComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+			this.VirtualDriver2ComboBox.FormattingEnabled = true;
+			this.VirtualDriver2ComboBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualDriver2ComboBox.Name = "VirtualDriver2ComboBox";
+			this.VirtualDriver2ComboBox.Size = new System.Drawing.Size(96, 21);
+			this.VirtualDriver2ComboBox.TabIndex = 5;
+			//
+			// VirtualDriver3Label
+			//
+			this.VirtualDriver3Label.Anchor = System.Windows.Forms.AnchorStyles.Left;
+			this.VirtualDriver3Label.AutoSize = true;
+			this.VirtualDriver3Label.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualDriver3Label.Name = "VirtualDriver3Label";
+			this.VirtualDriver3Label.TabIndex = 6;
+			this.VirtualDriver3Label.Text = "Driver for Controller 3";
+			//
+			// VirtualDriver3ComboBox
+			//
+			this.VirtualDriver3ComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+			this.VirtualDriver3ComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+			this.VirtualDriver3ComboBox.FormattingEnabled = true;
+			this.VirtualDriver3ComboBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualDriver3ComboBox.Name = "VirtualDriver3ComboBox";
+			this.VirtualDriver3ComboBox.Size = new System.Drawing.Size(96, 21);
+			this.VirtualDriver3ComboBox.TabIndex = 7;
+			//
+			// VirtualDriver4Label
+			//
+			this.VirtualDriver4Label.Anchor = System.Windows.Forms.AnchorStyles.Left;
+			this.VirtualDriver4Label.AutoSize = true;
+			this.VirtualDriver4Label.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualDriver4Label.Name = "VirtualDriver4Label";
+			this.VirtualDriver4Label.TabIndex = 8;
+			this.VirtualDriver4Label.Text = "Driver for Controller 4";
+			//
+			// VirtualDriver4ComboBox
+			//
+			this.VirtualDriver4ComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
+			this.VirtualDriver4ComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+			this.VirtualDriver4ComboBox.FormattingEnabled = true;
+			this.VirtualDriver4ComboBox.Margin = new System.Windows.Forms.Padding(8, 8, 0, 0);
+			this.VirtualDriver4ComboBox.Name = "VirtualDriver4ComboBox";
+			this.VirtualDriver4ComboBox.Size = new System.Drawing.Size(96, 21);
+			this.VirtualDriver4ComboBox.TabIndex = 9;
 			// 
 			// DeveloperToolsButton
 			// 
@@ -1487,12 +1505,16 @@
 			// 
 			this.VirtualDevicePanel.ColumnCount = 1;
 			this.VirtualDevicePanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
-			this.VirtualDevicePanel.Controls.Add(this.VirtualDeviceGroupBox, 0, 0);
-			this.VirtualDevicePanel.Controls.Add(this.AllowRemoteControllersGroupBox, 0, 1);
+			this.VirtualDevicePanel.Controls.Add(this.X360ceDriverPanel, 0, 0);
+			this.VirtualDevicePanel.Controls.Add(this.ViGEmBusDriverPanel, 0, 1);
+			this.VirtualDevicePanel.Controls.Add(this.VirtualControllersGroupBox, 0, 2);
+			this.VirtualDevicePanel.Controls.Add(this.AllowRemoteControllersGroupBox, 0, 3);
 			this.VirtualDevicePanel.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.VirtualDevicePanel.Margin = new System.Windows.Forms.Padding(0);
 			this.VirtualDevicePanel.Name = "VirtualDevicePanel";
-			this.VirtualDevicePanel.RowCount = 2;
+			this.VirtualDevicePanel.RowCount = 4;
+			this.VirtualDevicePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
+			this.VirtualDevicePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
 			this.VirtualDevicePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
 			this.VirtualDevicePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
 			this.VirtualDevicePanel.TabIndex = 72;
@@ -1821,12 +1843,10 @@
 			this.DirectInputDevicesLayoutPanel.PerformLayout();
 			this.DirectInputDevicesGroupBox.ResumeLayout(false);
 			this.DirectInputDevicesGroupBox.PerformLayout();
-			this.ViGEmLinkPanel.ResumeLayout(false);
-			this.ViGEmLinkPanel.PerformLayout();
-			this.VirtualDeviceLayoutPanel.ResumeLayout(false);
-			this.VirtualDeviceLayoutPanel.PerformLayout();
-			this.VirtualDeviceGroupBox.ResumeLayout(false);
-			this.VirtualDeviceGroupBox.PerformLayout();
+			this.VirtualControllersLayoutPanel.ResumeLayout(false);
+			this.VirtualControllersLayoutPanel.PerformLayout();
+			this.VirtualControllersGroupBox.ResumeLayout(false);
+			this.VirtualControllersGroupBox.PerformLayout();
 			this.AllowRemoteControllersGroupBox.ResumeLayout(false);
 			this.AllowRemoteControllersGroupBox.PerformLayout();
 			this.AllowRemoteLayoutPanel.ResumeLayout(false);
@@ -1912,14 +1932,21 @@
 		internal System.Windows.Forms.CheckBox ShowProgramsTabCheckBox;
 		internal System.Windows.Forms.CheckBox ShowSettingsTabCheckBox;
 		internal System.Windows.Forms.CheckBox ShowDevicesTabCheckBox;
-		internal System.Windows.Forms.GroupBox VirtualDeviceGroupBox;
+		internal OptionsDriverUserControl X360ceDriverPanel;
+		internal OptionsDriverUserControl ViGEmBusDriverPanel;
+		internal System.Windows.Forms.GroupBox VirtualControllersGroupBox;
+		private System.Windows.Forms.TableLayoutPanel VirtualControllersLayoutPanel;
 		private System.Windows.Forms.Label PollingRateLabel;
 		internal System.Windows.Forms.ComboBox PollingRateComboBox;
+		private System.Windows.Forms.Label VirtualDriver1Label;
+		internal System.Windows.Forms.ComboBox VirtualDriver1ComboBox;
+		private System.Windows.Forms.Label VirtualDriver2Label;
+		internal System.Windows.Forms.ComboBox VirtualDriver2ComboBox;
+		private System.Windows.Forms.Label VirtualDriver3Label;
+		internal System.Windows.Forms.ComboBox VirtualDriver3ComboBox;
+		private System.Windows.Forms.Label VirtualDriver4Label;
+		internal System.Windows.Forms.ComboBox VirtualDriver4ComboBox;
 		internal System.Windows.Forms.Button DeveloperToolsButton;
-        private System.Windows.Forms.Label ViGEmBusLabel;
-        internal System.Windows.Forms.TextBox ViGEmBusTextBox;
-        public System.Windows.Forms.Button ViGEmBusRefreshButton;
-		internal System.Windows.Forms.Button ViGEmBusInstallButton;
 		internal System.Windows.Forms.CheckBox AlwaysOnTopCheckBox;
 		public System.Windows.Forms.ComboBox StartWithWindowsStateComboBox;
 		internal System.Windows.Forms.GroupBox AppearanceGroupBox;
@@ -1932,7 +1959,6 @@
 		internal System.Windows.Forms.ComboBox SizeComboBox;
 		internal System.Windows.Forms.Button RestartButton;
 		public System.Windows.Forms.CheckBox StartWithWindowsCheckBox;
-		internal System.Windows.Forms.LinkLabel AboutViGEmLinkLabel;
 		internal System.Windows.Forms.GroupBox AllowRemoteControllersGroupBox;
 		private System.Windows.Forms.TableLayoutPanel AllowRemoteLayoutPanel;
 		public System.Windows.Forms.CheckBox AllowRemote3CheckBox;
@@ -1943,8 +1969,6 @@
 		private System.Windows.Forms.Label RemotePortLabel;
 		public System.Windows.Forms.NumericUpDown RemotePortNumericUpDown;
 		private System.Windows.Forms.Label RemotePasswordLabel;
-		private System.Windows.Forms.Label VigemLabel;
-		internal System.Windows.Forms.Button ViGEmBusUninstallButton;
 		public System.Windows.Forms.CheckBox RemoteEnabledCheckBox;
 		private System.Windows.Forms.Label AllowControlLabel;
 		internal System.Windows.Forms.TabPage GeneralTabPage;
@@ -1962,8 +1986,6 @@
 		internal System.Windows.Forms.TableLayoutPanel GeneralLeftColumnPanel;
 		internal System.Windows.Forms.TableLayoutPanel GeneralRightColumnPanel;
 		private System.Windows.Forms.TableLayoutPanel VirtualDevicePanel;
-		private System.Windows.Forms.TableLayoutPanel VirtualDeviceLayoutPanel;
-		private System.Windows.Forms.FlowLayoutPanel ViGEmLinkPanel;
 		public OptionsInternetUserControl InternetPanel;
 		internal System.Windows.Forms.GroupBox DevelopingGroupBox;
 		private System.Windows.Forms.TableLayoutPanel DevelopingLayoutPanel;

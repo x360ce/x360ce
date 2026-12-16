@@ -3920,7 +3920,7 @@ namespace x360ce.App.Controls
 			// Into the same place a game's rumble arrives, so everything downstream of it is exercised:
 			// the mapped device this program drives, and the pass-through to a real controller.
 			if (((EmulationType)game.EmulationType).HasFlag(EmulationType.Virtual))
-				Global.DHelper.SetVibration(mapTo, largeMotor, smallMotor, 0);
+				Global.DHelper.SetVibration(mapTo, largeMotor, smallMotor);
 			// Straight to the real controller when nothing is being emulated, because then there is no
 			// rumble arriving for anything to pass on. Asked of Windows' own XInput rather than the one
 			// this program can put in a game's path: the force has to reach the device, not the emulation.

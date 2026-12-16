@@ -29,7 +29,7 @@ namespace x360ce.App.Plugins
 			{
 				Name = "x360ce-" + string.Join("-", Subject.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)),
 				Instructions = Subject + " is a " + type.Name + " in X360CE (Xbox 360 Controller Emulator), which maps it to a "
-					+ "virtual Xbox 360 controller that games read. This server reaches this device alone. Call " + PluginDeviceTools.ReadTool
+					+ "virtual Xbox controller that games read. This server reaches this device alone. Call " + PluginDeviceTools.ReadTool
 					+ " for its settings and their values, and a set_ tool to change one; a set_ tool needs the Configure level, which "
 					+ "the person chooses " + SettingsPlace + "." + (string.IsNullOrWhiteSpace(type.Description) ? "" : " " + type.Description.Trim()),
 				Tools = () => PluginDeviceTools.For(InstanceGuid, Type, Store),

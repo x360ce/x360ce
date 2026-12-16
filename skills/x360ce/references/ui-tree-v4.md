@@ -1,6 +1,6 @@
 # X360 Controller Emulator navigation tree
 
-Version 4.35.4.0, built 2026-12-15.
+Version 4.35.7.0, built 2026-12-16.
 Written by the program itself, so it describes the build it came from.
 Regenerate with `x360ce.exe /ExportUi=<folder>`.
 
@@ -106,6 +106,13 @@ not shown in this state of the program.
 [Button]    │   │       ├── Record button or key                                        # Click it, then press a mouse button or a keyboard key to choose it as the button. Click it again to stop. Greyed out while Active is Always.
 [Value]     │   │       ├── Back to centre value                                        # The time back to the centre the slider is set to, in milliseconds.
 [Slider]    │   │       └── Back to centre 0..2000                                      # How long the left stick takes to go back to the centre, in milliseconds. In Position, 0 leaves it where the mouse left it; in Speed, 0 returns it as fast as it smooths; in Wheel, the time it takes once the button lets the stick go, 0 at once. Range is 0 to 2000. Default is 0.
+[Control]   │   ├── OptionsDriverUserControl                                            # Installs, updates, repairs and removes one driver.
+[Section]   │   │   └── Virtual Device Emulation by x360ce (Recommended)                # A driver that presents the emulated controllers to Windows. One of the two is enough.
+[Value]     │   │       ├── Driver version                                              # Which version of this driver is installed, and which one comes with this program.
+[Button]    │   │       ├── Refresh                                                     # Checks the driver again.
+[Button]    │   │       ├── Install                                                     # Installs this driver. Once it is installed, the button updates or repairs it. Needs Administrator.
+[Button]    │   │       ├── Uninstall                                                   # Removes this driver. Needs Administrator.
+[Link]      │   │       └── Driver download page                                        # Opens the page this driver comes from.
 [Control]   │   ├── PadControl                                                          # Everything about one emulated Xbox controller: what works it, and how.
 [Button]    │   │   ├── Add...                                                          # Chooses another device to work this controller.
 [Button]    │   │   ├── Remove                                                          # Stops the selected device working this controller.
@@ -506,22 +513,23 @@ not shown in this state of the program.
 [Button]    │           │           │           ├── Log In                              # Signs in with the username and password above.
 [Button]    │           │           │           ├── Create...                           # Creates an account on the online database.
 [Button]    │           │           │           └── Reset...                            # Sends a password reset to the address above.
-[Tab]       │           │           ├── Virtual Device                                  # The driver that presents the emulated controllers to Windows.
-[Section]   │           │           │   ├── Allow Remote Controllers (hidden)           # Lets another computer on the network work these controllers.
-[Text]      │           │           │   │   ├── Remote password                         # Password another computer must give before it may work these controllers.
-[CheckBox]  │           │           │   │   ├── Allow remote controller 1               # Lets a remote computer work controller 1.
-[CheckBox]  │           │           │   │   ├── Allow remote controller 2               # Lets a remote computer work controller 2.
-[CheckBox]  │           │           │   │   ├── Allow remote controller 3               # Lets a remote computer work controller 3.
-[CheckBox]  │           │           │   │   ├── Allow remote controller 4               # Lets a remote computer work controller 4.
-[Number]    │           │           │   │   ├── Remote port 1024..49151                 # Network port listened on for a remote controller.
-[CheckBox]  │           │           │   │   └── Enabled                                 # Accepts controllers from another computer.
-[Section]   │           │           │   └── Virtual controller driver                   # The driver that presents the emulated controllers to Windows.
-[List]      │           │           │       ├── Polling rate                            # Virtual Controller update frequency.
-[Text]      │           │           │       ├── Driver version                          # Which version of the virtual controller driver is installed.
-[Button]    │           │           │       ├── Refresh                                 # Checks the driver again.
-[Button]    │           │           │       ├── Install                                 # Installs the virtual controller driver. Needs Administrator.
-[Button]    │           │           │       ├── Uninstall                               # Removes the virtual controller driver. Needs Administrator.
-[Link]      │           │           │       └── Driver author                           # Opens the page the virtual controller driver comes from.
+[Tab]       │           │           ├── Virtual Device                                  # The drivers that present the emulated controllers to Windows, and which one each controller uses.
+[Group]     │           │           │   ├── Virtual Device Emulation by x360ce (Recommended) -> OptionsDriverUserControl  # Installs, updates, repairs and removes one driver.
+[Group]     │           │           │   ├── Virtual Device Emulation by Nefarius (Optional) -> OptionsDriverUserControl  # Installs, updates, repairs and removes one driver.
+[Section]   │           │           │   ├── Virtual Controllers                         # How often the emulated controllers are refreshed, and which driver makes each of them.
+[List]      │           │           │   │   ├── Polling rate                            # Virtual Controller update frequency.
+[List]      │           │           │   │   ├── Driver for Controller 1                 # Driver that makes the virtual controller of Controller 1.
+[List]      │           │           │   │   ├── Driver for Controller 2                 # Driver that makes the virtual controller of Controller 2.
+[List]      │           │           │   │   ├── Driver for Controller 3                 # Driver that makes the virtual controller of Controller 3.
+[List]      │           │           │   │   └── Driver for Controller 4                 # Driver that makes the virtual controller of Controller 4.
+[Section]   │           │           │   └── Allow Remote Controllers (hidden)           # Lets another computer on the network work these controllers.
+[Text]      │           │           │       ├── Remote password                         # Password another computer must give before it may work these controllers.
+[CheckBox]  │           │           │       ├── Allow remote controller 1               # Lets a remote computer work controller 1.
+[CheckBox]  │           │           │       ├── Allow remote controller 2               # Lets a remote computer work controller 2.
+[CheckBox]  │           │           │       ├── Allow remote controller 3               # Lets a remote computer work controller 3.
+[CheckBox]  │           │           │       ├── Allow remote controller 4               # Lets a remote computer work controller 4.
+[Number]    │           │           │       ├── Remote port 1024..49151                 # Network port listened on for a remote controller.
+[CheckBox]  │           │           │       └── Enabled                                 # Accepts controllers from another computer.
 [Tab]       │           │           ├── HID Hide                                        # Hides the real controller from games, so only the emulated one is seen.
 [Section]   │           │           │   ├── HID Hide                                    # Hides the real controller from games, so only the emulated one is seen.
 [Value]     │           │           │   │   ├── HID Hide state                          # Whether HID Hide is installed, which version, whether a newer one was found, and each step of an install as it happens.

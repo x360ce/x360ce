@@ -4,8 +4,8 @@
 .DESCRIPTION
     winget installs x360ce as a portable program: it downloads the release's own
     x360ce.zip, checks it against the SHA-256 GitHub publishes for it, unpacks
-    x360ce.exe and adds the command x360ce. ViGEm.ViGEmBus, the driver the emulated
-    controllers need, is installed first as a dependency.
+    x360ce.exe and adds the command x360ce. The driver the emulated controllers need
+    is no dependency: x360ce.exe carries it and offers to install it.
 
     Run it once the GitHub release is published: the manifest names the zip's address
     and hash, which exist only then. The release is found by its title,
@@ -94,9 +94,6 @@ Write-Manifest "installer" "$packageId.installer.yaml" @(
     "NestedInstallerFiles:"
     "- RelativeFilePath: x360ce.exe"
     "  PortableCommandAlias: x360ce"
-    "Dependencies:"
-    "  PackageDependencies:"
-    "  - PackageIdentifier: ViGEm.ViGEmBus"
     "ReleaseDate: $releaseDate"
     "Installers:"
     "- Architecture: x86"

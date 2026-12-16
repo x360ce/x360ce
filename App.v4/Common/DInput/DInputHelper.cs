@@ -141,7 +141,7 @@ namespace x360ce.App.DInput
 		/// <summary>The places taken, one bit each, when each controller, or a temporary one made for it, was last put somewhere other than where it had to go, or given none; -1 while it is not held back.</summary>
 		/// <remarks>
 		/// While the places are the same, the plug worker makes nothing for that pad. Kept until a controller is made in its
-		/// own place, the places differ, or <see cref="ForgetBusHealth"/> forgets it with the rest of what the bus did: when
+		/// own place, the places differ, or <see cref="ForgetBusHealth()"/> forgets it with the rest of what the drivers did: when
 		/// the game leaves virtual emulation, and after a Repair, Remove or Auto-Order. Whatever the attempts in between came
 		/// to, so XInput not answering once does not let it go. Written by the plug worker; by the reorder runner and
 		/// <see cref="ResumeAfterDeviceRemoval"/> while the input thread is stopped and no plug is under way; and by the input
@@ -158,18 +158,9 @@ namespace x360ce.App.DInput
 		/// <remarks>Written with <see cref="_misplacedWith"/>, and meaningful only while it is set. Each held attempt repeats it.</remarks>
 		internal readonly VirtualError[] _heldAs = new VirtualError[4];
 
-		/// <summary>Whether each controller's last plug was held back by <see cref="_misplacedWith"/>, so it reached no bus.</summary>
+		/// <summary>Whether each controller's last plug was held back by <see cref="_misplacedWith"/>, so it reached no driver.</summary>
 		/// <remarks>Written by the plug worker before its plug finishes; read by the input thread when it takes the plug in.</remarks>
 		internal readonly bool[] _heldBack = new bool[4];
-
-		/// <summary>Whether each controller's last plug took its controller away: off the bus again, as it was not in its own place, or replaced by a new one while the bus keeps it.</summary>
-		/// <remarks>
-		/// Written by the plug worker before its plug finishes, and by the reorder runner's own call, which nothing reads:
-		/// <see cref="ResumeAfterDeviceRemoval"/> drops every pad after it. Cleared when the next plug starts. Read by
-		/// <see cref="PlugOutcome"/> when the plug is taken in, which then drops what the pad's game asked for meanwhile: the
-		/// worker leaves that to the thread whose fields hold it.
-		/// </remarks>
-		readonly bool[] _takenAgain = new bool[4];
 
 		/// <summary>What held this pad back until a controller comes or goes, or None while it is not held back.</summary>
 		/// <param name="padIndex">The pad, 0 to 3.</param>
@@ -290,7 +281,7 @@ namespace x360ce.App.DInput
 			}
 		}
 
-		/// <summary>What the virtual bus last said about each of the four places.</summary>
+		/// <summary>What the last plug of each of the four virtual controllers came to.</summary>
 		/// <remarks>
 		/// Kept because it used to be thrown away. A controller that could not be made left the light
 		/// showing whatever it showed before, no message anywhere, and nothing to look at: the person
@@ -333,6 +324,7 @@ namespace x360ce.App.DInput
 		{
 			// Set name of the thread.
 			Thread.CurrentThread.Name = "RefreshAllThread";
+			Array.Clear(_isFed, 0, _isFed.Length);
 			// DirectInput holds a device for a window of this program: a hidden top-level one, made on this thread, which
 			// reads no messages. A plain Windows window made through Windows itself, of no Windows Forms class. A form made
 			// here puts a Windows Forms context on this thread, and .NET then tells it of every change of the Windows settings
@@ -677,7 +669,7 @@ namespace x360ce.App.DInput
 					if (i > 0)
 						line.Append('/');
 					var plugging = _plugging[i];
-					line.Append(plugging != null && !plugging.IsCompleted ? "plugging" : FeedingState[i] == true ? "on" : FeedingState[i] == false ? "off" : "?");
+					line.Append(plugging != null && !plugging.IsCompleted ? "plugging" : IsPluggedIn(i) ? "on" : "off");
 					line.Append(':').Append(VirtualErrors[i]);
 				}
 				// What the window's XInput view is given: whether the library is loaded and read, and each
@@ -777,7 +769,11 @@ namespace x360ce.App.DInput
 				// Waited for, so the controller a plug under way makes is taken away with the rest.
 				WaitForPlugging(TimeSpan.FromSeconds(8));
 				Program.StartupTrace.Mark("closing: plugging done");
-				Nefarius.ViGEm.Client.ViGEmClient.DisposeCurrent();
+				// A thread that still runs may be using them. Windows takes them away as the program ends.
+				if (stopped)
+					for (uint i = 1; i <= 4; i++)
+						DisableFeeding(i);
+				VirtualPads.VirtualPad.WaitForClosing(TimeSpan.FromSeconds(2));
 				Program.StartupTrace.Mark("closing: virtual controllers gone");
 				// Only once the thread has actually gone. Waiting for it gives up after two
 				// seconds, because it can be inside a native call that takes about a second to

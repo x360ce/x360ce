@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  x360ce's virtual controller driver: an ordinary C++ DLL that uses the headers, libraries and tools of Microsoft's
+  Windows Driver Kit. The first build gets the kit from NuGet, so nothing has to be installed beside Visual Studio.
+  Output: bin64\{Configuration}\Package with the DLL, the setup file and the catalog, which is all that gets installed.
+
+  x360ce 4 does not carry what this builds, but the three signed files in App.v4\Resources\VirtualPad. For a new version
+  raise DriverVersion below and SuppliedVersion in App.v4\VirtualPads\X360ceDriver.cs, build Release|DRV_x64_v4, copy the
+  three files there, and sign the DLL and the catalog with Documents\App_1_Sign_and_Zip.ps1. Windows refuses a driver
+  whose catalog is not signed, or does not belong to the other two files. The catalog still belongs to the DLL once that
+  is signed, because its fingerprint of the DLL leaves a signature out.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{6d541d5c-1b53-4ae5-878a-b58010018581}</ProjectGuid>
+    <RootNamespace>VirtualPad</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <!-- The version in the DLL and in the setup file. Raise it with every change of the driver. -->
+    <DriverVersion>1.0.0.0</DriverVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <WholeProgramOptimization Condition="'$(Configuration)'=='Release'">true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>x360ceVirtualPad</TargetName>
+    <LinkIncremental>false</LinkIncremental>
+    <OutDir>$(ProjectDir)bin64\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj64\$(Configuration)\</IntDir>
+    <PackageDir>$(OutDir)Package\</PackageDir>
+    <DriverKitPackage>$(ProjectDir)..\..\packages\Microsoft.Windows.WDK.x64.10.0.26100.6584</DriverKitPackage>
+    <DriverKit>$(DriverKitPackage)\c\</DriverKit>
+    <ExternalIncludePath>$(DriverKit)Include\wdf\umdf\2.15;$(ExternalIncludePath)</ExternalIncludePath>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!-- 0x0A000008 is Windows 10 version 2004, the oldest the driver installs on. -->
+      <PreprocessorDefinitions>UMDF_VERSION_MAJOR=2;UMDF_VERSION_MINOR=15;_WIN32_WINNT=0x0A00;NTDDI_VERSION=0x0A000008;DRIVER_VERSION=$(DriverVersion.Replace('.', ','))</PreprocessorDefinitions>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ControlFlowGuard>Guard</ControlFlowGuard>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <!-- In the DLL itself, so the driver needs no Visual C++ runtime on the user's PC. -->
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
+    </ClCompile>
+    <ResourceCompile>
+      <PreprocessorDefinitions>DRIVER_VERSION=$(DriverVersion.Replace('.', ','));DRIVER_VERSION_TEXT=\"$(DriverVersion)\"</PreprocessorDefinitions>
+    </ResourceCompile>
+    <Link>
+      <AdditionalDependencies>$(DriverKit)Lib\wdf\umdf\x64\2.15\WdfDriverStubUm.lib;$(DriverKit)Lib\10.0.26100.0\um\x64\VhfUm.lib;cfgmgr32.lib;ntdll.lib;kernel32.lib</AdditionalDependencies>
+      <!-- The entry that Windows' driver host looks for. It is in WdfDriverStubUm.lib and calls DriverEntry. -->
+      <ForceSymbolReferences>FxDriverEntryUm</ForceSymbolReferences>
+      <SubSystem>Windows</SubSystem>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Driver.cpp" />
+    <ClCompile Include="Pad.cpp" />
+    <ClInclude Include="Pad.h" />
+    <ClInclude Include="Protocol.h" />
+    <ClInclude Include="XboxOne.h" />
+    <ResourceCompile Include="VirtualPad.rc" />
+    <None Include="x360ceVirtualPad.inf" />
+    <Text Include="WinUHid.LICENSE.txt" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- 111 MB to load and 416 MB on the disk, once. The archive goes last, so a try that was interrupted starts again. -->
+  <Target Name="GetDriverKit" BeforeTargets="PrepareForBuild" Condition="!Exists('$(DriverKit)') Or Exists('$(DriverKitPackage).zip')">
+    <Message Importance="high" Text="Getting Microsoft's driver kit from NuGet, once..." />
+    <DownloadFile SourceUrl="https://api.nuget.org/v3-flatcontainer/microsoft.windows.wdk.x64/10.0.26100.6584/microsoft.windows.wdk.x64.10.0.26100.6584.nupkg" DestinationFolder="$([System.IO.Path]::GetDirectoryName('$(DriverKitPackage)'))" DestinationFileName="$([System.IO.Path]::GetFileName('$(DriverKitPackage)')).zip" />
+    <VerifyFileHash File="$(DriverKitPackage).zip" Hash="c393d03dfb640b5c92f546b32f6770ef68cd3aaf691956e7d66d8e2c28a1b55e" />
+    <Unzip SourceFiles="$(DriverKitPackage).zip" DestinationFolder="$(DriverKitPackage)" />
+    <Delete Files="$(DriverKitPackage).zip" />
+  </Target>
+  <!-- The catalog holds the hashes of the other two files, so it is made last, and only it has to be signed. -->
+  <Target Name="MakePackage" AfterTargets="Build" Inputs="$(TargetPath);x360ceVirtualPad.inf;$(MSBuildProjectFullPath)" Outputs="$(PackageDir)x360ceVirtualPad.cat">
+    <RemoveDir Directories="$(PackageDir)" />
+    <Copy SourceFiles="$(TargetPath);x360ceVirtualPad.inf" DestinationFolder="$(PackageDir)" />
+    <Exec Command="&quot;$(DriverKit)bin\10.0.26100.0\x64\stampinf.exe&quot; -f &quot;$(PackageDir)x360ceVirtualPad.inf&quot; -d * -v $(DriverVersion)" />
+    <Exec Command="&quot;$(DriverKit)tools\10.0.26100.0\x64\infverif.exe&quot; /w /v &quot;$(PackageDir)x360ceVirtualPad.inf&quot;" />
+    <Exec Command="&quot;$(DriverKit)bin\10.0.26100.0\x86\Inf2Cat.exe&quot; &quot;/driver:$(PackageDir.TrimEnd('\'))&quot; /os:10_VB_X64,10_CO_X64,10_NI_X64,10_GE_X64" />
+  </Target>
+</Project>

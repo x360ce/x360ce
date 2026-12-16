@@ -1,6 +1,6 @@
 ﻿#### x360ce • Xbox 360 Controller Emulator
 
-Lets a controller (gamepad, joystick, steering wheel, pedals and so on) work on a PC as an Xbox 360 controller.
+Lets a controller (gamepad, joystick, steering wheel, pedals and so on) work on a PC as an Xbox controller.
 
 - Homepage: <https://www.x360ce.com>
 - GitHub: <https://github.com/x360ce/x360ce>
@@ -13,7 +13,7 @@ Lets a controller (gamepad, joystick, steering wheel, pedals and so on) work on 
 
 #### ViGEm • Virtual Gamepad Emulation Bus
 
-Creates the virtual Xbox 360 controllers that DirectInput devices, a keyboard or a mouse are mapped to.
+One of the two drivers for the virtual controllers, beside x360ce’s own. It makes Xbox 360 controllers.
 
 - Homepage: <https://docs.nefarius.at/projects/ViGEm/>
 - GitHub: <https://github.com/nefarius/ViGEmBus>

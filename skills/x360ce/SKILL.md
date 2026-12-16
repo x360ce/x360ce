@@ -5,19 +5,20 @@ description: >-
   and troubleshoot the Xbox 360 Controller Emulator (version 4, Windows). Use this skill whenever the person
   mentions x360ce or an Xbox 360 controller emulator, or asks why a game does not see their controller, wheel,
   pedals, joystick or gamepad, how to map buttons or axes, set a dead zone, fix rumble, vibration or force
-  feedback, set up ViGEmBus or HID Hide, or make an old controller work as an XInput (Xbox) controller, even
+  feedback, set up its driver, ViGEmBus or HID Hide, or make an old controller work as an XInput (Xbox) controller, even
   when they do not name x360ce.
 license: LGPL-3.0
 metadata:
   # The program writes its own version here when it installs this skill.
-  version: "4.35.4.0"
+  version: "4.35.7.0"
 ---
 
 # X360CE
 
 X360CE maps real game controllers that Windows reads through DirectInput (wheels, pedals, joysticks, flight
-sticks, older gamepads) to virtual Xbox 360 controllers. Games that only understand Xbox controllers (XInput)
-then see them. Version 4 makes the virtual controllers with the ViGEmBus driver; nothing is copied into games.
+sticks, older gamepads) to virtual Xbox controllers. Games that only understand Xbox controllers (XInput) then see
+them. Version 4 makes the virtual controllers with a driver: x360ce's own, which is recommended, or ViGEmBus, which is
+optional. Nothing is copied into games.
 It offers four virtual controllers, one per tab (Controller 1 to Controller 4). Mappings are kept per game: the
 Game box at the top picks which game's settings the tabs show, and `x360ce.exe` itself is the default entry.
 The game x360ce emulates now, the listed game in front, is marked `(Active)` in that box; it can differ from the
@@ -164,7 +165,7 @@ it needs, and let them decide; do not look for a way around it.
 Prefer pointing to changing: when the person asks where something is or how to do it, show them, and change it
 only when they asked you to.
 
-Some values are read only while their page is on screen: the ViGEmBus version and HID Hide's state on the Options
+Some values are read only while their page is on screen: the drivers' versions and HID Hide's state on the Options
 pages, and a device's live readings on its Direct Input page. If one reads empty, `ui_show` the page, then read it
 again before calling it a fault.
 
@@ -194,8 +195,9 @@ again before calling it a fault.
   front, so mapped that way it works in x360ce and stops once a game is in front. Force feedback reaches the
   controller from either.
 - **Options** pages: General (start-up; Appearance: theme, and the font, used after x360ce starts again; Enable
-  XInput; hotkeys), Internet, Virtual Device (the ViGEmBus driver), HID Hide, HID Guardian (obsolete), Settings,
-  Update, AI, Plugins.
+  XInput; hotkeys), Internet, Virtual Device (a group for each driver, x360ce's own and ViGEmBus, with
+  its version, Install and Uninstall, and the driver that makes each controller), HID Hide, HID Guardian (obsolete),
+  Settings, Update, AI, Plugins.
 - **Games**: the games with their own settings. **Devices**: every device the program knows, with the XInput place
   of each controller and Auto-Order. **Issues**: problems the program found, each with what to do and often a Fix
   button.
@@ -219,8 +221,8 @@ Work through these, reading each from the program rather than assuming it:
    Each keyboard and mouse is a `RawInput` row of its own only while the Options setting `RawInputKeyboardMouse`
    ("Read each keyboard and mouse on its own (Raw Input)") is on, off by default, and is listed on the Devices page and, with
    **Show System Devices** on, in the Add list; it is never hidden. Keys are read only while one is mapped, never recorded.
-3. The **Issues** tab. Find it with `ui_find` and `IssuesTabPage`, then read its list. Missing or broken ViGEmBus,
-   a controller the game would see twice, a device that cannot be read: each row carries its remedy. Read a row
+3. The **Issues** tab. Find it with `ui_find` and `IssuesTabPage`, then read its list. A driver that is missing or
+   broken, a controller the game would see twice, a device that cannot be read: each row carries its remedy. Read a row
    before describing it.
 4. The controller tab's light, read as the tab's Value, and its device's **Enable** box. Options, General,
    **Enable XInput** must be on, or no virtual controller exists.
