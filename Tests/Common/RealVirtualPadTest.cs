@@ -1,10 +1,12 @@
 // @under-test: App.v4/VirtualPads/VirtualPad.cs, App.v4/VirtualPads/X360cePad.cs, App.v4/VirtualPads/X360ceDriver.cs, App.v4/VirtualPads/ViGEmBusPad.cs, App.v4/VirtualPads/ViGEmBusDriver.cs, App.v4/Common/DInput/VirtualDriverInstaller.cs, App.v4/Common/DInput/XInputReorderRunner.cs
 // @area: devices   @layer: integration-db
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.Win32.SafeHandles;
 using SharpDX.XInput;
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using x360ce.App;
 using x360ce.App.DInput;
@@ -50,10 +52,11 @@ namespace x360ce.Tests
 				: "nothing";
 		}
 
-		/// <summary>The names of the controllers the program would offer to remove as left behind.</summary>
-		static string Leftovers()
+		/// <summary>Whether the program would offer to remove one of these devices as left behind.</summary>
+		/// <remarks>Asked about a test's own controller only: Windows keeps a record of every one ViGEmBus ever made, and gives it to the next one with that number.</remarks>
+		static bool IsLeftover(string[] ids)
 		{
-			return string.Join(", ", VirtualDriverInstaller.GetLeftoverVirtualPads().Select(x => x.DeviceId));
+			return VirtualDriverInstaller.GetLeftoverVirtualPads().Any(x => ids.Contains(x.DeviceId, StringComparer.OrdinalIgnoreCase));
 		}
 
 		[TestMethod, TestCategory("devices")]
@@ -64,7 +67,7 @@ namespace x360ce.Tests
 		{
 			var driver = VirtualPadFixtures.RealDriver(choice);
 			var hardware = XInputPlaces.VirtualHardwareNow();
-			var leftovers = Leftovers();
+			string[] ids = null;
 			var place = -1;
 			WithController(driver, (pad, given) =>
 			{
@@ -83,14 +86,70 @@ namespace x360ce.Tests
 				Assert.IsTrue(made.Length > 0, "The program does not know the controller for its own.");
 				Assert.AreEqual(1, made.Select(x => XInputPlaces.HardwareOf(x, byId)).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
 					"One controller is taken for several: " + string.Join(", ", made.Select(x => x.DeviceId)));
-				Assert.AreEqual(leftovers, Leftovers(), "The program offers to remove the controller it has just made.");
+				ids = made.Select(x => x.DeviceId).ToArray();
+				Assert.IsFalse(IsLeftover(ids), "The program offers to remove the controller it has just made.");
 			});
 			// Windows takes a moment to remove it, and it is no leftover in that moment either.
-			Assert.AreEqual(leftovers, Leftovers(), "The program offers to remove the controller it has just taken away.");
+			Assert.IsFalse(IsLeftover(ids), "The program offers to remove the controller it has just taken away.");
 			Ui.WaitFor(() => Shown(place) == "nothing" && XInputPlaces.VirtualHardwareNow().IsSubsetOf(hardware) ? "gone" : null,
 				TimeSpan.FromSeconds(15), "Windows to remove the controller that was taken away");
-			Assert.AreEqual(leftovers, Leftovers(), "The controller that was taken away is left behind.");
+			Assert.IsFalse(IsLeftover(ids), "The controller that was taken away is left behind.");
 		}
+
+		[TestMethod, TestCategory("devices"), TestCategory("critical")]
+		[DataRow(VirtualDriverChoice.X360ce)]
+		[DataRow(VirtualDriverChoice.ViGEmBus)]
+		[Description("Nothing of a controller is left in Windows once the program has let go of it, so Windows removes its driver without a restart")]
+		public void Nothing_is_left_of_a_controller_the_program_lets_go_of(VirtualDriverChoice choice)
+		{
+			var driver = VirtualPadFixtures.RealDriver(choice);
+			WithController(driver, (pad, place) =>
+			{
+				Assert.AreNotEqual("nothing", Shown(place), "XInput was not asked about the controller, so it does not have it open.");
+				var all = VirtualDriverInstaller.ReadControllerTree();
+				var byId = VirtualDriverInstaller.IndexById(all);
+				var names = all.Where(x => VirtualDriverInstaller.DriverOf(x, byId) == driver && VirtualDriverInstaller.IsOneOfOurs(x, byId))
+					.Select(x => KernelName(x.DeviceId)).ToArray();
+				Assert.IsTrue(names.Length > 0 && names.All(IsKept), "Windows does not show the controller under its own names: " + string.Join(", ", names));
+				var helper = new DInputHelper();
+				helper.Pads[0] = pad;
+				Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(10)), "The controller was not let go of.");
+				// The desktop of Windows opens every controller as well, and notices about a second late that one has gone.
+				Ui.WaitFor(() => names.Any(IsKept) ? null : "gone", TimeSpan.FromSeconds(10),
+					"Windows to drop the controller. Something still has it open, and Windows would ask for a restart to remove its driver");
+			});
+		}
+
+		/// <summary>The name Windows itself uses for a device, such as \Device\000007df.</summary>
+		static string KernelName(string deviceId)
+		{
+			uint device;
+			uint type;
+			var name = new char[200];
+			var size = name.Length * sizeof(char);
+			Assert.AreEqual(0, CM_Locate_DevNode(out device, deviceId, 0), "Windows does not list " + deviceId + ".");
+			Assert.AreEqual(0, CM_Get_DevNode_Registry_Property(device, PhysicalDeviceObjectName, out type, name, ref size, 0), deviceId + " has no name.");
+			return new string(name, 0, Array.IndexOf(name, '\0'));
+		}
+
+		/// <summary>Whether Windows still has the device: one that was taken away stays until the last program has closed it.</summary>
+		static bool IsKept(string kernelName)
+		{
+			using (var file = CreateFile(@"\\?\GLOBALROOT" + kernelName, 0, 7, IntPtr.Zero, 3, 0, IntPtr.Zero))
+				return !file.IsInvalid || Marshal.GetLastWin32Error() != ErrorFileNotFound;
+		}
+
+		const int ErrorFileNotFound = 2;
+		const uint PhysicalDeviceObjectName = 15;
+
+		[DllImport("cfgmgr32.dll", EntryPoint = "CM_Locate_DevNodeW", CharSet = CharSet.Unicode)]
+		static extern int CM_Locate_DevNode(out uint device, string deviceId, uint flags);
+
+		[DllImport("cfgmgr32.dll", EntryPoint = "CM_Get_DevNode_Registry_PropertyW", CharSet = CharSet.Unicode)]
+		static extern int CM_Get_DevNode_Registry_Property(uint device, uint property, out uint type, [Out] char[] value, ref int size, uint flags);
+
+		[DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
+		static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
 
 		[TestMethod, TestCategory("devices"), TestCategory("force-feedback")]
 		[DataRow(VirtualDriverChoice.X360ce)]
@@ -181,32 +240,51 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("Auto-Order puts a tab’s controller in the tab’s own place, with a temporary one in the free place below it that is gone at the end")]
-		public void Auto_Order_puts_a_controller_in_its_own_place()
+		[DataRow(VirtualDriverChoice.X360ce)]
+		[DataRow(VirtualDriverChoice.ViGEmBus)]
+		[Description("Auto-Order puts each tab’s controller in the tab’s own place, as the stick of each shows, and leaves the places between them free")]
+		public void Auto_Order_puts_each_controller_in_its_own_place(VirtualDriverChoice choice)
 		{
-			const int tab = 2;
-			VirtualPadFixtures.RealDriver(VirtualDriverChoice.X360ce);
+			var driver = VirtualPadFixtures.RealDriver(choice);
 			var start = DInputHelper.OccupiedPlaces();
 			if (start == null || start.Any(x => x))
 				Assert.Inconclusive("Only with all four XInput places empty is it known what they should hold at the end.");
-			var plan = XInputReorderPlan.For(XInputReorderPlan.ByController(new[]
-			{
-				new XInputReorderPlan.Entry { HardwareId = "Controller " + tab, IsVirtual = true, IsOurs = true, Waiting = true, Driver = VirtualDrivers.X360ce, Pad = tab },
-			}));
-			Assert.IsTrue(plan.Steps.Any(x => x.Kind == XInputReorderPlan.StepKind.CreateDecoy) && !plan.NeedsElevation, "The plan is another one:" + Environment.NewLine + plan);
+			var tabs = new[] { 2, 4 };
+			var plan = XInputReorderPlan.For(XInputReorderPlan.ByController(tabs.Select(tab =>
+				new XInputReorderPlan.Entry { HardwareId = "Controller " + tab, IsVirtual = true, IsOurs = true, Waiting = true, Driver = driver, Pad = tab }).ToArray()));
+			Assert.IsTrue(plan.TemporaryDriver == driver && !plan.NeedsElevation, "The plan is another one:" + Environment.NewLine + plan);
+			var options = SettingsManager.Options;
+			var second = options.VirtualDriver2;
+			var fourth = options.VirtualDriver4;
+			options.VirtualDriver2 = options.VirtualDriver4 = choice;
 			var helper = Global.DHelper;
 			Global.DHelper = new DInputHelper();
 			try
 			{
 				var runner = new XInputReorderRunner();
-				// The runner itself compares what XInput shows at the end with the plan, and who is in the tab’s place.
 				Assert.IsTrue(runner.Run(plan), runner.ToString());
-				Assert.AreEqual(tab - 1, Global.DHelper.XiPlaceForPad[tab - 1], "The program does not know where the controller is." + Environment.NewLine + runner);
+				foreach (var tab in tabs)
+				{
+					Assert.AreEqual(tab - 1, Global.DHelper.XiPlaceForPad[tab - 1], "The program does not know where Controller " + tab + " is." + Environment.NewLine + runner);
+					Assert.IsNotNull(Global.DHelper.OurHardware[tab - 1], "The program does not know which controller is that of Controller " + tab + "." + Environment.NewLine + runner);
+				}
+				// XInput shows all controllers of ViGEmBus alike, so only what each one sends tells them apart.
+				Ui.WaitFor(() =>
+				{
+					foreach (var tab in tabs)
+					{
+						var state = new Gamepad { LeftThumbX = (short)(tab * 100) };
+						Global.DHelper.Pads[tab - 1].Send(ref state);
+					}
+					return Shown(0) == "nothing" && Shown(1) == "0 0 0 200 0 0 0" && Shown(2) == "nothing" && Shown(3) == "0 0 0 400 0 0 0" ? "shown" : null;
+				}, TimeSpan.FromSeconds(10), "XInput 2 to show Controller 2, XInput 4 to show Controller 4, and the others nothing");
 			}
 			finally
 			{
 				Global.DHelper.Dispose();
 				Global.DHelper = helper;
+				options.VirtualDriver2 = second;
+				options.VirtualDriver4 = fourth;
 				VirtualPadFixtures.TakeAway();
 			}
 		}

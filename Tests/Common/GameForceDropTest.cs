@@ -49,7 +49,7 @@ namespace x360ce.Tests
 			// let go of. The Test sliders ask for a force on Controllers 3 and 4 while they are away.
 			pads[0].Rumble(220, 110);
 			pads[1].Rumble(220, 110);
-			Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
+			Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
 			Assert.IsTrue(pads.All(x => x.IsDisposed) && helper.Pads.All(x => x == null), "A controller is left after all were let go of.");
 			helper.SetVibration(MapTo.Controller3, 200, 100);
 			helper.SetVibration(MapTo.Controller4, 200, 100);

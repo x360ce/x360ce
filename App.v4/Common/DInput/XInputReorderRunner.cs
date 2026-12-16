@@ -11,9 +11,9 @@ namespace x360ce.App.DInput
 	/// <summary>Carries out a plan for putting controllers in a wanted order.</summary>
 	/// <remarks>
 	/// XInput gives out a place when a device arrives and cannot be asked for a particular one. So the
-	/// order is made by controlling arrivals: take away everything holding a place, then bring things
-	/// back one at a time, leaving Windows time to finish each before the next goes in. Two arriving
-	/// together cannot be told apart.
+	/// order is made by controlling arrivals: take away everything holding a place, hold all of them with
+	/// temporary controllers, then bring things back one at a time, each as its own place is freed,
+	/// leaving Windows time to finish each before the next goes in.
 	///
 	/// XInput is not asked while real controllers are being switched off, since asking opens every
 	/// controller it answers about and Windows cannot cleanly switch off a controller that is open.
@@ -166,22 +166,18 @@ namespace x360ce.App.DInput
 		/// <summary>Switches real controllers, asking for Administrator at most once in a run.</summary>
 		ElevatedDevices _devices;
 
+		/// <summary>Makes what switches real controllers. Replaced by tests, which switch none.</summary>
+		internal static Func<ElevatedDevices> MakeSwitch = () => new ElevatedDevices();
+
 		/// <summary>How long everything in this program that holds a controller has to let go of it, and XInput has to say which places are taken outside a wait for a change.</summary>
 		static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(10);
 
-		/// <summary>How long Windows is left to finish a change before the next is made.</summary>
-		/// <remarks>
-		/// Windows builds a controller after the bus accepts it, and clears the place of one that went a moment later. Two
-		/// changes too close together are not told apart, and the order of the places is then not the order they were made
-		/// in. Nothing is asked of XInput while this runs.
-		/// </remarks>
-		static readonly TimeSpan Settle = TimeSpan.FromSeconds(4);
+		/// <summary>How long Windows is left to finish with a controller that was switched off, or has its place, before the next change is made.</summary>
+		/// <remarks>Windows goes on building one after XInput shows it, and clears the place of one that went a moment later. Replaced by tests.</remarks>
+		internal static TimeSpan Settle = TimeSpan.FromSeconds(4);
 
 		/// <summary>The time between two questions to XInput while controllers arrive.</summary>
 		static readonly TimeSpan WatchPause = TimeSpan.FromMilliseconds(250);
-
-		/// <summary>Whether a controller has arrived yet, so XInput is asked from then on.</summary>
-		bool _arrivals;
 
 		/// <summary>The hardware each pad's controller was found to be when it arrived, or null when that could not be told; by pad index.</summary>
 		readonly string[] _made = new string[4];
@@ -189,18 +185,18 @@ namespace x360ce.App.DInput
 		/// <summary>The place the plan expects each pad's controller to take; by pad index.</summary>
 		readonly int[] _madeAt = { -1, -1, -1, -1 };
 
-		/// <summary>The temporary controllers that are plugged in, by their number in the plan.</summary>
-		readonly Dictionary<int, IVirtualPad> _decoys = new Dictionary<int, IVirtualPad>();
+		/// <summary>The temporary controllers, by the place each one holds.</summary>
+		readonly IVirtualPad[] _temporary = new IVirtualPad[4];
 
 		/// <summary>Carries the plan out, stopping at the first step that fails.</summary>
 		/// <remarks>
 		/// Always the same stages, in the order the plan lists them:
 		/// 1. This program stops everything that reads controllers, and takes its own away.
 		/// 2. The copy running as Administrator switches the real ones off.
-		/// 3. Controllers arrive one at a time: this program's own, temporary ones that hold a place on the way, and the
-		///    real ones switched back on by the copy, which is told to go at the end.
-		/// 4. XInput is read once, afresh, and compared with what the plan expected.
-		/// Only then does this program read controllers again. Nothing reads them in between: XInput and
+		/// 3. Temporary controllers take every place. Then the others arrive one at a time, each as its own place is freed:
+		///    this program's own, and the real ones switched back on by the copy, which is told to go at the end.
+		/// 4. The places are compared with what the plan expected.
+		/// Only then does this program read controllers again. Until they arrive not even the places are read: XInput and
 		/// DirectInput hold open every controller they have answered about, and Windows cannot cleanly
 		/// switch off a controller that anything holds.
 		/// </remarks>
@@ -248,13 +244,14 @@ namespace x360ce.App.DInput
 			try
 			{
 				Started = true;
-				if (!helper.StopForReorder(StopLimit))
+				if (!helper.ReleaseForDeviceRemoval(StopLimit))
 				{
 					Failure = "This program could not let go of the controllers in time, so none was "
 						+ "switched off. Try again in a moment.";
 					return false;
 				}
-				_devices = new ElevatedDevices { Said = Say };
+				_devices = MakeSwitch();
+				_devices.Said = Say;
 				var number = 0;
 				foreach (var step in plan.Steps)
 				{
@@ -265,6 +262,9 @@ namespace x360ce.App.DInput
 						continue;
 					Say(string.Format("Step {0} of {1}: {2}...", number, plan.Steps.Count, step));
 					RunStep(helper, plan, step);
+					// A real controller switched on while these hold every place would get none.
+					if (Failure != null)
+						TakeAwayTemporary();
 				}
 				if (Failure == null)
 					Verify(helper, plan);
@@ -273,7 +273,7 @@ namespace x360ce.App.DInput
 			finally
 			{
 				// Temporary controllers never outlast the order, whatever happened to it.
-				TakeAwayDecoys();
+				TakeAwayTemporary();
 				// An order that did not come out is not trusted to have put these where they belong: they are taken away, and
 				// the next pass makes each one again in its own place, as it does whenever one is missing. Only once the input
 				// thread has stopped: until then the controllers are its own.
@@ -307,46 +307,87 @@ namespace x360ce.App.DInput
 			{
 				case XInputReorderPlan.StepKind.RemoveVirtual:
 					// Taken away already, with everything else this program was holding.
-					Say(string.Format("{0} - done", step));
-					return true;
+					return Done(step);
 				case XInputReorderPlan.StepKind.DisableReal:
 					return SwitchRealOff(step);
 				case XInputReorderPlan.StepKind.CreateVirtual:
 					return MakeVirtual(helper, step);
-				case XInputReorderPlan.StepKind.CreateDecoy:
-					return MakeDecoy(plan.DecoyDriver, step);
-				case XInputReorderPlan.StepKind.RemoveDecoy:
-					return TakeAwayDecoy(step);
+				case XInputReorderPlan.StepKind.HoldPlaces:
+					return HoldPlaces(plan.TemporaryDriver, step);
+				case XInputReorderPlan.StepKind.FreePlaces:
+					return FreePlaces(step);
 				default:
 					return SwitchRealOn(step);
 			}
 		}
 
-		/// <summary>Leaves Windows time to finish a change, asking XInput meanwhile once controllers are arriving, then says the step is done.</summary>
+		/// <summary>Says the step is done.</summary>
 		bool Done(XInputReorderPlan.Step step)
 		{
-			WaitSettle(_arrivals);
 			Say(string.Format("{0} - done", step));
 			return true;
 		}
 
-		/// <summary>Waits as long as Windows is given to finish a change.</summary>
-		/// <param name="watch">Whether to ask XInput meanwhile: not while a real controller is being switched off.</param>
-		static void WaitSettle(bool watch)
+		/// <summary>Makes temporary controllers, one at a time, until every place is held.</summary>
+		bool HoldPlaces(IVirtualDriver driver, XInputReorderPlan.Step step)
 		{
-			if (watch)
-				Watch(Settle);
-			else
-				Thread.Sleep(Settle);
+			// Everything the plan knows of has gone, or is about to.
+			if (!WaitUntil(x => !x.Contains(true)))
+				return Fail(string.Format("{0} failed: XInput still shows another controller.", step));
+			var held = new bool[4];
+			var given = new List<int>();
+			while (held.Contains(false))
+			{
+				VirtualError error;
+				string answer;
+				var temporary = driver.Plug(0, out error, out answer);
+				if (temporary == null)
+					return Fail(string.Format("{0} failed: the {1} would not make one. {2}", step, driver.Name, answer));
+				bool answered;
+				var place = DInputHelper.WaitForPlace(held, temporary.Version, out answered);
+				if (place < 0)
+				{
+					temporary.Dispose();
+					return Fail(string.Format("{0} failed: XInput {1}.", step, answered ? "gave one no place" : "is not answering"));
+				}
+				_temporary[place] = temporary;
+				held[place] = true;
+				given.Add(place + 1);
+			}
+			// In the order they came, so a report tells which of the free places Windows gives a new controller there.
+			Say(string.Format("{0} - done, they were given XInput {1}", step, string.Join(", ", given)));
+			return true;
 		}
 
-		/// <summary>Called as a controller is about to arrive: from then on XInput is asked while the controllers arrive.</summary>
-		void Arriving()
+		/// <summary>Frees the place a controller is meant for. Every other one is held, so there is no other it can be given.</summary>
+		bool MakeRoom(XInputReorderPlan.Step step)
 		{
-			if (_arrivals)
-				return;
-			_arrivals = true;
-			Watch(TimeSpan.Zero);
+			var place = step.ExpectedPlace;
+			if (place < 0)
+				return true;
+			var temporary = _temporary[place];
+			if (temporary != null)
+			{
+				_temporary[place] = null;
+				var listed = XInputPlaces.VirtualHardwareNow().Count;
+				temporary.Dispose();
+				// Windows lists it for a moment longer. The next controller can be given its name, and would then not be
+				// seen to arrive.
+				var until = DateTime.UtcNow + ListedLimit;
+				while (XInputPlaces.VirtualHardwareNow().Count >= listed && DateTime.UtcNow < until)
+					Thread.Sleep(AskPause);
+			}
+			return WaitUntil(x => !x[place]) || Fail(string.Format("{0} failed: XInput {1} is not free.", step, place + 1));
+		}
+
+		/// <summary>Waits until XInput shows a controller in the place freed for this one, and leaves Windows time to finish it, then says the step is done.</summary>
+		bool Arrived(XInputReorderPlan.Step step)
+		{
+			// Once a step has failed, where a real controller lands no longer matters.
+			if (Failure == null && step.ExpectedPlace >= 0 && !WaitUntil(x => x[step.ExpectedPlace]))
+				return Fail(string.Format("{0} failed: XInput shows no controller there.", step));
+			Watch(Settle);
+			return Done(step);
 		}
 
 		bool MakeVirtual(DInputHelper helper, XInputReorderPlan.Step step)
@@ -357,50 +398,40 @@ namespace x360ce.App.DInput
 			var pad = step.Pad;
 			if (pad < 1 || pad > 4)
 				return Fail(string.Format("{0} failed: it is not a controller this program made.", step));
+			if (!MakeRoom(step))
+				return false;
 			// The controller that appears is the one that was not there before, which is the only way of knowing which it is.
 			var before = XInputPlaces.VirtualHardwareNow();
-			Arriving();
 			var error = helper.PlugForOrder((uint)pad);
 			if (error != VirtualError.None)
 				return Fail(string.Format("{0} failed: {1}", step, Describe(error, pad)));
-			WaitSettle(true);
+			if (!Arrived(step))
+				return false;
 			var appeared = XInputPlaces.VirtualHardwareNow();
 			appeared.ExceptWith(before);
 			// More than one, or none yet, cannot be claimed: it holds the place all the same.
 			_made[pad - 1] = appeared.Count == 1 ? appeared.First() : null;
 			_madeAt[pad - 1] = step.ExpectedPlace;
-			Say(string.Format("{0} - done", step));
 			return true;
 		}
 
-		bool MakeDecoy(IVirtualDriver driver, XInputReorderPlan.Step step)
+		/// <summary>Takes away the temporary controllers that are left, in the places nobody asked for.</summary>
+		bool FreePlaces(XInputReorderPlan.Step step)
 		{
-			Arriving();
-			VirtualError error;
-			string answer;
-			var decoy = driver.Plug(0, out error, out answer);
-			if (decoy == null)
-				return Fail(string.Format("{0} failed: the {1} would not make it. {2}", step, driver.Name, answer));
-			_decoys[step.Decoy] = decoy;
-			return Done(step);
+			var left = Enumerable.Range(0, 4).Where(i => _temporary[i] != null).ToArray();
+			TakeAwayTemporary();
+			return WaitUntil(x => left.All(i => !x[i])) ? Done(step) : Fail(string.Format("{0} failed: XInput still shows one.", step));
 		}
 
-		bool TakeAwayDecoy(XInputReorderPlan.Step step)
+		/// <summary>Takes away every temporary controller there still is.</summary>
+		void TakeAwayTemporary()
 		{
-			IVirtualPad decoy;
-			if (!_decoys.TryGetValue(step.Decoy, out decoy))
-				return Fail(string.Format("{0} failed: it was never made.", step));
-			_decoys.Remove(step.Decoy);
-			decoy.Dispose();
-			return Done(step);
-		}
-
-		/// <summary>Takes away every temporary controller still plugged in.</summary>
-		void TakeAwayDecoys()
-		{
-			foreach (var decoy in _decoys.Values)
-				decoy.Dispose();
-			_decoys.Clear();
+			for (var i = 0; i < _temporary.Length; i++)
+			{
+				if (_temporary[i] != null)
+					_temporary[i].Dispose();
+				_temporary[i] = null;
+			}
 		}
 
 		bool SwitchRealOff(XInputReorderPlan.Step step)
@@ -414,25 +445,29 @@ namespace x360ce.App.DInput
 				ForgetSwitchedOff(step.HardwareId);
 				return Fail(string.Format("{0} failed: {1}", step, error));
 			}
+			// XInput is not asked meanwhile: it would hold open those that are still on.
+			Thread.Sleep(Settle);
 			return Done(step);
 		}
 
 		bool SwitchRealOn(XInputReorderPlan.Step step)
 		{
-			Arriving();
+			// Switched on whatever comes of this, and whatever failed before. A place that stays taken leaves it to any
+			// other, so none is held any more.
+			if (Failure == null && !MakeRoom(step))
+				TakeAwayTemporary();
 			string error;
 			if (!_devices.Switch(true, new[] { step.HardwareId }, out error))
 				return Fail(string.Format("{0} failed: {1} It is still switched off - switch it on in Device "
 					+ "Manager, or start this program as Administrator and it will be put back.", step, error));
 			ForgetSwitchedOff(step.HardwareId);
-			return Done(step);
+			return Arrived(step);
 		}
 
-		/// <summary>Reads XInput afresh, as a game started now would, and compares it with what the plan expected.</summary>
+		/// <summary>Compares the places XInput shows, now that no temporary controller is left, with what the plan expected.</summary>
 		/// <remarks>
-		/// The library was let go of when the order began and nothing has loaded it since, so this is its first read: the
-		/// places a game started now is given. Which places are taken is all it says. Where each of this program's controllers
-		/// is, is noted only when that agrees with the plan; otherwise they are taken away and made again by the next pass.
+		/// Where each of this program's controllers is, is noted only when they agree. Otherwise they are taken away and made
+		/// again by the next pass.
 		/// </remarks>
 		void Verify(DInputHelper helper, XInputReorderPlan plan)
 		{
@@ -467,6 +502,28 @@ namespace x360ce.App.DInput
 			for (var pad = 1; pad <= 4; pad++)
 				if (_madeAt[pad - 1] >= 0)
 					helper.RememberOurPlace((uint)pad, _madeAt[pad - 1], _made[pad - 1]);
+		}
+
+		/// <summary>The time between two looks while something is waited for.</summary>
+		const int AskPause = 50;
+
+		/// <summary>How long Windows has to stop listing a temporary controller. It can take longer while another program holds it open, and then nothing gets its name.</summary>
+		static readonly TimeSpan ListedLimit = TimeSpan.FromSeconds(2);
+
+		/// <summary>Asks XInput which places are taken until it answers what is waited for.</summary>
+		/// <returns>False when it did not within <see cref="StopLimit"/>.</returns>
+		static bool WaitUntil(Func<bool[], bool> isSo)
+		{
+			var until = DateTime.UtcNow + StopLimit;
+			do
+			{
+				var places = DInputHelper.OccupiedPlaces(until - DateTime.UtcNow);
+				if (places != null && isSo(places))
+					return true;
+				Thread.Sleep(AskPause);
+			}
+			while (DateTime.UtcNow < until);
+			return false;
 		}
 
 		/// <summary>Waits for the time given, asking XInput which places are taken at the start and every <see cref="WatchPause"/>.</summary>

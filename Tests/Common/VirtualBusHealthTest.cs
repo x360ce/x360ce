@@ -148,6 +148,9 @@ namespace x360ce.Tests
 			var run = change.IndexOf("Program.RunElevated(command, driver.Name)");
 			Assert.IsTrue(letGo > 0 && run > letGo && change.IndexOf("helper.ResumeAfterDeviceRemoval()") > run,
 				"The shared flow no longer lets go of the controllers before a driver is changed, and picks them up after.");
+			var wait = change.IndexOf("Thread.Sleep(");
+			Assert.IsTrue(wait > letGo && wait < run,
+				"A driver is changed while the desktop of Windows still has the controllers open that were just taken away.");
 		}
 
 		[TestMethod, TestCategory("diagnostics"), TestCategory("critical")]

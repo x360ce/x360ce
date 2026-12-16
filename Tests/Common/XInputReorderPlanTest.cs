@@ -20,7 +20,7 @@ namespace x360ce.Tests
 	[TestClass]
 	public class XInputReorderPlanTest
 	{
-		/// <summary>A virtual controller of ours, made by ViGEmBus, whose controllers arrive with a hint.</summary>
+		/// <summary>A virtual controller of ours, made by ViGEmBus.</summary>
 		static XInputReorderPlan.Entry Virtual(string id, int place)
 		{
 			return new XInputReorderPlan.Entry { HardwareId = id, Name = id, IsVirtual = true, IsOurs = true, Driver = VirtualDrivers.ViGEmBus, Place = place };
@@ -59,49 +59,39 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A virtual controller of ViGEmBus arrives with a hint, so the one for the first place is made fourth")]
-		public void The_first_place_is_given_to_the_fourth_controller_to_arrive()
+		[Description("Temporary controllers take every place once everything has given its own up, and the controllers then arrive in the order of their places, whichever driver makes them")]
+		public void Every_place_is_held_before_the_first_controller_arrives()
 		{
-			// The measured case: the real controller is wanted last, so the three virtual ones come first. XInput gives the
-			// first of them the second place and the second the third, so the third is made as a temporary controller to hold
-			// the fourth, and the one for the first place is the fourth to arrive, which is given the first free place.
-			var plan = XInputReorderPlan.For(new[] { Ours("c1", 1, 1), Ours("c2", 2, 2), Ours("c3", 3, 3), Real("xbox", 0) });
-			Assert.IsNull(plan.Refusal, plan.Refusal);
-			CollectionAssert.AreEqual(new[]
+			foreach (var driver in VirtualDrivers.All)
 			{
-				Kind.RemoveVirtual, Kind.RemoveVirtual, Kind.RemoveVirtual, Kind.DisableReal,
-				Kind.CreateVirtual, Kind.CreateVirtual, Kind.CreateDecoy, Kind.CreateVirtual, Kind.RemoveDecoy, Kind.EnableReal,
-			}, plan.Steps.Select(s => s.Kind).ToArray(), plan.ToString());
-			var arrivals = plan.Steps.Skip(4).ToList();
-			CollectionAssert.AreEqual(new[] { "c2", "c3", null, "c1", null, "xbox" }, arrivals.Select(s => s.HardwareId).ToArray());
-			CollectionAssert.AreEqual(new[] { 1, 2, 3, 0, -1, 3 }, arrivals.Select(s => s.ExpectedPlace).ToArray());
-			StringAssert.Contains(plan.ToString(), "temporary controller");
+				var wanted = new[] { Ours("c1", 1, 1), Ours("c2", 2, 2), Ours("c3", 3, 3), Real("xbox", 0) };
+				foreach (var entry in wanted.Where(x => x.IsVirtual))
+					entry.Driver = driver;
+				var plan = XInputReorderPlan.For(wanted);
+				Assert.IsNull(plan.Refusal, plan.Refusal);
+				CollectionAssert.AreEqual(new[]
+				{
+					Kind.RemoveVirtual, Kind.RemoveVirtual, Kind.RemoveVirtual, Kind.DisableReal,
+					Kind.HoldPlaces, Kind.CreateVirtual, Kind.CreateVirtual, Kind.CreateVirtual, Kind.EnableReal,
+				}, plan.Steps.Select(s => s.Kind).ToArray(), plan.ToString());
+				var arrivals = plan.Steps.Skip(5).ToList();
+				CollectionAssert.AreEqual(new[] { "c1", "c2", "c3", "xbox" }, Ids2(arrivals));
+				CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, arrivals.Select(s => s.ExpectedPlace).ToArray());
+				Assert.AreSame(driver, plan.TemporaryDriver, "The temporary controllers are not made by the driver of the others.");
+				StringAssert.Contains(plan.ToString(), "temporary controller");
+			}
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A real controller wanted first makes no temporary controller: it is given the first free place")]
-		public void A_real_controller_wanted_first_needs_no_temporary_controller()
+		[Description("The temporary controllers in places nobody asked for are taken away at the end, and only real controllers in the order need none")]
+		public void Places_nobody_asked_for_are_freed_at_the_end()
 		{
-			var plan = XInputReorderPlan.For(new[] { Real("xbox", 3), Ours("c2", 1, 2), Ours("c3", 2, 3), Ours("c4", -1, 4) });
+			var plan = XInputReorderPlan.For(new[] { Ours("c1", 1, 1), Real("xbox", 0) });
+			Assert.AreEqual(Kind.FreePlaces, plan.Steps.Last().Kind, "Temporary controllers are left in XInput 3 and 4:" + System.Environment.NewLine + plan);
+			plan = XInputReorderPlan.For(new[] { Real("a", 1), Real("b", 0) });
 			Assert.IsNull(plan.Refusal, plan.Refusal);
-			Assert.IsFalse(plan.Steps.Any(s => s.Kind == Kind.CreateDecoy), "A temporary controller is made for nothing:" + System.Environment.NewLine + plan);
-			var arrivals = plan.Steps.Where(s => s.Kind == Kind.CreateVirtual || s.Kind == Kind.EnableReal).ToList();
-			CollectionAssert.AreEqual(new[] { "c2", "c3", "c4", "xbox" }, Ids2(arrivals));
-			CollectionAssert.AreEqual(new[] { 1, 2, 3, 0 }, arrivals.Select(s => s.ExpectedPlace).ToArray());
-		}
-
-		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("A virtual controller of x360ce’s own driver arrives without a hint, so they are made from the first place up, with no temporary controller")]
-		public void Controllers_without_a_hint_arrive_from_the_first_place_up()
-		{
-			var wanted = new[] { Ours("c1", 1, 1), Ours("c2", 2, 2), Ours("c3", 3, 3), Real("xbox", 0) };
-			foreach (var entry in wanted.Where(x => x.IsVirtual))
-				entry.Driver = VirtualDrivers.X360ce;
-			var plan = XInputReorderPlan.For(wanted);
-			Assert.IsNull(plan.Refusal, plan.Refusal);
-			var arrivals = plan.Steps.Skip(4).ToList();
-			CollectionAssert.AreEqual(new[] { "c1", "c2", "c3", "xbox" }, Ids2(arrivals), plan.ToString());
-			CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, arrivals.Select(s => s.ExpectedPlace).ToArray());
+			CollectionAssert.AreEqual(new[] { Kind.DisableReal, Kind.DisableReal, Kind.EnableReal, Kind.EnableReal }, plan.Steps.Select(s => s.Kind).ToArray(), plan.ToString());
+			CollectionAssert.AreEqual(new[] { "a", "b" }, Ids2(plan.Steps.Skip(2)), "Real controllers do not come back in the order of their places.");
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
@@ -128,87 +118,6 @@ namespace x360ce.Tests
 				// would find nothing.
 				StringAssert.Contains(plan.Refusal, driver == VirtualDrivers.X360ce ? "Close the program that made it" : "Remove Leftover Pads", driver.Name);
 			}
-		}
-
-		/// <summary>Where each wanted controller lands when the plan's arrivals are made, by the rule XInput gives places out with.</summary>
-		/// <remarks>The rule stated again here, so a plan is held to it and not to itself.</remarks>
-		static int[] Land(XInputReorderPlan plan, IList<XInputReorderPlan.Entry> wanted, out int mostTemporary)
-		{
-			var held = new[] { "", "", "", "" };
-			var hinted = 0;
-			var temporary = 0;
-			mostTemporary = 0;
-			foreach (var step in plan.Steps)
-			{
-				var tag = step.Kind == Kind.CreateDecoy || step.Kind == Kind.RemoveDecoy ? "temporary " + step.Decoy : step.HardwareId;
-				if (step.Kind == Kind.RemoveDecoy)
-				{
-					var at = System.Array.IndexOf(held, tag);
-					if (at >= 0)
-						held[at] = "";
-					if (plan.DecoyDriver.ArrivesWithHint)
-						hinted--;
-					temporary--;
-				}
-				else if (step.Kind == Kind.CreateVirtual || step.Kind == Kind.EnableReal || step.Kind == Kind.CreateDecoy)
-				{
-					var place = -1;
-					var driver = step.Kind == Kind.CreateDecoy ? plan.DecoyDriver : wanted.Single(x => x.HardwareId == step.HardwareId).Driver;
-					if (driver != null && driver.ArrivesWithHint)
-					{
-						hinted++;
-						if (hinted < 4 && held[hinted] == "")
-							place = hinted;
-					}
-					if (place < 0)
-						place = System.Array.IndexOf(held, "");
-					if (place >= 0)
-						held[place] = tag;
-					if (step.Kind == Kind.CreateDecoy)
-						mostTemporary = System.Math.Max(mostTemporary, ++temporary);
-				}
-			}
-			return wanted.Select(x => System.Array.IndexOf(held, x.HardwareId)).ToArray();
-		}
-
-		[TestMethod, TestCategory("devices"), TestCategory("critical")]
-		[Description("Whatever order is asked for, and whichever driver makes each controller, the arrivals put every controller where it was asked, and no temporary controller is left")]
-		public void The_arrivals_put_every_controller_where_it_was_asked()
-		{
-			var orders = new List<XInputReorderPlan.Entry[]>
-			{
-				new[] { Ours("c1", -1, 1), Ours("c2", -1, 2), Ours("c3", -1, 3), Real("x", -1) },
-				new[] { Ours("c1", -1, 1), Ours("c2", -1, 2), Ours("c3", -1, 3), Ours("c4", -1, 4) },
-				new[] { Real("x", -1), Ours("c2", -1, 2), Ours("c3", -1, 3), Ours("c4", -1, 4) },
-				new[] { Ours("c1", -1, 1), Real("x", -1), Ours("c3", -1, 3), Ours("c4", -1, 4) },
-				new[] { Ours("c1", -1, 1), Ours("c2", -1, 2), Real("x", -1), Ours("c4", -1, 4) },
-				new[] { Ours("c1", -1, 1), Ours("c2", -1, 2), Real("x", -1), Real("y", -1) },
-				new[] { Ours("c1", -1, 1), Real("x", -1), Real("y", -1), Ours("c4", -1, 4) },
-				new[] { Real("x", -1), Real("y", -1), Ours("c3", -1, 3), Ours("c4", -1, 4) },
-				new[] { Real("x", -1), Ours("c2", -1, 2), Real("y", -1), Ours("c4", -1, 4) },
-				new[] { Ours("c1", -1, 1), Real("x", -1), Real("y", -1), Real("z", -1) },
-				new[] { Ours("c1", -1, 1), Real("x", -1) },
-				new[] { Real("x", -1), Ours("c2", -1, 2) },
-				new[] { Ours("c1", -1, 1) },
-				new[] { Ours("c1", -1, 1), Ours("c2", -1, 2), Ours("c3", -1, 3), Real("x", -1), Real("y", -1) },
-			};
-			// A bit for each controller tab whose controller x360ce’s own driver makes; ViGEmBus makes the others.
-			for (var own = 0; own < 16; own++)
-				foreach (var wanted in orders)
-				{
-					foreach (var entry in wanted.Where(x => x.IsVirtual))
-						entry.Driver = (own & (1 << (entry.Pad - 1))) != 0 ? VirtualDrivers.X360ce : VirtualDrivers.ViGEmBus;
-					var asked = string.Join(", ", wanted.Select(x => x.HardwareId + (x.Driver == null ? "" : " by " + x.Driver.Name)));
-					var plan = XInputReorderPlan.For(wanted);
-					Assert.IsNull(plan.Refusal, asked + ": " + plan.Refusal);
-					int most;
-					var landed = Land(plan, wanted, out most);
-					CollectionAssert.AreEqual(Enumerable.Range(0, wanted.Length).Select(i => i < 4 ? i : -1).ToArray(), landed,
-						"Not where asked: " + asked + System.Environment.NewLine + plan);
-					Assert.IsTrue(most <= 3, "More than three temporary controllers at once.");
-					Assert.AreEqual(plan.Steps.Count(s => s.Kind == Kind.CreateDecoy), plan.Steps.Count(s => s.Kind == Kind.RemoveDecoy),
-						"A temporary controller is left:" + System.Environment.NewLine + plan);
-				}
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]
@@ -409,8 +318,7 @@ namespace x360ce.Tests
 			var made = plan.Steps.Single(s => s.Kind == Kind.CreateVirtual);
 			Assert.AreEqual(2, made.Pad);
 			Assert.AreEqual(1, made.ExpectedPlace, "Controller 2 is not expected in XInput 2.");
-			Assert.AreEqual(plan.Steps.Count(s => s.Kind == Kind.CreateDecoy), plan.Steps.Count(s => s.Kind == Kind.RemoveDecoy),
-				"A temporary controller is left in the free place:" + System.Environment.NewLine + plan);
+			Assert.AreEqual(Kind.FreePlaces, plan.Steps.Last().Kind, "A temporary controller is left in the free place:" + System.Environment.NewLine + plan);
 		}
 
 		[TestMethod, TestCategory("devices")]
@@ -431,7 +339,7 @@ namespace x360ce.Tests
 			// Switching on what is already on changes nothing; off and on again is what it needs.
 			var plan = XInputReorderPlan.For(new[] { Ours("c1", 1, 1), Real("xbox", -1) });
 			CollectionAssert.AreEqual(new[] { Kind.RemoveVirtual, Kind.DisableReal, Kind.CreateVirtual, Kind.EnableReal },
-				plan.Steps.Select(s => s.Kind).Where(k => k != Kind.CreateDecoy && k != Kind.RemoveDecoy).ToArray());
+				plan.Steps.Select(s => s.Kind).Where(k => k != Kind.HoldPlaces && k != Kind.FreePlaces).ToArray());
 		}
 
 		[TestMethod, TestCategory("devices"), TestCategory("critical")]

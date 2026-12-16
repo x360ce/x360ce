@@ -1,8 +1,6 @@
 ﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Linq;
-using System.Linq.Expressions;
-using System.Reflection;
 using System.Threading;
 using x360ce.App.DInput;
 
@@ -101,26 +99,23 @@ namespace x360ce.Tests
 		}
 
 		/// <summary>Runs the action with Windows' XInput replaced by <see cref="Answer"/>, and puts it back after.</summary>
+		/// <remarks>The stand-in also answers again after the program has let go of XInput, as Windows' own would.</remarks>
 		public static void WithStandInXInput(Action action)
 		{
-			Assert.IsNotNull(DInputHelper.OccupiedPlaces(), "XInput does not answer before the test.");
-			var field = typeof(SystemXInput).GetField(nameof(SystemXInput._GetState), BindingFlags.NonPublic | BindingFlags.Static);
-			var parameters = field.FieldType.GetMethod("Invoke").GetParameters().Select(x => Expression.Parameter(x.ParameterType)).ToArray();
-			var standIn = Expression.Lambda(field.FieldType,
-				Expression.Call(typeof(StandInXInputFixtures).GetMethod(nameof(Answer)), parameters[0]), parameters).Compile();
-			var capabilitiesField = typeof(SystemXInput).GetField(nameof(SystemXInput._GetCapabilitiesEx), BindingFlags.NonPublic | BindingFlags.Static);
-			SystemXInput.GetCapabilitiesExDelegate capabilities = AnswerIdentity;
-			var loadLock = XInputPlacesNotAnsweringTest.LoadLock();
-			object loaded;
-			object loadedCapabilities;
-			// The reader holds the load lock for each read, so the library is never swapped under one.
-			lock (loadLock)
+			var load = SystemXInput.LoadFirst;
+			var answers = false;
+			// A read under way holds the lock this waits for, so the library is never swapped under one.
+			Assert.IsTrue(SystemXInput.Release(TimeSpan.FromSeconds(20)), "XInput does not answer before the test.");
+			SystemXInput.LoadFirst = () =>
 			{
-				loaded = field.GetValue(null);
-				field.SetValue(null, standIn);
-				loadedCapabilities = capabilitiesField.GetValue(null);
-				capabilitiesField.SetValue(null, capabilities);
-			}
+				SystemXInput._GetState = (int place, out SystemXInput.RawState state) =>
+				{
+					state = default(SystemXInput.RawState);
+					return Answer(place);
+				};
+				SystemXInput._GetCapabilitiesEx = AnswerIdentity;
+				return SystemXInput._Attempted = true;
+			};
 			try
 			{
 				action();
@@ -135,15 +130,10 @@ namespace x360ce.Tests
 				Plugged = null;
 				Array.Clear(Products, 0, Products.Length);
 				Array.Clear(Versions, 0, Versions.Length);
-				lock (loadLock)
-				{
-					if (ReferenceEquals(field.GetValue(null), standIn))
-						field.SetValue(null, loaded);
-					if (ReferenceEquals(capabilitiesField.GetValue(null), capabilities))
-						capabilitiesField.SetValue(null, loadedCapabilities);
-				}
+				SystemXInput.LoadFirst = load;
+				answers = SystemXInput.Release(TimeSpan.FromSeconds(20));
 			}
-			Assert.IsNotNull(DInputHelper.OccupiedPlaces(), "XInput does not answer after the test.");
+			Assert.IsTrue(answers, "XInput does not answer after the test.");
 		}
 	}
 }

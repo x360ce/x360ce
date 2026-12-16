@@ -50,9 +50,6 @@ namespace x360ce.App.VirtualPads
 		/// <remarks>The version of the files in Resources/VirtualPad.</remarks>
 		public Version SuppliedVersion { get { return new Version(1, 0, 0, 0); } }
 
-		/// <inheritdoc/>
-		public bool ArrivesWithHint { get { return false; } }
-
 		#region Controllers
 
 		/// <summary>The controllers’ names end with this and their number.</summary>

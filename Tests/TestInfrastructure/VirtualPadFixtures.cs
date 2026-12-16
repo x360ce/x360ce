@@ -94,7 +94,6 @@ namespace x360ce.Tests
 		public bool CanRun { get; set; } = true;
 		public bool IsReady { get { return Installed != null && IsRunning; } }
 		public Version SuppliedVersion { get; set; } = new Version(1, 0, 0, 0);
-		public bool ArrivesWithHint { get; set; }
 
 		/// <summary>The version that is installed, or null for none, and whether it runs.</summary>
 		public Version Installed = new Version(1, 0, 0, 0);

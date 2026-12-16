@@ -621,13 +621,12 @@ namespace x360ce.App.DInput
 			_NextPlugAttempt[own] = Environment.TickCount;
 		}
 
-		/// <summary>Lets go of every controller, so Windows is able to remove one.</summary>
+		/// <summary>Lets go of every controller, so Windows can remove one, switch one off or change a driver.</summary>
 		/// <remarks>
-		/// Windows will not remove a device that anything still holds open, and this program is the
-		/// thing holding them: reading the states asks XInput for all four places, over and over. The
-		/// removal was therefore refused every time, and each refusal left Windows needing a restart
-		/// before it would finish building any new controller - so pressing Remove broke the very
-		/// thing it was meant to repair, and said nothing.
+		/// Windows takes nothing away while a program has it open: it asks for a restart instead, and finishes building no
+		/// new controller before that. This program has every controller open: its own virtual ones, those both XInput
+		/// libraries have answered about, and those it reads through DirectInput. A controller that has gone counts as
+		/// well for as long as it is open, and its driver with it.
 		///
 		/// The pass under way finishes first, and so does a plug under way. A plug left running would go on after
 		/// everything was let go of: its next look at the places loads XInput again, which opens the controllers being
@@ -638,11 +637,16 @@ namespace x360ce.App.DInput
 		/// reader holds while XInput answers. A read that does not come back holds it until it does, so the wait has
 		/// a limit. Past it nothing is let go of, the input thread goes on, and the person is told XInput is not
 		/// answering.
+		///
+		/// <see cref="ResumeAfterDeviceRemoval"/> picks all of it up again: the loop opens a device for every controller
+		/// that has none, and loads XInput when it is not loaded.
 		/// </remarks>
-		/// <param name="limit">How long the pass under way, then a plug under way, and then the controllers have to finish.</param>
-		/// <param name="xinputLimit">How long to wait for the XInput library to be free.</param>
-		/// <returns>False when the pass, a plug or XInput did not finish in time, and nothing was let go of.</returns>
-		public bool ReleaseForDeviceRemoval(TimeSpan limit, TimeSpan xinputLimit)
+		/// <param name="limit">
+		/// How long each thing has to finish. Every wait here has a limit: a program stuck waiting would leave real
+		/// controllers switched off with nothing saying why.
+		/// </param>
+		/// <returns>False when something did not let go in time, so nothing may be removed or switched off.</returns>
+		public bool ReleaseForDeviceRemoval(TimeSpan limit)
 		{
 			Suspended = true;
 			// Entered only to know the pass under way has finished, and left at once. The loop asks again inside it and
@@ -665,7 +669,8 @@ namespace x360ce.App.DInput
 			// A controller passed force feedback is buzzing under its own power; taking an emulated one
 			// away does not stop it, and nothing else will. Stopped once the pass has finished, so no pass sends it again.
 			StopPassedForces();
-			if (!EnterXInputLock(xinputLimit))
+			// Only a display read can hold the library now, and a healthy one lets go in microseconds.
+			if (!EnterXInputLock(TimeSpan.FromMilliseconds(XiAnswerMs)))
 			{
 				Suspended = false;
 				NoteReleaseRefused();
@@ -680,14 +685,35 @@ namespace x360ce.App.DInput
 			{
 				ExitXInputLock();
 			}
-			_releaseRefused = false;
 			for (uint i = 1; i <= 4; i++)
 				DisableFeeding(i);
 			// Nothing of ours holds a place now, so no note of one should outlive this.
 			XInputPlaces.Forget();
 			XInputPlaces.Invalidate();
-			// Windows removes a driver only once nothing is connected to it.
 			VirtualPad.WaitForClosing(limit);
+			if (!System.Threading.Monitor.TryEnter(SettingsManager.UserDevices.SyncRoot, limit))
+				return false;
+			try
+			{
+				foreach (var ud in SettingsManager.UserDevices.Items)
+				{
+					var device = ud.Device;
+					if (device == null)
+						continue;
+					ud.Device = null;
+					device.Dispose();
+				}
+			}
+			finally
+			{
+				System.Threading.Monitor.Exit(SettingsManager.UserDevices.SyncRoot);
+			}
+			if (!SystemXInput.Release(limit))
+			{
+				NoteReleaseRefused();
+				return false;
+			}
+			_releaseRefused = false;
 			return true;
 		}
 
@@ -866,7 +892,7 @@ namespace x360ce.App.DInput
 		private static Regex rxKeys = new Regex("{(?<key>[0-9a-zA-Z]+)}");
 
 		/// <summary>The controller each pad owns, so it can be forgotten by name when the pad goes.</summary>
-		readonly string[] OurHardware = new string[4];
+		internal readonly string[] OurHardware = new string[4];
 
 		/// <summary>Notes which controller was made and where it was put.</summary>
 		/// <remarks>
@@ -1306,10 +1332,7 @@ namespace x360ce.App.DInput
 		}
 
 		/// <summary>Plugs this pad's controller in while controllers are put in order, without asking XInput where it went.</summary>
-		/// <remarks>
-		/// Where it lands was worked out beforehand and is checked once, when the order is made: asked about in between, XInput
-		/// would be loaded again while real controllers are being switched off and on. Nothing is kept about it here.
-		/// </remarks>
+		/// <remarks><see cref="XInputReorderRunner"/> does that, and nothing is kept about it here.</remarks>
 		public VirtualError PlugForOrder(uint userIndex)
 		{
 			if (userIndex < 1 || userIndex > 4)

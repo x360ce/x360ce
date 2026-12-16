@@ -320,7 +320,7 @@ namespace x360ce.Tests
 			{
 				Assert.IsTrue(PassForceTo(helper, place, force[0], force[1]), "A force was not sent while XInput was free.");
 				Assert.AreNotEqual(0, last[place], "A force of " + force[0] + " and " + force[1] + " was recorded as a stop.");
-				Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
+				Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
 				Assert.AreEqual(0, last[place], "A controller passed a large motor of " + force[0] + " and a small motor of " + force[1] +
 					" is left vibrating when the controllers are let go of.");
 			}
@@ -331,8 +331,8 @@ namespace x360ce.Tests
 				"helper.ReleaseForDeviceRemoval(", "Changing a driver does not let go of the controllers first.");
 			StringAssert.Contains(Ui.Between(installer, "static string RemoveLeftoverPadsAlone(", "succeeded = false;"),
 				"helper.ReleaseForDeviceRemoval(", "Removing leftover controllers does not let go of the controllers first.");
-			StringAssert.Contains(Ui.Between(File.ReadAllText(Path.Combine(dir, "DInputHelper.cs")), "public bool StopForReorder(", "SettingsManager.UserDevices.SyncRoot"),
-				"ReleaseForDeviceRemoval(", "Putting controllers in order does not let go of the controllers first.");
+			StringAssert.Contains(Ui.Between(File.ReadAllText(Path.Combine(dir, "XInputReorderRunner.cs")), "bool RunAlone(", "_devices = MakeSwitch();"),
+				"helper.ReleaseForDeviceRemoval(", "Putting controllers in order does not let go of the controllers first.");
 		}
 
 		[TestMethod, TestCategory("force-feedback"), TestCategory("critical")]

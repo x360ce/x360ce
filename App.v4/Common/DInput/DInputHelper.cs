@@ -195,45 +195,6 @@ namespace x360ce.App.DInput
 			return mask;
 		}
 
-		/// <summary>Stops everything in this program that holds a controller open, so Windows can switch a real one off.</summary>
-		/// <remarks>
-		/// Windows cannot cleanly switch off a controller that anything holds open, and this program holds
-		/// all of them: its own virtual controllers, both XInput libraries, and a DirectInput device for
-		/// every controller it reads. The pass under way and a plug under way finish first, then all of it is let go
-		/// of, and <see cref="ResumeAfterDeviceRemoval"/> picks it up again: the loop opens a device for every
-		/// controller that has none, and loads XInput when it is not loaded.
-		/// </remarks>
-		/// <returns>
-		/// False when something did not let go in the time given. Every wait here has a limit: a program
-		/// stuck waiting would leave real controllers switched off with nothing saying why.
-		/// </returns>
-		public bool StopForReorder(TimeSpan limit)
-		{
-			// Once the pass and any plug have finished, only a display read can hold the XInput library, and a healthy
-			// one lets go in microseconds. Past the time XInput has to answer it is not answering, and feeding the
-			// controllers is not held up for the rest of the limit.
-			if (!ReleaseForDeviceRemoval(limit, TimeSpan.FromMilliseconds(XiAnswerMs)))
-				return false;
-			if (!Monitor.TryEnter(SettingsManager.UserDevices.SyncRoot, limit))
-				return false;
-			try
-			{
-				foreach (var ud in SettingsManager.UserDevices.Items)
-				{
-					var device = ud.Device;
-					if (device == null)
-						continue;
-					ud.Device = null;
-					device.Dispose();
-				}
-			}
-			finally
-			{
-				Monitor.Exit(SettingsManager.UserDevices.SyncRoot);
-			}
-			return SystemXInput.Release(limit);
-		}
-
 		public void Start()
 		{
 			lock (timerLock)

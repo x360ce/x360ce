@@ -1,7 +1,10 @@
-﻿## [4.35.7.0] - 2026-12-16
+﻿## [4.35.10.0] - 2026-12-16
 
 - Fixed: The Issues and Direct Input tabs show their changes at once.
 - Fixed: ViGEmBus can be repaired and uninstalled again.
+- Fixed: x360ce no longer makes Windows ask for a restart when a driver is removed.
+- Fixed: Auto-Order no longer mixes up the controllers of ViGEmBus.
+- Fixed: A rare crash while controllers are put in order.
 - Changed: Virtual controllers no longer need Microsoft’s C++ runtime.
 - Changed: ViGEmBus no longer installs an updater.
 - Changed: Check boxes and the default button’s outline are easier to see.

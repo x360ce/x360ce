@@ -470,13 +470,6 @@ namespace x360ce.App.DInput
 				.ToArray();
 		}
 
-		/// <summary>How long removing or repairing waits for the XInput library to be free before giving up.</summary>
-		/// <remarks>
-		/// The time XInput has to answer. A read holds the library for microseconds and a load for milliseconds, so a
-		/// hold past this is a read that is not coming back.
-		/// </remarks>
-		static readonly TimeSpan ReleaseLimit = TimeSpan.FromMilliseconds(DInputHelper.XiAnswerMs);
-
 		/// <summary>How long removing or repairing waits for the pass under way, and then a plug under way, to finish.</summary>
 		/// <remarks>
 		/// A plug that XInput answers ends within about seven seconds: five waiting for its place, and two device tree reads.
@@ -515,7 +508,7 @@ namespace x360ce.App.DInput
 			var helper = Global.DHelper;
 			try
 			{
-				if (helper != null && !helper.ReleaseForDeviceRemoval(StopLimit, ReleaseLimit))
+				if (helper != null && !helper.ReleaseForDeviceRemoval(StopLimit))
 				{
 					succeeded = false;
 					return "The controllers could not be let go of in time, so nothing was removed. Try again in a moment.";
@@ -909,8 +902,10 @@ namespace x360ce.App.DInput
 			{
 				// Not changed while the controllers cannot be let go of: XInput not answering, which the window has already
 				// been told, or the pass under way not finishing.
-				if (helper != null && !helper.ReleaseForDeviceRemoval(StopLimit, ReleaseLimit))
+				if (helper != null && !helper.ReleaseForDeviceRemoval(StopLimit))
 					return false;
+				// The desktop of Windows opens every controller as well, and notices about a second late that one has gone.
+				System.Threading.Thread.Sleep(2000);
 				Program.RunElevated(command, driver.Name);
 				var restart = Program.LastAdminResult == Program.AdminResult.RestartNeeded;
 				// Kept for the Issues tab, which says so until Windows restarts.

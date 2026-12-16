@@ -149,13 +149,15 @@ namespace x360ce.Tests
 				Assert.IsTrue(HeldLock.Finishes(() =>
 				{
 					var watch = Stopwatch.StartNew();
-					released = helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(10), TimeSpan.FromMilliseconds(200));
+					// The callers' own limit, which is for the pass under way, a plug and the device list.
+					released = helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(10));
 					took = watch.ElapsedMilliseconds;
-				}, 3000, Controller.XInputLock), "Letting go of the controllers waits for a read that does not come back.");
+				}, 3 * DInputHelper.XiAnswerMs, Controller.XInputLock), "Letting go of the controllers waits for a read that does not come back.");
 				Assert.IsTrue(Controller.IsLoaded, "The library was let go of while a read held it.");
 			});
 			Assert.IsFalse(released, "Letting go says it worked while a read held the library.");
-			Assert.IsTrue(took >= 150 && took < 1000, "Letting go gave up after " + took + " ms, not after the 200 ms it was given.");
+			Assert.IsTrue(took >= DInputHelper.XiAnswerMs - 50 && took < 2 * DInputHelper.XiAnswerMs,
+				"Letting go gave up after " + took + " ms, not after the time XInput has to answer.");
 			Assert.IsFalse(helper.Suspended, "The input thread is left stopped after letting go gave up.");
 			Assert.AreEqual(1, errors.Count, "The person is not told once why nothing was let go of.");
 			StringAssert.Contains(errors[0], "XInput is not answering");
@@ -172,59 +174,36 @@ namespace x360ce.Tests
 		}
 
 		[TestMethod, TestCategory("engine"), TestCategory("critical")]
-		[Description("Putting controllers in order gives up within the time XInput has to answer while XInput does not answer")]
-		public void Reordering_gives_up_while_xinput_does_not_answer()
-		{
-			var helper = new DInputHelper();
-			var stopped = true;
-			long took = -1;
-			Assert.IsTrue(HeldLock.Finishes(() =>
-			{
-				var watch = Stopwatch.StartNew();
-				// The runner's own limit, which is for the pass under way and the device list.
-				stopped = helper.StopForReorder(TimeSpan.FromSeconds(10));
-				took = watch.ElapsedMilliseconds;
-			}, 3 * DInputHelper.XiAnswerMs, Controller.XInputLock), "Putting controllers in order waits past the time XInput has to answer.");
-			Assert.IsFalse(stopped, "Putting controllers in order says everything was let go of while a read held the library.");
-			Assert.IsTrue(took < 2 * DInputHelper.XiAnswerMs, "Putting controllers in order gave up after " + took + " ms.");
-			Assert.IsFalse(helper.Suspended, "Feeding the controllers is left stopped after putting them in order gave up.");
-		}
-
-		[TestMethod, TestCategory("engine"), TestCategory("critical")]
-		[Description("Putting controllers in order waits for a plug under way: it refuses while the plug runs past its limit, and goes ahead once the plug has finished")]
-		public void Putting_controllers_in_order_waits_for_a_plug_under_way()
+		[Description("Letting go of the controllers waits for a plug under way: it refuses while the plug runs past its limit, says why, and goes ahead once the plug has finished")]
+		public void Letting_go_waits_for_a_plug_under_way()
 		{
 			var helper = new DInputHelper();
 			var plugging = (System.Threading.Tasks.Task<x360ce.App.VirtualError>[])typeof(DInputHelper)
 				.GetField(nameof(DInputHelper._plugging), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(helper);
 			var underWay = new System.Threading.Tasks.TaskCompletionSource<x360ce.App.VirtualError>();
 			plugging[0] = underWay.Task;
-			var stopped = true;
-			long took = -1;
-			LogFixtures.Logged(() =>
-			{
-				var watch = Stopwatch.StartNew();
-				stopped = helper.StopForReorder(TimeSpan.FromMilliseconds(300));
-				took = watch.ElapsedMilliseconds;
-			});
-			Assert.IsFalse(stopped, "The controllers were let go of while a plug was under way, so its controller can arrive after them.");
-			Assert.IsTrue(took >= 250 && took < 2000, "Putting controllers in order gave up after " + took + " ms, not after the 300 ms it was given.");
-			Assert.IsFalse(helper.Suspended, "Feeding the controllers is left stopped after putting them in order gave up.");
-			Assert.AreSame(underWay.Task, plugging[0], "The plug under way was forgotten.");
-			// Repair and removing leftover controllers let go through the same step, and the person is told why it did not.
 			var told = new List<string>();
 			EventHandler<DInputEventArgs> tell = (sender, e) => told.Add(e.Error.Message);
 			helper.StatesRetrieved += tell;
 			var released = true;
-			LogFixtures.Logged(() => released = helper.ReleaseForDeviceRemoval(TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(1)));
+			long took = -1;
+			LogFixtures.Logged(() =>
+			{
+				var watch = Stopwatch.StartNew();
+				released = helper.ReleaseForDeviceRemoval(TimeSpan.FromMilliseconds(300));
+				took = watch.ElapsedMilliseconds;
+			});
 			helper.StatesRetrieved -= tell;
-			Assert.IsFalse(released, "Repair or removal let go of the controllers while a plug was under way.");
+			Assert.IsFalse(released, "The controllers were let go of while a plug was under way, so its controller can arrive after them.");
+			Assert.IsTrue(took >= 250 && took < 2000, "Letting go gave up after " + took + " ms, not after the 300 ms it was given.");
+			Assert.IsFalse(helper.Suspended, "The input thread is left stopped after letting go gave up.");
+			Assert.AreSame(underWay.Task, plugging[0], "The plug under way was forgotten.");
 			Assert.AreEqual(1, told.Count, "The person is not told once why nothing was let go of.");
 			StringAssert.Contains(told[0], "XInput is not answering");
-			// It finishes while the order waits for it.
+			// It finishes while letting go waits for it.
 			System.Threading.Tasks.Task.Delay(300).ContinueWith(x => underWay.SetResult(x360ce.App.VirtualError.None));
-			LogFixtures.Logged(() => stopped = helper.StopForReorder(TimeSpan.FromSeconds(5)));
-			Assert.IsTrue(stopped, "Putting controllers in order did not go ahead once the plug had finished.");
+			LogFixtures.Logged(() => released = helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(5)));
+			Assert.IsTrue(released, "The controllers were not let go of once the plug had finished.");
 			Assert.IsNull(plugging[0], "The finished plug was not taken in.");
 		}
 

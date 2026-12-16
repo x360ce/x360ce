@@ -204,7 +204,7 @@ namespace x360ce.Tests
 			var run = Ui.Between(runner, "public bool Run(XInputReorderPlan plan)", "bool Fail(string why)");
 			var start = run.IndexOf("var start = DInputHelper.OccupiedPlaces(StopLimit);");
 			var refused = run.IndexOf("if (start == null)", Math.Max(start, 0));
-			var stop = run.IndexOf("helper.StopForReorder(StopLimit)");
+			var stop = run.IndexOf("helper.ReleaseForDeviceRemoval(StopLimit)");
 			Assert.IsTrue(start > 0 && refused > start && stop > refused,
 				"The order switches controllers off before it knows XInput answers.");
 			var step5 = File.ReadAllText(Path.Combine(app, "Common", "DInput", "DInputHelper.Step5.VirtualDevices.cs"));

@@ -94,13 +94,9 @@ namespace x360ce.Tests
 			StringAssert.Contains(Ui.Between(runner, "void Verify(", "static string Describe("), "var end = DInputHelper.OccupiedPlaces(StopLimit, identities);",
 				"The order gives XInput less time to say where everything ended up than letting go of the controllers has.");
 			Assert.IsFalse(Ui.Between(runner, "bool RunStep(", "void Verify(").Contains("OccupiedPlaces"),
-				"A step asks XInput which places are taken itself, rather than through the wait that does so only once controllers arrive.");
-			// A real controller being switched off is not asked about: XInput would hold it open, and Windows cannot switch it off cleanly then.
-			var off = Ui.Between(runner, "bool SwitchRealOff(", "bool SwitchRealOn(");
-			Assert.IsFalse(off.Contains("Watch(") || off.Contains("Arriving("), "XInput is asked while a real controller is being switched off.");
-			// A controller about to arrive starts the asking, before it is made.
-			foreach (var arrival in new[] { new[] { "bool MakeVirtual(", "bool MakeDecoy(" }, new[] { "bool MakeDecoy(", "bool TakeAwayDecoy(" }, new[] { "bool SwitchRealOn(", "void Verify(" } })
-				StringAssert.Contains(Ui.Between(runner, arrival[0], arrival[1]), "Arriving();", arrival[0] + " does not start asking XInput before the controller arrives.");
+				"A step asks XInput which places are taken itself, rather than through the wait that gives it as long as letting go has.");
+			StringAssert.Contains(Ui.Between(runner, "static bool WaitUntil(", "static void Watch("), "DateTime.UtcNow + StopLimit;",
+				"A step gives XInput less time to show a controller than letting go of the controllers has.");
 		}
 
 		internal static T Field<T>(DInputHelper helper, string name)

@@ -37,9 +37,6 @@ namespace x360ce.App.VirtualPads
 		/// <summary>The version that comes with this program.</summary>
 		Version SuppliedVersion { get; }
 
-		/// <summary>Whether its controllers tell Windows which XInput place they would like; see <see cref="DInput.XInputReorderPlan"/>.</summary>
-		bool ArrivesWithHint { get; }
-
 		/// <summary>Plugs in a controller. Takes a moment, or some seconds.</summary>
 		/// <param name="number">The controller tab it is for, 1 to 4, or 0 for a temporary one that only holds a place.</param>
 		/// <param name="error">Why the result is null.</param>

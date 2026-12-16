@@ -34,9 +34,6 @@ namespace x360ce.App.VirtualPads
 		/// <inheritdoc/>
 		public Version SuppliedVersion { get { return VirtualDriverInstaller.EmbeddedViGEmBusVersion; } }
 
-		/// <inheritdoc/>
-		public bool ArrivesWithHint { get { return true; } }
-
 		static readonly HashSet<uint> _serials = new HashSet<uint>();
 
 		/// <summary>The serial numbers of the controllers this program has plugged in since it started, in order.</summary>

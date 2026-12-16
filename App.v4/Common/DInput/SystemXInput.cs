@@ -1,5 +1,6 @@
 using JocysCom.ClassLibrary.Win32;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -132,6 +133,8 @@ namespace x360ce.App.DInput
 						LoadError = new FileNotFoundException("XInput library not found.", candidate);
 						continue;
 					}
+					if (GetModuleHandle(candidate) == IntPtr.Zero)
+						_ownReferenceGone = false;
 					Exception error;
 					var library = NativeMethods.LoadLibrary(candidate, out error);
 					if (library == IntPtr.Zero)
@@ -150,6 +153,7 @@ namespace x360ce.App.DInput
 						continue;
 					}
 					_Library = library;
+					SinceLoaded.Restart();
 					_GetState = (GetStateDelegate)Marshal.GetDelegateForFunctionPointer(getState, typeof(GetStateDelegate));
 					_SetState = (SetStateDelegate)Marshal.GetDelegateForFunctionPointer(setState, typeof(SetStateDelegate));
 					var capabilitiesEx = GetProcAddressByNumber(library, (IntPtr)CapabilitiesExNumber);
@@ -190,6 +194,7 @@ namespace x360ce.App.DInput
 				Exception error;
 				NativeMethods.FreeLibrary(_Library, out error);
 				_Library = IntPtr.Zero;
+				SinceLoaded.Reset();
 			}
 		}
 
@@ -202,7 +207,7 @@ namespace x360ce.App.DInput
 		/// controller still open. Its own is let go of as well, which unloads it.
 		/// Nothing may ask while this runs: a question already under way would call into the library as it goes.
 		/// A read of the places or a send of vibration under way holds the same lock, so this gives up while one has not
-		/// come back.
+		/// come back. Beyond the limit it takes as long as <see cref="StartUp"/> when the library was loaded only just now.
 		/// </remarks>
 		/// <returns>False when the library was being loaded and did not finish in the time given.</returns>
 		public static bool Release(TimeSpan limit)
@@ -211,9 +216,10 @@ namespace x360ce.App.DInput
 				return false;
 			try
 			{
+				var startsUp = StartUp - SinceLoaded.Elapsed;
 				Unload();
 				_Attempted = false;
-				UnloadOwnReference();
+				UnloadOwnReference(startsUp);
 			}
 			finally
 			{
@@ -225,24 +231,46 @@ namespace x360ce.App.DInput
 		[DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
 		static extern IntPtr GetModuleHandle(string moduleName);
 
+		/// <summary>How long after it was loaded the library may still be starting up.</summary>
+		/// <remarks>
+		/// As it is loaded, it asks a Windows worker thread to run a part of it, and takes the reference to itself for that.
+		/// Nothing tells when that is over, and the program ends when the library is gone by then. Measured: over within
+		/// 5 ms, and within 742 ms with every processor busy.
+		/// </remarks>
+		static readonly TimeSpan StartUp = TimeSpan.FromSeconds(3);
+
+		/// <summary>How long the library has been loaded here: 0 while it is not.</summary>
+		static readonly Stopwatch SinceLoaded = new Stopwatch();
+
+		/// <summary>Whether the library’s reference to itself was let go of while somebody else in this process keeps it loaded.</summary>
+		/// <remarks>It takes a new one only when it is loaded anew, so the next one let go of would be theirs.</remarks>
+		static bool _ownReferenceGone;
+
 		/// <summary>Lets go of the one reference the system library keeps to itself, which unloads it when nothing else holds it.</summary>
+		/// <param name="startsUp">How much longer the library may still be starting up, which is waited for.</param>
 		/// <remarks>
 		/// Only one, so a reference somebody else in this process holds keeps the library loaded for them. Asked for by
 		/// full path, so a copy of the library this program loads for a game from another folder is left alone. Called
 		/// with <see cref="LoadLock"/> held, after every reference this program took has been let go of, the one
 		/// <see cref="SharpDX.XInput.Controller"/> took included.
 		/// </remarks>
-		static void UnloadOwnReference()
+		static void UnloadOwnReference(TimeSpan startsUp)
 		{
 			string path;
 			try { path = SystemCandidates()[0]; }
 			catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return; }
 			var module = GetModuleHandle(path);
-			if (module == IntPtr.Zero)
+			if (module == IntPtr.Zero || _ownReferenceGone)
 				return;
+			if (startsUp > TimeSpan.Zero)
+				Thread.Sleep(startsUp);
 			Exception error;
 			NativeMethods.FreeLibrary(module, out error);
+			_ownReferenceGone = GetModuleHandle(path) != IntPtr.Zero;
 		}
+
+		/// <summary>Loads the library for the first question, and for the first after it was let go of. Replaced by tests.</summary>
+		internal static Func<bool> LoadFirst = () => Load(null);
 
 		/// <summary>
 		/// Loads the system library on first use. The lock is taken once, on that first call;
@@ -257,7 +285,7 @@ namespace x360ce.App.DInput
 			{
 				if (_Attempted)
 					return;
-				if (!Load(null))
+				if (!LoadFirst())
 					System.Diagnostics.Trace.TraceWarning("XInput not loaded: {0}", LoadError);
 			}
 			finally
@@ -425,7 +453,7 @@ namespace x360ce.App.DInput
 					{
 						// After a read that threw, the library is loaded again by the next read, here and never on the input thread.
 						if (_placesLoadFault != null)
-							Load(null);
+							LoadFirst();
 						for (var i = 0; i < PlacesRead.Length; i++)
 						{
 							PlacesRead[i] = IsConnected(i);

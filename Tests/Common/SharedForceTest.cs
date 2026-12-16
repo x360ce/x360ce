@@ -472,7 +472,7 @@ namespace x360ce.Tests
 			lastLarge[0] = 200;
 			helper.PassForcesThrough(routing, 1 << 0);
 			Assert.AreEqual(200 << 8, last[place], "The game's force was not passed on.");
-			Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
+			Assert.IsTrue(helper.ReleaseForDeviceRemoval(TimeSpan.FromSeconds(1)), "The controllers were not let go of.");
 			helper.ResumeAfterDeviceRemoval();
 			Assert.AreEqual(0, last[place], "Letting go of the controllers did not stop the force.");
 			// The next read of the places publishes a new table, and the pass works the places out again.

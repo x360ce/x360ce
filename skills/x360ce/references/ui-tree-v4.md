@@ -1,6 +1,6 @@
 # X360 Controller Emulator navigation tree
 
-Version 4.35.7.0, built 2026-12-16.
+Version 4.35.10.0, built 2026-12-16.
 Written by the program itself, so it describes the build it came from.
 Regenerate with `x360ce.exe /ExportUi=<folder>`.
 

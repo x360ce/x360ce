@@ -8,17 +8,16 @@ namespace x360ce.App.DInput
 {
 	/// <summary>What has to happen, in order, to put controllers in the places somebody asked for.</summary>
 	/// <remarks>
-	/// XInput cannot be asked for a place. It gives one out when a device arrives, and the order of
-	/// arrival is the only lever there is. A controller with no hint, such as an Xbox One controller
-	/// or a virtual one of x360ce’s own driver, is given the first free place. A virtual controller of
-	/// ViGEmBus arrives with a hint, which is how many of them are present: the first is given
-	/// XInput 2, the second XInput 3, the third XInput 4, if free, and the fourth the first free place.
-	/// So there XInput 1 is reached last. The arrivals that belong to no wanted controller are made by
-	/// temporary controllers that hold their place on the way and are taken away before the end.
+	/// XInput cannot be asked for a place. It gives one out when a device arrives, and which of the free
+	/// ones is not the same everywhere. Measured: always the lowest, with both drivers. On another PC,
+	/// with a real Xbox One controller switched off, four virtual ones of ViGEmBus were given XInput 2,
+	/// 3, 4 and 1. An order planned for one of these puts every controller in a wrong place where the
+	/// other holds, and XInput shows them all alike.
 	///
-	/// Everything that holds a place is taken away first, then the arrivals are made one at a time in
-	/// an order found by searching that rule, with the fewest temporary controllers. A real controller
-	/// is expected to carry no hint; what XInput shows when the order is made is checked.
+	/// So none is relied on. Everything that holds a place is taken away first, and temporary controllers
+	/// take all four. Each place is then freed just before the controller meant for it arrives, which has
+	/// no other to be given. With only real controllers nothing makes temporary ones, and they arrive in
+	/// the order of their places: measured, each is given the first free one.
 	///
 	/// The plan is worked out before anything is touched, so it can be shown to somebody and refused
 	/// before a controller is switched off rather than after.
@@ -31,14 +30,14 @@ namespace x360ce.App.DInput
 			RemoveVirtual,
 			/// <summary>Switch off a real controller. Needs Administrator, and the person sees it go.</summary>
 			DisableReal,
-			/// <summary>Make a controller. Windows gives it a place as it arrives.</summary>
+			/// <summary>Make temporary controllers until every place is held.</summary>
+			HoldPlaces,
+			/// <summary>Make a controller, in the place freed for it.</summary>
 			CreateVirtual,
-			/// <summary>Switch a real controller back on. Windows gives it a place as it arrives.</summary>
+			/// <summary>Switch a real controller back on, with its place freed for it.</summary>
 			EnableReal,
-			/// <summary>Make a temporary controller, so the places below the one that arrives next are taken.</summary>
-			CreateDecoy,
-			/// <summary>Take away a temporary controller. Costs nothing and asks nobody.</summary>
-			RemoveDecoy,
+			/// <summary>Take away the temporary controllers that are left, in places nobody asked for.</summary>
+			FreePlaces,
 		}
 
 		public class Step
@@ -52,8 +51,6 @@ namespace x360ce.App.DInput
 			public int ExpectedPlace = -1;
 			/// <summary>The controller tab this acts on, one to four, or zero when it is not ours.</summary>
 			public int Pad;
-			/// <summary>The number of the temporary controller, from one, for the steps that make or take one away.</summary>
-			public int Decoy;
 
 			/// <summary>What this acts on, in words: the tab and what is mapped to it for a virtual controller of ours.</summary>
 			/// <remarks>
@@ -80,10 +77,8 @@ namespace x360ce.App.DInput
 					case StepKind.RemoveVirtual: return string.Format("Take away {0}", Subject);
 					case StepKind.DisableReal: return string.Format("Switch off {0}", Name);
 					case StepKind.CreateVirtual: return string.Format("Make {0}, expecting XInput {1}", Subject, ExpectedPlace + 1);
-					case StepKind.CreateDecoy: return ExpectedPlace < 0
-						? string.Format("Make temporary controller {0}", Decoy)
-						: string.Format("Make temporary controller {0}, which holds XInput {1} until the others are in", Decoy, ExpectedPlace + 1);
-					case StepKind.RemoveDecoy: return string.Format("Take away temporary controller {0}", Decoy);
+					case StepKind.HoldPlaces: return "Make temporary controllers that hold every XInput place";
+					case StepKind.FreePlaces: return "Take away the temporary controllers";
 					default: return ExpectedPlace < 0
 						? string.Format("Switch on {0}, which gets no XInput place while four are taken", Name)
 						: string.Format("Switch on {0}, expecting XInput {1}", Name, ExpectedPlace + 1);
@@ -273,7 +268,7 @@ namespace x360ce.App.DInput
 		public string Refusal;
 
 		/// <summary>The driver that makes the temporary controllers: that of the first virtual controller. Null when there is none, and so no temporary controller.</summary>
-		public IVirtualDriver DecoyDriver;
+		public IVirtualDriver TemporaryDriver;
 
 		/// <summary>Whether anything in the plan needs Administrator.</summary>
 		public bool NeedsElevation
@@ -325,8 +320,8 @@ namespace x360ce.App.DInput
 				return plan;
 
 			// Everything that has a place has to give it up, because a place is only handed out on
-			// arrival and the ones below it must be filled first. Ours go first: they cost nothing,
-			// and every one taken away is a real controller that may not need switching off.
+			// arrival. Ours go first: they cost nothing, and every one taken away is a real controller
+			// that may not need switching off.
 			// A virtual controller this program did not make cannot be let go of - it is held by whatever
 			// made it, or by nothing at all if that has since stopped. Saying so beats switching real
 			// controllers off to arrive at an order that was never reachable.
@@ -351,14 +346,7 @@ namespace x360ce.App.DInput
 					+ "Install it on the Issues tab, then try again.", undriven.Pad);
 				return plan;
 			}
-			var top = wanted.Take(PlaceCount).ToList();
-			plan.DecoyDriver = top.Select(x => x.Driver).FirstOrDefault(x => x != null);
-			var moves = Arrivals(top, plan.DecoyDriver != null && plan.DecoyDriver.ArrivesWithHint);
-			if (moves == null)
-			{
-				plan.Refusal = "No order of arrivals, with temporary controllers holding places on the way, puts them there.";
-				return plan;
-			}
+			plan.TemporaryDriver = wanted.Select(x => x.Driver).FirstOrDefault(x => x != null);
 			foreach (var entry in wanted.Where(x => x.IsVirtual && x.Place >= 0))
 				plan.Steps.Add(new Step { Kind = StepKind.RemoveVirtual, HardwareId = entry.HardwareId, Name = entry.Name, Pad = entry.Pad });
 			// Every real one, including one holding no place: switching on what is already on changes
@@ -366,200 +354,33 @@ namespace x360ce.App.DInput
 			foreach (var entry in wanted.Where(x => !x.IsVirtual && !x.Free))
 				plan.Steps.Add(new Step { Kind = StepKind.DisableReal, HardwareId = entry.HardwareId, Name = entry.Name, Pad = entry.Pad });
 
-			// Then back, one at a time. The order of arrival is what decides the order of places.
-			foreach (var move in moves)
+			// Then back, one at a time, each to the only place that is free. Past the fourth there is none left to give.
+			if (plan.TemporaryDriver != null)
+				plan.Steps.Add(new Step { Kind = StepKind.HoldPlaces });
+			for (var i = 0; i < wanted.Count; i++)
 			{
-				if (move.Wanted < 0)
-				{
+				var entry = wanted[i];
+				if (!entry.Free)
 					plan.Steps.Add(new Step
 					{
-						Kind = move.Leaves ? StepKind.RemoveDecoy : StepKind.CreateDecoy,
-						Name = "temporary controller",
-						Decoy = move.Decoy,
-						ExpectedPlace = move.Place,
+						Kind = entry.IsVirtual ? StepKind.CreateVirtual : StepKind.EnableReal,
+						HardwareId = entry.HardwareId,
+						Name = entry.Name,
+						ExpectedPlace = PlaceFor(i),
+						Pad = entry.Pad,
 					});
-					continue;
-				}
-				var entry = wanted[move.Wanted];
-				plan.Steps.Add(new Step
-				{
-					Kind = entry.IsVirtual ? StepKind.CreateVirtual : StepKind.EnableReal,
-					HardwareId = entry.HardwareId,
-					Name = entry.Name,
-					ExpectedPlace = move.Place,
-					Pad = entry.Pad,
-				});
 			}
-			// Past the fourth there is no place left to give, so they come back last.
-			foreach (var entry in wanted.Skip(PlaceCount).Where(x => !x.Free))
-				plan.Steps.Add(new Step
-				{
-					Kind = entry.IsVirtual ? StepKind.CreateVirtual : StepKind.EnableReal,
-					HardwareId = entry.HardwareId,
-					Name = entry.Name,
-					Pad = entry.Pad,
-				});
+			if (plan.TemporaryDriver != null && Enumerable.Range(0, PlaceCount).Any(i => i >= wanted.Count || wanted[i].Free))
+				plan.Steps.Add(new Step { Kind = StepKind.FreePlaces });
 			return plan;
 		}
 
 		const int PlaceCount = 4;
 
-		/// <summary>The most temporary controllers one plan makes.</summary>
-		const int MaxDecoys = 3;
-
-		/// <summary>Added to a temporary controller's number to tell it from a wanted controller in a place.</summary>
-		const int DecoyTag = 100;
-
-		/// <summary>One thing that happens while the order is made: a wanted controller arrives, or a temporary one comes or goes.</summary>
-		class Move
-		{
-			/// <summary>The wanted controller that arrives, or -1 for a temporary one.</summary>
-			public int Wanted = -1;
-			public int Decoy;
-			public bool Leaves;
-			/// <summary>The place it takes, or -1 when going away or when none was free.</summary>
-			public int Place = -1;
-		}
-
-		/// <summary>How XInput gives out places to what arrives, as a thing that can be tried without touching a controller.</summary>
-		sealed class Ladder
-		{
-			/// <summary>What holds each place: -1 free, a wanted controller's position, or <see cref="DecoyTag"/> plus a temporary one's number.</summary>
-			public int[] Held = { -1, -1, -1, -1 };
-			/// <summary>Whether the temporary controllers arrive with a hint.</summary>
-			public bool DecoysHinted;
-			/// <summary>How many controllers that arrive with a hint are here.</summary>
-			public int Hinted;
-			/// <summary>A bit for each wanted controller that has arrived.</summary>
-			public int Arrived;
-			/// <summary>A bit for each temporary controller that is here.</summary>
-			public int DecoyOn;
-			public int DecoyMade;
-
-			public Ladder Copy()
-			{
-				var copy = (Ladder)MemberwiseClone();
-				copy.Held = (int[])Held.Clone();
-				return copy;
-			}
-
-			/// <summary>Lets a controller arrive, and says which place it took, or -1 when none was free.</summary>
-			public int Arrive(int tag, bool hinted)
-			{
-				var place = -1;
-				if (hinted)
-				{
-					Hinted++;
-					if (Hinted < PlaceCount && Held[Hinted] < 0)
-						place = Hinted;
-				}
-				if (place < 0)
-					place = Array.IndexOf(Held, -1);
-				if (place >= 0)
-					Held[place] = tag;
-				return place;
-			}
-
-			/// <summary>Takes a temporary controller away.</summary>
-			public void Leave(int tag)
-			{
-				var place = Array.IndexOf(Held, tag);
-				if (place >= 0)
-					Held[place] = -1;
-				if (DecoysHinted)
-					Hinted--;
-			}
-
-			public string Key()
-			{
-				return string.Join(",", Held) + "/" + Hinted + "/" + Arrived + "/" + DecoyOn + "/" + DecoyMade;
-			}
-		}
-
-		/// <summary>The fewest moves that put each of these controllers in the place of its position, or null when none do.</summary>
-		/// <remarks>
-		/// Tried with no temporary controller, then with more moves each time. A wanted controller that would land
-		/// anywhere but its own place is never let arrive, since nothing moves it afterwards.
-		/// </remarks>
-		static List<Move> Arrivals(IList<Entry> top, bool decoysHinted)
-		{
-			var arrivals = top.Count(x => !x.Free);
-			for (var limit = arrivals; limit <= arrivals + 2 * MaxDecoys; limit++)
-			{
-				var path = new List<Move>();
-				if (Extend(top, new Ladder { DecoysHinted = decoysHinted }, limit, path, new Dictionary<string, int>()))
-					return path;
-			}
-			return null;
-		}
-
-		static bool Extend(IList<Entry> top, Ladder now, int left, List<Move> path, Dictionary<string, int> failed)
-		{
-			// A place kept free has nothing to arrive, and stays free at the end: no temporary controller is left in it.
-			if (now.Arrived == ArrivalsOf(top) && now.DecoyOn == 0)
-				return true;
-			if (left == 0)
-				return false;
-			int tried;
-			var key = now.Key();
-			if (failed.TryGetValue(key, out tried) && tried >= left)
-				return false;
-			// Real controllers last where it makes no difference: each is switched on while the person waits.
-			foreach (var i in Enumerable.Range(0, top.Count).OrderBy(x => top[x].IsVirtual ? 0 : 1))
-			{
-				if ((now.Arrived & (1 << i)) != 0 || top[i].Free)
-					continue;
-				var next = now.Copy();
-				var place = next.Arrive(i, top[i].Driver != null && top[i].Driver.ArrivesWithHint);
-				if (place != i)
-					continue;
-				next.Arrived |= 1 << i;
-				path.Add(new Move { Wanted = i, Place = place });
-				if (Extend(top, next, left - 1, path, failed))
-					return true;
-				path.RemoveAt(path.Count - 1);
-			}
-			if (now.DecoyMade < MaxDecoys)
-			{
-				var next = now.Copy();
-				var number = next.DecoyMade++;
-				var place = next.Arrive(DecoyTag + number, next.DecoysHinted);
-				next.DecoyOn |= 1 << number;
-				path.Add(new Move { Decoy = number + 1, Place = place });
-				if (Extend(top, next, left - 1, path, failed))
-					return true;
-				path.RemoveAt(path.Count - 1);
-			}
-			for (var number = 0; number < now.DecoyMade; number++)
-			{
-				if ((now.DecoyOn & (1 << number)) == 0)
-					continue;
-				var next = now.Copy();
-				next.Leave(DecoyTag + number);
-				next.DecoyOn &= ~(1 << number);
-				path.Add(new Move { Decoy = number + 1, Leaves = true });
-				if (Extend(top, next, left - 1, path, failed))
-					return true;
-				path.RemoveAt(path.Count - 1);
-			}
-			failed[key] = left;
-			return false;
-		}
-
-		/// <summary>A bit for each position whose controller arrives: every one but a place kept free.</summary>
-		static int ArrivalsOf(IList<Entry> top)
-		{
-			var mask = 0;
-			for (var i = 0; i < top.Count; i++)
-				if (!top[i].Free)
-					mask |= 1 << i;
-			return mask;
-		}
-
 		/// <summary>The place the controller at this position in the list gets: none past the fourth.</summary>
 		static int PlaceFor(int position)
 		{
-			return position < 4 ? position : -1;
+			return position < PlaceCount ? position : -1;
 		}
 
 		/// <summary>The order that gives each controller tab the place of its own number.</summary>
@@ -604,10 +425,10 @@ namespace x360ce.App.DInput
 				return "The controllers are already in that order.";
 			var lines = Steps.Select((s, i) => string.Format("{0}. {1}", i + 1, s)).ToArray();
 			var text = string.Join(Environment.NewLine, lines);
-			if (Steps.Any(x => x.Kind == StepKind.CreateDecoy))
+			if (Steps.Any(x => x.Kind == StepKind.HoldPlaces))
 				text += Environment.NewLine + Environment.NewLine
-					+ "A temporary controller is made only to hold a place while the others arrive, and is taken "
-					+ "away before the order is done.";
+					+ "A temporary controller only holds a place until the controller meant for it arrives. None is "
+					+ "left when the order is done.";
 			if (NeedsElevation)
 				text += Environment.NewLine + Environment.NewLine
 					+ "Windows will ask for Administrator once, before the first real controller is switched "

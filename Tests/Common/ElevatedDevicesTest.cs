@@ -25,7 +25,7 @@ namespace x360ce.Tests
 		const string B = @"USB\VID_045E&PID_02FF\TEST-B";
 
 		/// <summary>Stands in for the copy started as Administrator: serves on a thread with a pretend switch.</summary>
-		class PretendAdministrator
+		internal class PretendAdministrator
 		{
 			public int Starts;
 			public readonly List<string> Switched = new List<string>();
