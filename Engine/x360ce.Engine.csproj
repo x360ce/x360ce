@@ -183,6 +183,7 @@
     <Compile Include="Common\EngineHelper.cs" />
     <Compile Include="Common\ForceFeedbackDriver.cs" />
     <Compile Include="Common\ForceFeedbackState.cs" />
+    <Compile Include="Common\DragonRiseRumble.cs" />
     <Compile Include="Common\LogitechWheel.cs" />
     <Compile Include="Common\SpringCalibration.cs" />
     <Compile Include="Common\SpringCurve.cs" />

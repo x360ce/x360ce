@@ -4892,7 +4892,8 @@ namespace x360ce.App.Controls
 		/// Raw Input only reads, so a Raw Input device's force goes through its DirectInput twin (<see cref="UserDevice.ForceTwin"/>),
 		/// and the note is for one with no twin that takes it, such as an Xbox controller. A DirectInput device gets the note
 		/// when its driver declares no force feedback, as Windows' own driver for a PlayStation 4 or 5 controller does; a
-		/// device whose capabilities were never read does not, nor does a plugin device, which takes its force through its
+		/// DragonRise pad is the exception, rumbled by reports on its HID interface rather than by its driver's effects.
+		/// A device whose capabilities were never read does not get it, nor does a plugin device, which takes its force through its
 		/// plugin. Pass Through goes to an XInput place, not through the device's source, so it reaches an Xbox controller
 		/// from either row.
 		/// </remarks>
@@ -4906,10 +4907,13 @@ namespace x360ce.App.Controls
 					? UiLanguage.T("PadControl.RawInputForceNote",
 						"No vibration or wheel forces reach this controller: Raw Input only reads, and its DirectInput side takes none. Pass Through reaches an Xbox controller.")
 					: null;
+			// A DragonRise pad is rumbled by reports on its HID interface, which its driver's
+			// capabilities say nothing about, so no force reaches it only when it is neither.
 			var caps = (SharpDX.DirectInput.DeviceFlags)ud.CapFlags;
 			return ud.IsDirectInput && caps != 0
 				&& !caps.HasFlag(SharpDX.DirectInput.DeviceFlags.Emulated)
 				&& !caps.HasFlag(SharpDX.DirectInput.DeviceFlags.ForceFeedback)
+				&& !DragonRiseRumble.Supports(ud)
 				? UiLanguage.T("PadControl.DirectInputForceNote",
 					"No vibration or wheel forces reach this controller: its driver takes none through DirectInput. Pass Through reaches an Xbox controller.")
 				: null;

@@ -405,6 +405,16 @@ namespace x360ce.Engine.Data
 		[XmlIgnore]
 		public ForceFeedbackState FFState;
 
+		/// <summary>The worker that drives this device's rumble motors by HID reports, while a tab sends force to it. Set by the engine only.</summary>
+		/// <remarks>
+		/// A DragonRise gamepad's motors are reached by reports rather than effects, so the engine starts one the first
+		/// time a tab's game rumbles the device and ends it when the tabs stop sending, the device is unticked or the
+		/// program closes. The worker says the stop it is asked for and ends by itself, so nothing waits for it on the
+		/// engine thread.
+		/// </remarks>
+		[XmlIgnore]
+		public DragonRiseRumble RumbleState;
+
 		/// <summary>The Auto button's run on the Force Feedback page, while one is on. Set by the interface, driven by the engine.</summary>
 		[XmlIgnore]
 		public volatile SpringCalibration SpringCalibration;

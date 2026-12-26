@@ -572,6 +572,12 @@ namespace x360ce.App.DInput
 			SettingsPad = settingsPad;
 			ForcePads = forcePads;
 			Spring = padSetting != null && padSetting.ForceSpringEnable == "1";
+			// The strengths and the swap the motors are played at, worked out here so the engine applies them by
+			// two numbers and a flag, taking no lock and making nothing - the same way PassThroughSource works out
+			// the strengths of a force passed on.
+			LargeScale = padSetting == null ? 10000 : padSetting.GetForceScale(true);
+			SmallScale = padSetting == null ? 10000 : padSetting.GetForceScale(false);
+			SwapMotors = padSetting != null && padSetting.ForceSwapMotor == "1";
 		}
 
 		/// <summary>The settings the device's effects are made with, or null when none of its rows' settings is stored.</summary>
@@ -595,6 +601,15 @@ namespace x360ce.App.DInput
 		/// with no game vibration: that comes only from <see cref="ForcePads"/>.
 		/// </remarks>
 		public readonly bool Spring;
+
+		/// <summary>The strengths the large motor is played at, as <see cref="PadSetting.GetForceScale"/> gives them.</summary>
+		public readonly int LargeScale;
+
+		/// <summary>The strengths the small motor is played at, as <see cref="PadSetting.GetForceScale"/> gives them.</summary>
+		public readonly int SmallScale;
+
+		/// <summary>Whether each motor's drive reaches the other one, as the settings asked when the routing was built.</summary>
+		public readonly bool SwapMotors;
 
 		/// <summary>Whether the engine drives the device's force: a tab sends force to it, or its centering spring is ticked.</summary>
 		public bool Drives { get { return ForcePads.Length > 0 || Spring; } }

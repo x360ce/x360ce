@@ -768,6 +768,18 @@ namespace x360ce.App.DInput
 						System.Threading.Thread.Sleep(5);
 					Hold.Stop();
 				}
+				// The pads this program rumbles by reports are stopped and their workers waited for briefly:
+				// one left buzzing behind the closed program is one the person has to unplug. The lists are
+				// copied first, so a worker taking its moment to say the stop holds no list up.
+				foreach (var ud in SettingsManager.UserDevices.ItemsToArraySynchronized())
+				{
+					var rumble = ud.RumbleState;
+					if (rumble != null)
+					{
+						ud.RumbleState = null;
+						rumble.Stop(x360ce.Engine.DragonRiseRumble.StopWaitMs);
+					}
+				}
 				// The hub outlives every stop of the update thread, and goes with the helper.
 				StopRawInputHub();
 				Program.StartupTrace.Mark("closing: Raw Input stopped");
