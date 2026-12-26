@@ -163,14 +163,14 @@ namespace x360ce.Tests
 		{
 			var source = File.ReadAllText(Path.Combine(Ui.RepoRoot.FullName, "App.v4", "Common", "DInput", "DInputHelper.Step2.UpdateDiStates.cs"));
 			var reset = source.IndexOf("ud.DiReadFailures = 0;");
-			var gate = source.IndexOf("if (hasForceFeedback && !IsForceResting(ud, Environment.TickCount))");
+			var gate = source.IndexOf("if ((hasForceFeedback || vendorRumble) && !IsForceResting(ud, Environment.TickCount))");
 			Assert.IsTrue(reset > source.IndexOf("device.GetCurrentState(ref reading);") && gate > reset,
 				"The force is not skipped while it rests, or is sent before the device is read.");
 			var send = source.IndexOf("ud.FFState.SetDeviceForces(ud, device, ps, v, ud.ForceResumeDue);", gate);
 			Assert.IsTrue(send > gate && SharedForceTest.LastTry(source, send) > gate,
 				"The force is sent in the read's try, so a force failure counts as a failed read and the device is held again.");
 			// From the gate to the end of the poll's read: the force's own try and catch.
-			var block = Ui.Between(source, "if (hasForceFeedback && !IsForceResting(ud, Environment.TickCount))", "ud.DiReadFaultReported = false;");
+			var block = Ui.Between(source, "if ((hasForceFeedback || vendorRumble) && !IsForceResting(ud, Environment.TickCount))", "ud.DiReadFaultReported = false;");
 			foreach (var read in new[] { "DiReadFailures", "DiReadRetryAt", "DiReadFaultReported", "CountDeviceReadFailure(" })
 				Assert.IsFalse(block.Contains(read), "The force block touches the read's failures (" + read + "), so a force failure would rest the device's input.");
 			StringAssert.Contains(block, "if (forceArrived || held || ud.ForceFailures > 0 || ud.FFState.Changed(ps))",

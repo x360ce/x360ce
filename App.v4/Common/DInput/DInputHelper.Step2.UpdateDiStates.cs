@@ -245,6 +245,11 @@ namespace x360ce.App.DInput
 							// Read when the device was opened. Asking the device again is a native call that
 							// builds a new answer on every poll.
 							var hasForceFeedback = (ud.CapFlags & (int)DeviceFlags.ForceFeedback) != 0;
+							// A pad this program rumbles by reports on its HID interface: a DragonRise gamepad's
+							// driver declares no force feedback, so no effect built on the device can reach its
+							// motors, and the reports of its own protocol can. Two identifier compares and a
+							// path check.
+							var vendorRumble = !hasForceFeedback && DragonRiseRumble.Supports(ud);
 							// Where this device's force comes from, in the current game. Looked up only for a
 							// device that can produce force at all, in the routing handed to this pass: a
 							// dictionary read that takes no lock and copies nothing.
@@ -255,13 +260,15 @@ namespace x360ce.App.DInput
 							// be built or driven on a device that is not held exclusively, and says so by
 							// throwing, so a device being forced from here has to be held that way.
 							// Forces already running are stopped before the hold is given up, which is
-							// why a device that still has force state keeps it.
+							// why a device that still has force state keeps it. A pad rumbled by its own
+							// reports is none of this: its reports go through the interface DirectInput
+							// does not hold, so it is left non-exclusive for other programs to read.
 							var forcingFromHere = false;
 							// Held again this poll. A device let go of, after a failed read, a rest or being opened
 							// again, has missed whatever it was told meanwhile, a new routing among it, so it is told
 							// its force once more.
 							var held = false;
-							if (hasForceFeedback)
+							if (hasForceFeedback || vendorRumble)
 							{
 								mapped = routing.TryGetForce(ud.InstanceGuid, out route);
 								ps = mapped ? route.PadSetting : null;
@@ -375,9 +382,10 @@ namespace x360ce.App.DInput
 							// Read, and its objects and effects listed when due, so a run of failures is over. A device
 							// whose objects or effects cannot be listed fails as a read does, and rests.
 							ud.DiReadFailures = 0;
-							// If device support force feedback then... Not while its force rests after failing twice in a
+							// If device support force feedback, or this program rumbles it by its own reports, then...
+							// Not while its force rests after failing twice in a
 							// row: two field reads and a compare, and nothing asked of the device.
-							if (hasForceFeedback && !IsForceResting(ud, Environment.TickCount))
+							if ((hasForceFeedback || vendorRumble) && !IsForceResting(ud, Environment.TickCount))
 							{
 								// A try of its own, after the read: a failure here costs the device neither this poll's
 								// state nor, unless the hold was lost, its hold, and is sent again when due rather than
@@ -391,8 +399,6 @@ namespace x360ce.App.DInput
 										// The settings are then stored, so ps is set.
 										if (route.Drives)
 										{
-											if (ud.FFState == null)
-												ud.FFState = new Engine.ForceFeedbackState();
 											// The force of every tab the device's force comes from: the strongest of each
 											// motor, a tab whose game said nothing new this pass counting with what it asked
 											// for last. No tab for a spring alone, so its motors are at nought. The effects
@@ -400,42 +406,63 @@ namespace x360ce.App.DInput
 											// once it is due, as to a device held again.
 											byte large, small;
 											var forceArrived = MergeForces(route.ForcePads, arrived, _lastLargeMotor, _lastSmallMotor, out large, out small);
-											// While live telemetry drives the centering spring, the game's rumble can be quieter
-											// for a moment while the gear changes, or left out for the telemetry's own feel.
-											var rumbleTelemetry = WheelTelemetrySample.Inactive;
-											var rumbleNowMs = 0L;
-											var ignoreGame = false;
-											var gearChangePercent = 100;
-											if (o.WheelTelemetryEnabled && ps.ForceSpringEnable == "1")
+											// A pad rumbled by its own reports takes the force straight: no effects are made
+											// on it and nothing is asked of its driver, so it is not held exclusively
+											// either. The strengths and the swap the settings ask are applied here and the
+											// force handed to the worker as one number, so the pass makes nothing and
+											// waits for nothing, and the worker sends no report more often than the pad
+											// takes one.
+											if (vendorRumble)
 											{
-												if (!telemetryPolled)
-												{
-													telemetryPolled = true;
-													passTelemetry = ReadWheelTelemetry(o, out passRawTelemetry);
-												}
-												var source = o.WheelRumbleSource;
-												rumbleTelemetry = passTelemetry;
-												rumbleNowMs = WheelTelemetryMath.MonotonicNowMs();
-												ignoreGame = source == x360ce.Plugins.WheelRumbleSource.Telemetry;
-												gearChangePercent = source == x360ce.Plugins.WheelRumbleSource.Game ? 100 : o.WheelGearChangeRumble;
-											}
-											// A force that changed, by its share or its wait, is new, though the game sent nothing new.
-											if (ud.FFState.ShapeGameRumble(rumbleTelemetry, rumbleNowMs, ignoreGame, gearChangePercent, ref large, ref small))
-												forceArrived = true;
-											if (forceArrived || held || ud.ForceFailures > 0 || ud.FFState.Changed(ps))
-											{
-												var v = new Vibration();
-												v.LeftMotorSpeed = (short)ConvertHelper.ConvertRange(byte.MinValue, byte.MaxValue, short.MinValue, short.MaxValue, large);
-												v.RightMotorSpeed = (short)ConvertHelper.ConvertRange(byte.MinValue, byte.MaxValue, short.MinValue, short.MaxValue, small);
-												// For the future: Investigate device states if force feedback is not working.
-												// var st = ud.Device.GetForceFeedbackState();
-												//st == SharpDX.DirectInput.ForceFeedbackState
-												// ud.Device.SendForceFeedbackCommand(ForceFeedbackCommand.SetActuatorsOn);
-												step = Calling(recording, ud, "ud.FFState.SetDeviceForces(device)");
-												ud.FFState.SetDeviceForces(ud, device, ps, v, ud.ForceResumeDue);
-												ud.ForceResumeDue = false;
-												if (recording != null)
+												var rumble = ud.RumbleState;
+												if (rumble == null)
+													ud.RumbleState = rumble = new DragonRiseRumble(ud);
+												byte strong, weak;
+												DragonRiseRumble.Shape(large, small, route.LargeScale, route.SmallScale, route.SwapMotors, out strong, out weak);
+												if (rumble.Drive(strong, weak) && recording != null)
 													recording.Force(ud, large, small);
+											}
+											else
+											{
+												if (ud.FFState == null)
+													ud.FFState = new Engine.ForceFeedbackState();
+												// While live telemetry drives the centering spring, the game's rumble can be quieter
+												// for a moment while the gear changes, or left out for the telemetry's own feel.
+												var rumbleTelemetry = WheelTelemetrySample.Inactive;
+												var rumbleNowMs = 0L;
+												var ignoreGame = false;
+												var gearChangePercent = 100;
+												if (o.WheelTelemetryEnabled && ps.ForceSpringEnable == "1")
+												{
+													if (!telemetryPolled)
+													{
+														telemetryPolled = true;
+														passTelemetry = ReadWheelTelemetry(o, out passRawTelemetry);
+													}
+													var source = o.WheelRumbleSource;
+													rumbleTelemetry = passTelemetry;
+													rumbleNowMs = WheelTelemetryMath.MonotonicNowMs();
+													ignoreGame = source == x360ce.Plugins.WheelRumbleSource.Telemetry;
+													gearChangePercent = source == x360ce.Plugins.WheelRumbleSource.Game ? 100 : o.WheelGearChangeRumble;
+												}
+												// A force that changed, by its share or its wait, is new, though the game sent nothing new.
+												if (ud.FFState.ShapeGameRumble(rumbleTelemetry, rumbleNowMs, ignoreGame, gearChangePercent, ref large, ref small))
+													forceArrived = true;
+												if (forceArrived || held || ud.ForceFailures > 0 || ud.FFState.Changed(ps))
+												{
+													var v = new Vibration();
+													v.LeftMotorSpeed = (short)ConvertHelper.ConvertRange(byte.MinValue, byte.MaxValue, short.MinValue, short.MaxValue, large);
+													v.RightMotorSpeed = (short)ConvertHelper.ConvertRange(byte.MinValue, byte.MaxValue, short.MinValue, short.MaxValue, small);
+													// For the future: Investigate device states if force feedback is not working.
+													// var st = ud.Device.GetForceFeedbackState();
+													//st == SharpDX.DirectInput.ForceFeedbackState
+													// ud.Device.SendForceFeedbackCommand(ForceFeedbackCommand.SetActuatorsOn);
+													step = Calling(recording, ud, "ud.FFState.SetDeviceForces(device)");
+													ud.FFState.SetDeviceForces(ud, device, ps, v, ud.ForceResumeDue);
+													ud.ForceResumeDue = false;
+													if (recording != null)
+														recording.Force(ud, large, small);
+												}
 											}
 										}
 										// Force feedback and the spring off on every switched-on tab, or no stored settings for
@@ -452,6 +479,13 @@ namespace x360ce.App.DInput
 											NoteLetGo(ud, LetGoReason.ForceOff, 0);
 											ud.IsExclusiveMode = null;
 										}
+										// A pad rumbled by its own reports: its worker says the stop and ends,
+										// and the pad is not held for its rumble, so the hold is left as it is.
+										else if (ud.RumbleState != null)
+										{
+											ud.RumbleState.Stop();
+											ud.RumbleState = null;
+										}
 									}
 									// Every tab it is on switched off: what was playing is stopped, or the effect, which
 									// never ends by itself, goes on at its last strength. A device on no ticked row of
@@ -462,6 +496,12 @@ namespace x360ce.App.DInput
 										ud.FFState.StopDeviceForces();
 										ud.FFState = null;
 										EndSpringRun(ud, SpringStopTabOff);
+									}
+									// The same for a pad rumbled by its own reports.
+									else if (ud.RumbleState != null)
+									{
+										ud.RumbleState.Stop();
+										ud.RumbleState = null;
 									}
 									// The wheel's own centering, switched once it is due after effects were made.
 									if (ud.FFState != null)
@@ -1071,6 +1111,13 @@ namespace x360ce.App.DInput
 						ud.FFState.StopDeviceForces();
 					// Given up on the hold worker, which a driver that does not answer cannot hold up the engine through.
 					Hold.RequestRelease(ud, IntPtr.Zero, Recording);
+				}
+				// A pad rumbled by its own reports is stopped whether it is still connected: its worker
+				// says the stop when it can and ends by itself once it has.
+				if (ud.RumbleState != null)
+				{
+					ud.RumbleState.Stop();
+					ud.RumbleState = null;
 				}
 				ud.FFState = null;
 				ud.IsExclusiveMode = null;

@@ -51,9 +51,11 @@ namespace x360ce.App
 			if (ud == null)
 				return new PadSetting();
 			// Keyboards, mice and plugin devices are not looked up: the databases describe game controllers.
+			// A DragonRise gamepad rumbles by reports on its HID interface rather than by effects, so its
+			// preset switches force feedback on even though its driver declares none.
 			if (!ud.IsKeyboard && !ud.IsMouse && ud.InputSource != InputSourceType.Plugin)
 			{
-				var forceFeedback = (ud.CapFlags & (int)DeviceFlags.ForceFeedback) != 0;
+				var forceFeedback = (ud.CapFlags & (int)DeviceFlags.ForceFeedback) != 0 || DragonRiseRumble.Supports(ud);
 				// SDL's row and the guess need the device's axes, which a DirectInput device reports only once it has been
 				// read, as when it is first put on a controller tab. x360ce's row names its controls itself, so it needs none.
 				var sdl = ud.DeviceObjects == null ? SdlDatabase.Merge() : database;
@@ -75,7 +77,14 @@ namespace x360ce.App
 				return ps;
 			}
 			note = "Auto Preset filled by x360ce’s own guess: neither x360ce’s nor SDL’s controller database has a row for this device.";
-			return GetGuessedPreset(ud);
+			var guessed = GetGuessedPreset(ud);
+			// The pad rumbles by reports, so its preset switches force feedback on the way a driver's force feedback does.
+			if (DragonRiseRumble.Supports(ud) && guessed.ForceEnable != "1")
+			{
+				guessed.ForceEnable = "1";
+				guessed.PadSettingChecksum = guessed.CleanAndGetCheckSum();
+			}
+			return guessed;
 		}
 
 		/// <summary>The mapping a plugin device's plugin recommends for it, translated for the device; null for any other device, or one whose plugin recommends none.</summary>

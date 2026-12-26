@@ -129,7 +129,7 @@ namespace x360ce.Tests
 			var objects = source.IndexOf("FillDeviceObjects(ud, device);");
 			var effects = source.IndexOf("ud.DeviceEffects = AppHelper.GetDeviceEffects(device);");
 			var reset = source.IndexOf("ud.DiReadFailures = 0;");
-			var force = source.IndexOf("if (hasForceFeedback && !IsForceResting(");
+			var force = source.IndexOf("if ((hasForceFeedback || vendorRumble) && !IsForceResting(");
 			Assert.IsTrue(objects > 0 && effects > objects && reset > effects,
 				"The run of failed reads ends before the device's objects and effects are listed, so a device that cannot be listed never rests.");
 			Assert.IsTrue(force > reset, "The run of failed reads ends after the force is sent, or the force is sent in the read's run.");
